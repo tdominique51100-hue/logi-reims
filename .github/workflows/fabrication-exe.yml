@@ -1,0 +1,69 @@
+# Fabrication de Logi Reims en EXE Windows portable (un seul fichier, sans
+# installation ni droits administrateur), à chaque modification du code
+# ou à la demande (onglet Actions → « Logi Reims EXE » → Run workflow).
+# L'EXE est à télécharger dans le résumé de l'exécution, rubrique « Artifacts ».
+name: Logi Reims EXE
+
+on:
+  push:
+    paths:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: .
+        shell: pwsh
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Installer les dépendances
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller pytest
+
+      - name: Tests automatiques
+        run: python -m pytest -q tests
+
+      - name: Fabriquer l'EXE portable
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name Logi_Reims_Complet_Portable
+          --icon assets\logi_reims_icon.ico
+          --add-data "assets;assets"
+          --collect-all webview
+          logi_convergences.py
+
+      - name: Vérifier que l'EXE démarre (15 secondes)
+        run: |
+          $p = Start-Process -FilePath "dist\Logi_Reims_Complet_Portable.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "L'EXE s'est arrêté au démarrage (code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "L'EXE démarre correctement."
+
+      - name: Préparer le paquet
+        run: |
+          New-Item -ItemType Directory -Force paquet | Out-Null
+          Copy-Item dist\Logi_Reims_Complet_Portable.exe paquet\
+          Copy-Item LISEZ-MOI-SOURCE.txt paquet\LISEZ-MOI.txt
+
+      - name: Publier l'EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Logi_Reims_Complet_Portable
+          path: paquet/
+          retention-days: 30

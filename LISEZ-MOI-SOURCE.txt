@@ -1,0 +1,46 @@
+LOGI REIMS — VERSION PORTABLE SSO NAVIGATEUR
+
+DÉMARRAGE
+1. Lancez Logi_Reims_Complet_Portable.exe et ouvrez le programme Excel du jour.
+2. Le premier onglet affiche les départs à surveiller; le second liste les paires de convergence trouvées dans le programme.
+3. Le mode d’emploi est aussi intégré à l’application via « Aide > Mode d’emploi » ou la touche F1.
+
+SNCF LIVE
+- « Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut pour la session SSO.
+- La connexion SSO du navigateur ne transmet pas automatiquement l’autorisation au logiciel. Celui-ci interroge séparément le service SNCF Live et dépend de l’accès réseau autorisé sur le poste.
+- L’actualisation du suivi SNCF Live est prévue environ toutes les 30 secondes; le classeur des départs est relu toutes les 10 secondes.
+
+CARTO TCHOO (NOUVEAU)
+- Logi Reims interroge carto.tchoo.net (api.tchoo.net) environ toutes les 60 secondes pour la gare de Reims (UIC 87171009, modifiable dans Options > Gare Carto Tchoo).
+- Retards automatiques : les retards publiés par Carto Tchoo (minutes + cause) sont appliqués à la liste des départs. Le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et la saisie manuelle. La colonne « Origine du retard » indique la source.
+- Onglet « Comparaison Carto Tchoo » : chaque train du programme Excel est comparé au même train sur Carto Tchoo (heure, voie, terminus/origine, retard). Constats : Concordant, Horaire différent, Voie différente, Absent de Carto Tchoo, Absent du programme Excel.
+- Onglet « Convergences » : nouvelles colonnes Retard et « Écart estimé » (écart arrivée/départ en tenant compte des retards connus). Les alertes restent calculées sur les horaires planifiés.
+- Carte : bouton « Carte Carto Tchoo » ou touche F6. Fenêtre dédiée si pywebview est installé, sinon navigateur.
+- Données publiques et indicatives : la source officielle fait foi. Le poste doit pouvoir joindre api.tchoo.net.
+
+ALARMES SUR PLUSIEURS ÉCRANS
+- Les alertes départ et convergence sont affichées sur chaque écran détecté, avec un bouton d’acquittement sur chaque copie.
+- Les départs apparaissent en haut; les convergences en bas. Acquitter une catégorie ferme ses copies sans fermer l’autre catégorie.
+
+CONVERGENCES
+- L’analyse indicative utilise la matrice A–G, les sens pair/impair, les zones de destinations opposées et les horaires du programme Excel.
+- L’alerte rappelle de vérifier les indications LITAG et les zones de transit selon la consigne en vigueur.
+- Le logiciel ne lit pas les états du PAI, les itinéraires formés ni l’occupation réelle des zones. Il ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures ferroviaires.
+- Les pages photographiées sur les enclenchements de proximité et d’interpénétration ne sont pas traitées comme des règles de convergence.
+
+RÉGLAGES
+Les destinations, les colonnes Excel, les retards manuels, les changements de voie et les préférences d’alarme sont enregistrés dans le profil utilisateur Windows.
+
+FABRIQUER L'EXE (Windows)
+1. Installer Python 3.12 (python.org, cocher « Add python.exe to PATH »).
+2. Dans une invite de commandes, dans ce dossier :
+   py -m pip install -r requirements.txt pyinstaller
+3. Tester sans fabriquer l'EXE :
+   py logi_convergences.py
+4. Fabriquer l'EXE portable :
+   py -m PyInstaller --onefile --windowed --name Logi_Reims_Complet_Portable --icon assets\logi_reims_icon.ico --add-data "assets;assets" logi_convergences.py
+   L'EXE se trouve ensuite dans le dossier « dist ».
+
+TESTS AUTOMATIQUES
+   py -m pip install pytest
+   py -m pytest tests

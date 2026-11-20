@@ -1,0 +1,1879 @@
+import re
+import sys
+import os
+import json
+import threading
+import subprocess
+import importlib.util
+import webbrowser
+import ctypes
+from ctypes import wintypes
+import unicodedata
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from urllib.parse import quote
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from openpyxl import load_workbook
+try:
+    import requests
+except ImportError:
+    requests = None
+try:
+    import winsound
+except ImportError:
+    winsound = None
+
+
+# Matrices transcribed from the user's Reims convergence table.
+MATRIX_P = {("B", "C"), ("B", "D"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
+MATRIX_I = {("B", "A"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
+TRACKS = set("ABCDEFG")
+ALERT_LEAD_MINUTES = 5
+ZONE_ALIASES = {
+    "Zone 1": ("dijon", "culmont", "sedan", "charleville", "laon", "st dizier", "saint dizier"),
+    "Zone 2": ("luneville", "champ tgv", "champagne tgv", "champagne ardenne tgv", "epernay", "paris est", "fismes"),
+}
+DEPARTURE_DESTINATIONS = {
+    "Zone 1": ["Châlons", "Châlons-en-Champagne", "Chaumont", "Dijon", "Dijon Ville", "Culmont", "Culmont-Chalindrey", "Sedan", "Charleville", "Charleville-Mézières", "Laon", "St-Dizier", "Saint-Dizier"],
+    "Zone 2": ["Lunéville", "Champagne TGV", "Champagne-Ardenne TGV", "Champ. TGV", "Épernay", "Paris Est", "Fismes"],
+}
+
+
+class _WinRect(ctypes.Structure):
+    _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG), ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
+
+
+class _MonitorInfo(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", _WinRect), ("rcWork", _WinRect), ("dwFlags", wintypes.DWORD)]
+
+
+def monitor_work_areas(fallback=None):
+    """Return usable monitor rectangles, with the primary monitor first."""
+    areas = []
+    if os.name == "nt":
+        user32 = ctypes.windll.user32
+        enum_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(_WinRect), wintypes.LPARAM)
+
+        def collect(monitor, _dc, _rect, _data):
+            info = _MonitorInfo()
+            info.cbSize = ctypes.sizeof(_MonitorInfo)
+            if user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+                r = info.rcWork
+                areas.append((bool(info.dwFlags & 1), r.left, r.top, r.right - r.left, r.bottom - r.top))
+            return True
+
+        callback = enum_type(collect)
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_MonitorInfo)]
+        user32.GetMonitorInfoW.restype = wintypes.BOOL
+        user32.EnumDisplayMonitors.argtypes = [wintypes.HANDLE, ctypes.POINTER(_WinRect), enum_type, wintypes.LPARAM]
+        user32.EnumDisplayMonitors.restype = wintypes.BOOL
+        user32.EnumDisplayMonitors(None, None, callback, 0)
+    if areas:
+        areas.sort(key=lambda item: (not item[0], item[2], item[1]))
+        return [(left, top, width, height) for _primary, left, top, width, height in areas]
+    if fallback is not None:
+        return [(fallback.winfo_vrootx(), fallback.winfo_vrooty(), fallback.winfo_screenwidth(), fallback.winfo_screenheight())]
+    return [(0, 0, 1280, 800)]
+
+
+def resource_path(relative_path):
+    bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return bundle_root / relative_path
+
+
+def plain(value):
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    return "".join(ch for ch in text if not unicodedata.combining(ch)).strip().lower()
+
+
+def parse_clock(value):
+    if isinstance(value, datetime):
+        return value.hour * 60 + value.minute + value.second / 60
+    if isinstance(value, time):
+        return value.hour * 60 + value.minute + value.second / 60
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        fraction = float(value) % 1
+        return fraction * 24 * 60
+    text = str(value or "").strip()
+    match = re.fullmatch(r"(\d{1,2})[:h](\d{2})(?:[:](\d{2}))?", text, re.I)
+    if not match:
+        return None
+    hour, minute, second = int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
+    if hour > 23 or minute > 59 or second > 59:
+        return None
+    return hour * 60 + minute + second / 60
+
+
+def parse_train_number(value):
+    text = str(value or "").strip()
+    match = re.fullmatch(r"(\d+)(?:\.0)?", text)
+    return (text, int(match.group(1))) if match else (None, None)
+
+
+def parse_track(value):
+    text = str(value or "").strip().upper()
+    match = re.match(r"^([A-G])(?:\s|$)", text)
+    return match.group(1) if match else None
+
+
+def classify_zone(value):
+    city = re.sub(r"[^a-z0-9]+", " ", plain(value)).strip()
+    if not city:
+        return None
+    for zone, aliases in getattr(classify_zone, "aliases", ZONE_ALIASES).items():
+        for alias in aliases:
+            if city == alias or city.startswith(alias + " "):
+                return zone
+    return None
+
+
+def workbook_schedule(path, config=None):
+    # Load normally and scan rows in sequence. Random cell access on an
+    # openpyxl ReadOnlyWorksheet reparses the XML from the beginning each time.
+    config = config or {"col_train": "A", "col_arrival": "B", "col_departure": "D", "col_track": "F", "col_origin": "G", "col_destination": "H", "first_row": 5}
+    wb = load_workbook(path, read_only=False, data_only=True)
+    schedule_date = None
+    for sheet in wb.worksheets:
+        for row in sheet.iter_rows(min_row=1, max_row=min(3, sheet.max_row), max_col=min(sheet.max_column, 100)):
+            for cell in row:
+                if isinstance(cell.value, datetime):
+                    schedule_date = cell.value.date()
+                    break
+                if isinstance(cell.value, date):
+                    schedule_date = cell.value
+                    break
+            if schedule_date:
+                break
+        if schedule_date:
+            break
+
+    arrivals = []
+    departures = []
+    skipped = 0
+    for sheet in wb.worksheets:
+        header_row = None
+        columns = {}
+        for row_num in range(1, min(sheet.max_row, 12) + 1):
+            found = {}
+            header_values = next(sheet.iter_rows(min_row=row_num, max_row=row_num, values_only=True, max_col=min(sheet.max_column, 100)))
+            for col_num, value in enumerate(header_values):
+                label = plain(value)
+                if label in ("marche", "arrivee", "depart", "voie", "origine", "terminus"):
+                    found[label] = col_num
+            if {"marche", "arrivee", "depart", "voie", "origine", "terminus"}.issubset(found):
+                header_row, columns = row_num, found
+                break
+        if not header_row:
+            try:
+                columns = {
+                    "marche": _column_index(config["col_train"]),
+                    "arrivee": _column_index(config["col_arrival"]),
+                    "depart": _column_index(config["col_departure"]),
+                    "voie": _column_index(config["col_track"]),
+                    "origine": _column_index(config["col_origin"]),
+                    "terminus": _column_index(config["col_destination"]),
+                }
+                header_row = max(0, int(config.get("first_row", 5)) - 1)
+            except (KeyError, TypeError, ValueError):
+                continue
+
+        seen_arrivals = set()
+        seen_departures = set()
+        data_max_col = max(columns.values()) + 1
+        for row_num, row in enumerate(sheet.iter_rows(min_row=header_row + 1, max_col=data_max_col, values_only=True), start=header_row + 1):
+            train_raw = row[columns["marche"]] if columns["marche"] < len(row) else None
+            arrival_raw = row[columns["arrivee"]] if columns["arrivee"] < len(row) else None
+            departure_raw = row[columns["depart"]] if columns["depart"] < len(row) else None
+            track_raw = row[columns["voie"]] if columns["voie"] < len(row) else None
+            origin_raw = row[columns["origine"]] if columns["origine"] < len(row) else None
+            destination_raw = row[columns["terminus"]] if columns["terminus"] < len(row) else None
+            train_text, train_value = parse_train_number(train_raw)
+            track = parse_track(track_raw)
+            if train_value is None or track not in TRACKS:
+                if arrival_raw is not None or departure_raw is not None:
+                    skipped += 1
+                continue
+            parity = "P" if train_value % 2 == 0 else "I"
+            for raw_time, bucket in ((arrival_raw, arrivals), (departure_raw, departures)):
+                minutes = parse_clock(raw_time)
+                if minutes is None:
+                    if raw_time is not None:
+                        skipped += 1
+                    continue
+                endpoint = origin_raw if bucket is arrivals else destination_raw
+                zone = classify_zone(endpoint)
+                if zone is None:
+                    skipped += 1
+                    continue
+                key = (train_text, track, minutes)
+                seen = seen_arrivals if bucket is arrivals else seen_departures
+                if key in seen:
+                    continue
+                seen.add(key)
+                bucket.append({
+                    "train": train_text,
+                    "parity": parity,
+                    "track": track,
+                    "endpoint": str(endpoint).strip(),
+                    "zone": zone,
+                    "minutes": minutes,
+                    "clock": f"{int(minutes // 60):02d}:{int(minutes % 60):02d}",
+                    "sheet": sheet.title,
+                    "row": row_num,
+                })
+    wb.close()
+    if not arrivals and not departures:
+        raise ValueError("Aucune circulation exploitable trouvée. Le fichier doit contenir les colonnes Marche, Arrivée, Départ, Voie, Origine et Terminus, avec des destinations classées en zone 1 ou zone 2.")
+    return schedule_date, arrivals, departures, skipped
+
+
+def find_conflicts(arrivals, departures, max_gap):
+    conflicts = []
+    for arrival in arrivals:
+        for departure in departures:
+            if arrival["train"] == departure["train"]:
+                continue
+            if arrival["zone"] == departure["zone"]:
+                continue
+            gap = abs(arrival["minutes"] - departure["minutes"])
+            if gap > max_gap:
+                continue
+            if arrival["parity"] == "P":
+                matrix = MATRIX_P
+                reason = "table du haut (arrivée P)"
+            else:
+                matrix = MATRIX_I
+                reason = "table du bas (arrivée I)"
+            if (arrival["track"], departure["track"]) not in matrix:
+                continue
+            conflicts.append({
+                "arrival": arrival,
+                "departure": departure,
+                "gap": gap,
+                "reason": reason,
+                "zones": f"{arrival['zone']} arrivée → {departure['zone']} départ",
+                "alert_at": arrival["minutes"] - ALERT_LEAD_MINUTES,
+            })
+    conflicts.sort(key=lambda item: (item["arrival"]["minutes"], item["arrival"]["track"], item["departure"]["track"]))
+    return conflicts
+
+
+def _settings_path():
+    base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "LogiReims"
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        base = Path.home() / ".logi_reims"
+        base.mkdir(parents=True, exist_ok=True)
+    return base / "departures.json"
+
+
+class _DataBlob(ctypes.Structure):
+    _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+
+
+def _dpapi_transform(data, protect):
+    if os.name != "nt":
+        raise OSError("Le stockage chiffré du jeton nécessite Windows.")
+    source = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+    in_blob = _DataBlob(len(data), source)
+    out_blob = _DataBlob()
+    crypt32 = ctypes.windll.crypt32
+    crypt32.CryptProtectData.argtypes = [ctypes.POINTER(_DataBlob), wintypes.LPCWSTR, ctypes.POINTER(_DataBlob), ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(_DataBlob)]
+    crypt32.CryptProtectData.restype = wintypes.BOOL
+    crypt32.CryptUnprotectData.argtypes = [ctypes.POINTER(_DataBlob), ctypes.POINTER(wintypes.LPWSTR), ctypes.POINTER(_DataBlob), ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(_DataBlob)]
+    crypt32.CryptUnprotectData.restype = wintypes.BOOL
+    ctypes.windll.kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    ctypes.windll.kernel32.LocalFree.restype = ctypes.c_void_p
+    if protect:
+        ok = crypt32.CryptProtectData(ctypes.byref(in_blob), "Logi Reims SNCF", None, None, None, 0x1, ctypes.byref(out_blob))
+    else:
+        ok = crypt32.CryptUnprotectData(ctypes.byref(in_blob), None, None, None, None, 0x1, ctypes.byref(out_blob))
+    if not ok:
+        raise ctypes.WinError()
+    try:
+        return ctypes.string_at(out_blob.pbData, out_blob.cbData)
+    finally:
+        ctypes.windll.kernel32.LocalFree(out_blob.pbData)
+
+
+def _credential_path():
+    return _settings_path().parent / "sncf_api_key.dpapi"
+
+
+def _load_sncf_token():
+    path = _credential_path()
+    try:
+        encrypted = path.read_bytes()
+        return _dpapi_transform(encrypted, False).decode("utf-8").strip()
+    except FileNotFoundError:
+        return ""
+    except Exception:
+        return ""
+
+
+def _save_sncf_token(token):
+    path = _credential_path()
+    if token.strip():
+        encrypted = _dpapi_transform(token.strip().encode("utf-8"), True)
+        path.write_bytes(encrypted)
+    elif path.exists():
+        path.unlink()
+
+
+def _live_delays(token=None, stop_area_id=None):
+    """Fetch live Reims course data from the public SNCF Live website endpoint."""
+    if requests is None:
+        return {}, stop_area_id, "Module réseau indisponible", 0
+    try:
+        now = datetime.now().astimezone()
+        url = "https://live.sncf.fr/api/courses"
+        response = requests.get(url, params={
+            "date": now.isoformat(timespec="seconds"),
+            "duree": 1860,
+            "includeHoraireEstimeInTimeRange": "true",
+            "includeCoursesDesaffichees": "true",
+            "includeEnRetrait": "true",
+            "codeGare": "02905",
+        }, headers={"Accept": "application/json", "User-Agent": "LogiReims/1.0"}, timeout=15)
+        response.raise_for_status()
+        data = response.json()
+        delays = {}
+        realtime_count = 0
+
+        def walk(value):
+            if isinstance(value, dict):
+                yield value
+                for child in value.values():
+                    yield from walk(child)
+            elif isinstance(value, list):
+                for child in value:
+                    yield from walk(child)
+
+        courses = data.get("courses", []) if isinstance(data, dict) else []
+        for course in courses:
+            number, _ = parse_train_number(course.get("numeroCommercial") or course.get("numeroSillon"))
+            if not number:
+                continue
+            # Find the stop at Reims and compare scheduled vs estimated departure.
+            for node in walk(course):
+                desserte = node.get("desserte") or {}
+                if desserte.get("codeGare") != "02905":
+                    continue
+                arret = node.get("arret") or {}
+                depart = arret.get("depart") or {}
+                planned = depart.get("horaireVoyageur") or depart.get("horaire")
+                estimated = depart.get("horaireEstime") or planned
+                if not planned or not estimated:
+                    continue
+                try:
+                    planned_dt = datetime.fromisoformat(planned)
+                    estimated_dt = datetime.fromisoformat(estimated)
+                    delay = round((estimated_dt - planned_dt).total_seconds() / 60)
+                    delays[number] = max(0, delay)
+                    if estimated != planned:
+                        realtime_count += 1
+                except (ValueError, TypeError):
+                    continue
+                break
+        return delays, "02905", "Données SNCF Live actualisées", realtime_count
+    except Exception as exc:
+        status = "SNCF Live inaccessible" if requests and isinstance(exc, requests.RequestException) else "Réponse SNCF Live illisible"
+        return {}, stop_area_id, status, 0
+
+
+# ---------------------------------------------------------------------------
+# Carto Tchoo (carto.tchoo.net) : tableau des départs / arrivées de la gare
+# ---------------------------------------------------------------------------
+# Le site public carto.tchoo.net interroge l'API api.tchoo.net. L'action
+# « deparr » renvoie, pour une gare (code UIC), les départs, les arrivées des
+# prochaines heures et les trains signalés en retard (minutes + cause).
+TCHOO_API_URL = "https://api.tchoo.net/api/carto.php"
+TCHOO_MAP_URL = "https://carto.tchoo.net/station/Reims"
+TCHOO_REIMS_UIC = "87171009"
+TCHOO_REFRESH_MS = 60000
+TCHOO_OK = "Carto Tchoo actualisé"
+
+
+def normalize_train(value):
+    """Numéro de train sans zéros de tête ni « .0 » (ex. « 839210 »)."""
+    text, number = parse_train_number(value)
+    return str(number) if text else None
+
+
+def minutes_diff(a, b):
+    """Écart a − b en minutes, ramené dans [−720, 720] (passage de minuit)."""
+    diff = (a - b) % 1440
+    return diff - 1440 if diff > 720 else diff
+
+
+def clock_text(minutes):
+    if minutes is None:
+        return "—"
+    minutes = int(round(minutes)) % 1440
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def same_place(a, b):
+    """Compare deux noms de gare de façon tolérante (accents, tirets, abréviations)."""
+    pa = re.sub(r"[^a-z0-9]+", " ", plain(a)).strip()
+    pb = re.sub(r"[^a-z0-9]+", " ", plain(b)).strip()
+    if not pa or not pb:
+        return True
+    pa, pb = pa.replace("saint ", "st "), pb.replace("saint ", "st ")
+    if pa in pb or pb in pa:
+        return True
+    # Abréviations du programme : « Champ. TGV » ↔ « Champagne-Ardenne TGV ».
+    wa, wb = pa.split()[0], pb.split()[0]
+    return min(len(wa), len(wb)) >= 4 and (wa.startswith(wb) or wb.startswith(wa))
+
+
+def parse_tchoo_board(data):
+    """Transforme la réponse « deparr » en dictionnaires indexés par numéro de train."""
+    board = {"delays": {}, "departures": {}, "arrivals": {}}
+    if not isinstance(data, dict):
+        return board
+    delayed = data.get("delayed") or {}
+    if isinstance(delayed, dict):
+        delayed = list(delayed.values())
+    for item in delayed or []:
+        if not isinstance(item, dict):
+            continue
+        number = normalize_train(item.get("numero"))
+        try:
+            minutes = int(float(item.get("min") or 0))
+        except (TypeError, ValueError):
+            minutes = 0
+        if number and minutes > 0:
+            board["delays"][number] = {"minutes": minutes, "cause": str(item.get("cause") or "").strip()}
+    for kind in ("departures", "arrivals"):
+        for item in data.get(kind) or []:
+            if not isinstance(item, dict):
+                continue
+            number = normalize_train(item.get("num"))
+            if not number:
+                continue
+            if kind == "departures":
+                # « fin » = heure de départ de Reims ; terminus = dernière étape.
+                minutes = parse_clock(item.get("fin") or item.get("debut"))
+                stops = item.get("etapes") or []
+                endpoint = stops[-1].get("localite", "") if stops and isinstance(stops[-1], dict) else ""
+            else:
+                # « debut » = heure d'arrivée à Reims ; « localite » = origine.
+                minutes = parse_clock(item.get("debut") or item.get("fin"))
+                endpoint = item.get("localite", "")
+            if minutes is None:
+                continue
+            board[kind][number] = {
+                "train": number,
+                "minutes": minutes,
+                "clock": clock_text(minutes),
+                "track": str(item.get("platform") or "").strip().upper(),
+                "endpoint": str(endpoint or "").strip(),
+                "family": str(item.get("origine") or "").upper(),
+                "line": str(item.get("rer") or ""),
+                "arrived": bool(item.get("has_arrived")),
+            }
+    return board
+
+
+def fetch_tchoo_board(uic=TCHOO_REIMS_UIC):
+    """Télécharge le tableau Carto Tchoo d'une gare. Renvoie (tableau, statut)."""
+    if requests is None:
+        return None, "Module réseau indisponible"
+    try:
+        response = requests.get(
+            TCHOO_API_URL,
+            params={"action": "deparr", "uic": uic},
+            headers={"Accept": "application/json", "User-Agent": "LogiReims/1.1"},
+            timeout=15,
+        )
+        response.raise_for_status()
+        return parse_tchoo_board(response.json()), TCHOO_OK
+    except Exception as exc:
+        if requests and isinstance(exc, requests.RequestException):
+            return None, "Carto Tchoo inaccessible"
+        return None, "Réponse Carto Tchoo illisible"
+
+
+def compare_with_tchoo(programme, board, now_minutes, tolerance=1):
+    """Compare les trains du programme Excel avec ceux publiés par Carto Tchoo.
+
+    programme : liste de dicts {kind: "Départ"|"Arrivée", train, minutes, track, endpoint}.
+    Seuls les trains situés dans la fenêtre horaire couverte par Carto Tchoo
+    (en général les 4 à 5 prochaines heures) sont comparés.
+    Renvoie (lignes, nombre de trains hors fenêtre).
+    """
+    rows = []
+    outside = 0
+    delays = board.get("delays", {}) if board else {}
+    for kind, key in (("Départ", "departures"), ("Arrivée", "arrivals")):
+        carto = dict(board.get(key, {})) if board else {}
+        relative = [minutes_diff(item["minutes"], now_minutes) for item in carto.values()]
+        low, high = (min(relative), max(relative)) if relative else (0, -1)
+        seen = set()
+        for prog in sorted((p for p in programme if p["kind"] == kind), key=lambda p: minutes_diff(p["minutes"], now_minutes)):
+            number = normalize_train(prog["train"])
+            if not number or number in seen:
+                continue
+            seen.add(number)
+            rel = minutes_diff(prog["minutes"], now_minutes)
+            match = carto.pop(number, None)
+            if match is None:
+                if low <= rel <= high:
+                    rows.append(_comparison_row(kind, number, prog, None, delays.get(number), ["Absent de Carto Tchoo"], "warn", rel))
+                else:
+                    outside += 1
+                continue
+            issues, level = [], "ok"
+            gap = minutes_diff(match["minutes"], prog["minutes"])
+            if abs(gap) >= tolerance:
+                issues.append(f"Horaire différent ({gap:+.0f} min)")
+                level = "warn"
+            prog_track = (parse_track(prog.get("track")) or str(prog.get("track") or "").strip().upper()[:1])
+            if prog_track and match["track"] and prog_track != match["track"][:1]:
+                issues.append(f"Voie différente ({prog_track} → {match['track']})")
+                level = "alert"
+            if not same_place(prog.get("endpoint"), match["endpoint"]):
+                issues.append(("Terminus" if kind == "Départ" else "Origine") + " différent(e)")
+                level = "alert" if level == "alert" else "warn"
+            delay = delays.get(number)
+            if delay:
+                issues.insert(0, f"Retard +{delay['minutes']} min")
+                if delay["minutes"] >= 5:
+                    level = "alert"
+                elif level == "ok":
+                    level = "warn"
+            rows.append(_comparison_row(kind, number, prog, match, delay, issues or ["Concordant"], level, rel))
+        for number, match in carto.items():
+            rel = minutes_diff(match["minutes"], now_minutes)
+            delay = delays.get(number)
+            issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
+            level = "alert" if delay and delay["minutes"] >= 5 else "warn"
+            rows.append(_comparison_row(kind, number, None, match, delay, issues, level, rel))
+    rows.sort(key=lambda r: (r["sort"], r["kind"]))
+    return rows, outside
+
+
+def _comparison_row(kind, number, prog, match, delay, issues, level, rel):
+    return {
+        "kind": kind,
+        "train": number,
+        "prog_clock": clock_text(prog["minutes"]) if prog else "—",
+        "prog_track": (str(prog.get("track") or "").strip() or "—") if prog else "—",
+        "prog_endpoint": str(prog.get("endpoint") or "—") if prog else "—",
+        "carto_clock": match["clock"] if match else "—",
+        "carto_track": (match["track"] or "—") if match else "—",
+        "carto_endpoint": (match["endpoint"] or "—") if match else "—",
+        "delay": delay["minutes"] if delay else 0,
+        "cause": delay["cause"] if delay else "",
+        "verdict": " · ".join(issues),
+        "level": level,
+        "sort": rel,
+    }
+
+
+def _column_index(letter):
+    text = str(letter or "").strip().upper()
+    if not re.fullmatch(r"[A-Z]+", text):
+        raise ValueError(f"Colonne Excel invalide : {letter}")
+    value = 0
+    for char in text:
+        value = value * 26 + ord(char) - ord("A") + 1
+    return value - 1
+
+
+def _legacy_departures(path, config=None):
+    """Read departures from either the labelled schedule or the legacy H00 layout."""
+    config = config or {"col_train": "A", "col_heure": "D", "col_voie": "E", "col_destination": "G", "first_row": 6}
+    config = config or {"col_train": "A", "col_heure": "D", "col_voie": "F", "col_destination": "H", "first_row": 5}
+    wb = load_workbook(path, read_only=True, data_only=True)
+    rows = []
+    try:
+        for sheet in wb.worksheets:
+            header = None
+            for row_num in range(1, min(sheet.max_row or 1, 12) + 1):
+                vals = [plain(c.value) for c in next(sheet.iter_rows(min_row=row_num, max_row=row_num, max_col=min(sheet.max_column, 100)))]
+                labels = {v: i for i, v in enumerate(vals) if v in ("marche", "depart", "voie", "terminus", "destination")}
+                if "marche" in labels and "depart" in labels and "voie" in labels and ("terminus" in labels or "destination" in labels):
+                    header = (row_num, labels)
+                    break
+            if header:
+                row_start, cols = header
+                ci = cols.get("terminus", cols.get("destination"))
+                data_max_col = max(cols.values()) + 1
+                for rn, row in enumerate(sheet.iter_rows(min_row=row_start + 1, max_col=data_max_col, values_only=True), row_start + 1):
+                    get = lambda key, default=None: row[cols[key]] if key in cols and cols[key] < len(row) else default
+                    rows.append((sheet.title, rn, get("marche"), get("depart"), get("voie"), row[ci] if ci < len(row) else None))
+            else:
+                # Legacy H00 default columns A, D, E, G; the old reader skipped five Excel rows.
+                start_row = max(1, int(config.get("first_row", 5)))
+                indexes = [_column_index(config[k]) for k in ("col_train", "col_departure", "col_track", "col_destination")]
+                for rn, row in enumerate(sheet.iter_rows(min_row=start_row, max_col=max(indexes) + 1, values_only=True), start_row):
+                    if len(row) > max(indexes):
+                        rows.append((sheet.title, rn, *(row[i] for i in indexes)))
+    finally:
+        wb.close()
+    return rows
+
+
+# Palette de l'interface (fond clair, bandeau marine, couleurs d'état lisibles).
+C_BG = "#EEF2F7"
+C_CARD = "#FFFFFF"
+C_NAVY = "#0F1E33"
+C_NAVY_2 = "#1A2F4C"
+C_TEXT = "#1E293B"
+C_MUTED = "#64748B"
+C_BORDER = "#DCE3EC"
+C_ACCENT = "#2563EB"
+C_ACCENT_DARK = "#1D4ED8"
+C_OK = "#15803D"
+C_WARN = "#B45309"
+C_DANGER = "#B91C1C"
+C_GREY = "#94A3B8"
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Logi Reims — départs, convergences et Carto Tchoo")
+        self.geometry("1440x880")
+        self.minsize(1120, 700)
+        self.configure(bg=C_BG)
+        try:
+            self.iconbitmap(str(resource_path(Path("assets") / "logi_reims_icon.ico")))
+        except tk.TclError:
+            pass
+        self.file_path = None
+        self.schedule_date = None
+        self.arrivals = []
+        self.departures = []
+        self.conflicts = []
+        self.alerted = set()
+        self.departure_alerted = set()
+        self.live_timer = None
+        self.departure_refresh_timer = None
+        self.convergence_error = None
+        self.departure_rows = []
+        self.departure_source = []
+        self.live_delays = {}
+        self.sncf_token = _load_sncf_token()
+        self.api_status = tk.StringVar(value="Synchronisation SNCF Live en attente")
+        self.api_last_refresh = None
+        self.manual_delays = {}
+        self.track_changes = {}
+        self.cancelled = set()
+        self.departure_zone = tk.StringVar(value="Toutes les zones")
+        self.departure_status = tk.StringVar(value="Chargez le programme Excel pour surveiller les départs.")
+        self.departure_count = tk.StringVar(value="—")
+        self._load_departure_settings()
+        self.sncf_station_id = self.departure_settings.get("sncf_station_id")
+        self.popups_actives = []
+        self.alarmes_actives = {}
+        self.clignote_timer_id = None
+        self.type_son = tk.StringVar(value=self.departure_settings.get("sound", "Standard (1000 Hz)"))
+        self.var_touche = tk.StringVar(value=self.departure_settings.get("ack_key", "Return"))
+        self.sound_file = self.departure_settings.get("sound_file")
+        self.max_gap = tk.StringVar(value="5")
+        self.status = tk.StringVar(value="Sélectionnez le programme Excel du jour.")
+        self.stat_conflicts = tk.StringVar(value="—")
+        self.stat_arrivals = tk.StringVar(value="—")
+        self.stat_departures = tk.StringVar(value="—")
+        # Carto Tchoo : retards automatiques + comparaison avec le programme.
+        self.tchoo_uic = str(self.departure_settings.get("tchoo_uic") or TCHOO_REIMS_UIC)
+        self.tchoo_enabled = tk.BooleanVar(value=self.departure_settings.get("tchoo_enabled", True))
+        self.tchoo_board = None
+        self.tchoo_delays = {}
+        self.tchoo_last_refresh = None
+        self.tchoo_timer = None
+        self.tchoo_status = tk.StringVar(value="Carto Tchoo : connexion en attente")
+        self.compare_rows = []
+        self.compare_filter = tk.StringVar(value="Tous les trains")
+        self.compare_status = tk.StringVar(value="La comparaison démarre dès que Carto Tchoo répond.")
+        self.stat_delayed = tk.StringVar(value="—")
+        self.stat_max_delay = tk.StringVar(value="—")
+        self.stat_gaps = tk.StringVar(value="—")
+        self.stat_cmp_ok = tk.StringVar(value="—")
+        self.stat_cmp_warn = tk.StringVar(value="—")
+        self.stat_cmp_alert = tk.StringVar(value="—")
+        self.stat_cmp_delay = tk.StringVar(value="—")
+        self.clock_var = tk.StringVar(value="")
+        self.date_var = tk.StringVar(value="")
+        self._configure_style()
+        self._build_ui()
+        self.after(1000, self._monitor)
+        self._tick_clock()
+        self.after(1500, self._poll_tchoo)
+
+    def _configure_style(self):
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure(".", font=("Segoe UI", 10))
+        style.configure("Main.TFrame", background=C_BG)
+        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER)
+        style.configure("Plain.TFrame", background=C_CARD)
+        style.configure("Title.TLabel", background=C_NAVY, foreground="#FFFFFF", font=("Segoe UI Semibold", 21))
+        style.configure("Subtitle.TLabel", background=C_NAVY, foreground="#A9BCD6", font=("Segoe UI", 10))
+        style.configure("Section.TLabel", background=C_CARD, foreground=C_TEXT, font=("Segoe UI Semibold", 13))
+        style.configure("Muted.TLabel", background=C_CARD, foreground=C_MUTED, font=("Segoe UI", 9))
+        style.configure("BgMuted.TLabel", background=C_BG, foreground=C_MUTED, font=("Segoe UI", 9))
+        style.configure("Field.TLabel", background=C_CARD, foreground="#475569", font=("Segoe UI", 9, "bold"))
+        style.configure("StatLabel.TLabel", background=C_CARD, foreground=C_MUTED, font=("Segoe UI", 8, "bold"))
+        style.configure("StatValue.TLabel", background=C_CARD, foreground=C_TEXT, font=("Segoe UI Semibold", 22))
+        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(16, 9), background=C_ACCENT, foreground="#FFFFFF", borderwidth=0, focuscolor=C_ACCENT)
+        style.map("Primary.TButton", background=[("active", C_ACCENT_DARK), ("pressed", "#1E40AF")], foreground=[("disabled", "#D8E1EB")])
+        style.configure("Secondary.TButton", font=("Segoe UI", 9, "bold"), padding=(11, 8), background="#E8EEF6", foreground="#1E3A5F", borderwidth=0, focuscolor="#E8EEF6")
+        style.map("Secondary.TButton", background=[("active", "#D9E4F2"), ("pressed", "#CBD8EA")])
+        style.configure("Map.TButton", font=("Segoe UI", 9, "bold"), padding=(11, 8), background="#E7F6EE", foreground="#14532D", borderwidth=0, focuscolor="#E7F6EE")
+        style.map("Map.TButton", background=[("active", "#D3EFDF"), ("pressed", "#BFE6CF")])
+        style.configure("TSpinbox", padding=6, font=("Segoe UI", 10))
+        style.configure("TCheckbutton", background=C_CARD, foreground=C_TEXT, font=("Segoe UI", 9, "bold"))
+        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=("Segoe UI", 10), rowheight=34, borderwidth=0)
+        style.configure("Treeview.Heading", background="#F1F5F9", foreground="#334155", font=("Segoe UI", 9, "bold"), padding=(9, 10), relief="flat")
+        style.map("Treeview.Heading", background=[("active", "#E2E8F0")])
+        style.map("Treeview", background=[("selected", "#DBEAFE")], foreground=[("selected", "#1E3A8A")])
+        style.configure("Vertical.TScrollbar", background="#E2E8F0", troughcolor="#F8FAFC", borderwidth=0, arrowsize=12)
+        style.configure("TNotebook", background=C_BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
+        style.configure("TNotebook.Tab", background="#E2E8F0", foreground="#475569", padding=(20, 10), font=("Segoe UI", 10, "bold"), borderwidth=0)
+        style.map("TNotebook.Tab", background=[("selected", C_CARD), ("active", "#EDF2F7")], foreground=[("selected", C_ACCENT)])
+
+    def _build_ui(self):
+        menubar = tk.Menu(self)
+        options = tk.Menu(menubar, tearoff=0)
+        sounds = tk.Menu(options, tearoff=0)
+        for label in ("Standard (1000 Hz)", "Aigu (1800 Hz)", "Grave (500 Hz)", "Son système Windows"):
+            sounds.add_radiobutton(label=label, variable=self.type_son, value=label, command=self._save_departure_settings)
+        sounds.add_separator()
+        sounds.add_command(label="Choisir un fichier WAV…", command=self._choose_sound_file)
+        options.add_cascade(label="Son de l’alarme", menu=sounds)
+        keys = tk.Menu(options, tearoff=0)
+        for label, value in (("Entrée", "Return"), ("Espace", "space"), ("F1", "F1"), ("F2", "F2"), ("F3", "F3"), ("F4", "F4"), ("F5", "F5"), ("Échap", "Escape")):
+            keys.add_radiobutton(label=label, variable=self.var_touche, value=value, command=self._save_departure_settings)
+        options.add_cascade(label="Touche d’acquittement", menu=keys)
+        options.add_separator()
+        options.add_command(label="Destinations et colonnes Excel…", command=self._open_data_settings)
+        options.add_separator()
+        options.add_checkbutton(label="Retards automatiques Carto Tchoo", variable=self.tchoo_enabled, command=self._toggle_tchoo)
+        options.add_command(label="Gare Carto Tchoo (code UIC)…", command=self._edit_tchoo_uic)
+        menubar.add_cascade(label="Options", menu=options)
+        map_menu = tk.Menu(menubar, tearoff=0)
+        map_menu.add_command(label="Ouvrir la carte Carto Tchoo", command=self._open_tchoo_map, accelerator="F6")
+        map_menu.add_command(label="Actualiser les données Carto Tchoo", command=self._request_tchoo)
+        menubar.add_cascade(label="Carte", menu=map_menu)
+        self.bind_all("<F6>", lambda _event: self._open_tchoo_map())
+        help_menu = tk.Menu(menubar, tearoff=0)
+        help_menu.add_command(label="Mode d’emploi", command=self._open_user_manual, accelerator="F1")
+        menubar.add_cascade(label="Aide", menu=help_menu)
+        self.configure(menu=menubar)
+        self.bind_all("<F1>", lambda _event: self._open_user_manual())
+        header = tk.Frame(self, bg=C_NAVY, height=92)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        try:
+            self.header_icon = tk.PhotoImage(file=str(resource_path(Path("assets") / "logi_reims_icon.png"))).subsample(9, 9)
+            tk.Label(header, image=self.header_icon, bg=C_NAVY, borderwidth=0).pack(side="left", padx=(22, 14), pady=12)
+        except tk.TclError:
+            self.header_icon = None
+        title_block = tk.Frame(header, bg=C_NAVY)
+        title_block.pack(side="left", padx=(0, 18), pady=14)
+        ttk.Label(title_block, text="LOGI REIMS", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(title_block, text="Départs · convergences · retards en direct (SNCF Live + Carto Tchoo)", style="Subtitle.TLabel").pack(anchor="w", pady=(2, 0))
+
+        # Horloge + voyants des sources de données, à droite du bandeau.
+        clock_block = tk.Frame(header, bg=C_NAVY)
+        clock_block.pack(side="right", padx=(10, 24))
+        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg="#FFFFFF", font=("Consolas", 24, "bold")).pack(anchor="e")
+        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg="#A9BCD6", font=("Segoe UI", 9)).pack(anchor="e")
+        pills = tk.Frame(header, bg=C_NAVY)
+        pills.pack(side="right", padx=8)
+        self.pill_sncf = self._status_pill(pills, "SNCF Live")
+        self.pill_tchoo = self._status_pill(pills, "Carto Tchoo")
+        self.pill_excel = self._status_pill(pills, "Programme")
+
+        content = ttk.Frame(self, style="Main.TFrame", padding=(18, 14, 18, 12))
+        content.pack(fill="both", expand=True)
+
+        controls = ttk.Frame(content, style="Card.TFrame", padding=(14, 11))
+        controls.pack(fill="x", pady=(0, 12))
+        ttk.Button(controls, text="＋  Ouvrir le programme Excel", style="Primary.TButton", command=self.open_file).pack(side="left")
+        ttk.Label(controls, text="Écart maximal arrivée / départ", style="Field.TLabel").pack(side="left", padx=(20, 8))
+        ttk.Spinbox(controls, from_=0, to=60, width=5, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
+        ttk.Label(controls, text="min", style="Muted.TLabel").pack(side="left", padx=(5, 14))
+        ttk.Button(controls, text="Actualiser", style="Secondary.TButton", command=self.reanalyze).pack(side="left")
+        ttk.Button(controls, text="🗺  Carte Carto Tchoo", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
+        self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Muted.TLabel")
+        self.file_label.pack(side="left", padx=(18, 4), fill="x", expand=True)
+
+        notebook = ttk.Notebook(content)
+        notebook.pack(fill="both", expand=True)
+        convergence_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
+        departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
+        compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
+        notebook.add(departure_tab, text="  🚆  Départs en direct  ")
+        notebook.add(convergence_tab, text="  ⇄  Convergences  ")
+        notebook.add(compare_tab, text="  🗺  Comparaison Carto Tchoo  ")
+        self._build_convergence_tab(convergence_tab)
+        self._build_departures_tab(departure_tab)
+        self._build_compare_tab(compare_tab)
+        self._set_pill(self.pill_excel, "idle", "aucun fichier")
+        self._set_pill(self.pill_sncf, "idle", "en attente")
+        self._set_pill(self.pill_tchoo, "idle", "en attente")
+
+    # -- Bandeau : voyants et horloge ---------------------------------------
+    def _status_pill(self, parent, label):
+        pill = tk.Frame(parent, bg=C_NAVY_2, padx=10, pady=5)
+        pill.pack(side="left", padx=4)
+        dot = tk.Label(pill, text="●", bg=C_NAVY_2, fg=C_GREY, font=("Segoe UI", 10))
+        dot.pack(side="left")
+        text = tk.Label(pill, text=label, bg=C_NAVY_2, fg="#E2E8F0", font=("Segoe UI", 9, "bold"))
+        text.pack(side="left", padx=(4, 0))
+        detail = tk.Label(pill, text="", bg=C_NAVY_2, fg="#94A3B8", font=("Segoe UI", 8))
+        detail.pack(side="left", padx=(6, 0))
+        return dot, detail
+
+    def _set_pill(self, pill, state, detail=""):
+        dot, label = pill
+        colors = {"ok": "#22C55E", "warn": "#F59E0B", "error": "#EF4444", "idle": C_GREY}
+        dot.configure(fg=colors.get(state, C_GREY))
+        label.configure(text=detail)
+
+    def _tick_clock(self):
+        now = datetime.now()
+        jours = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+        mois = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+        self.clock_var.set(now.strftime("%H:%M:%S"))
+        self.date_var.set(f"{jours[now.weekday()]} {now.day} {mois[now.month - 1]} {now.year}")
+        self.after(1000 - now.microsecond // 1000, self._tick_clock)
+
+    def _build_convergence_tab(self, content):
+
+        stats = ttk.Frame(content, style="Main.TFrame")
+        stats.pack(fill="x", pady=(0, 12))
+        for column in range(3):
+            stats.columnconfigure(column, weight=1, uniform="stats")
+        self._stat_card(stats, 0, "Paires à examiner", self.stat_conflicts, "#C05A27")
+        self._stat_card(stats, 1, "Arrivées prises en compte", self.stat_arrivals, "#1D5FA7")
+        self._stat_card(stats, 2, "Départs pris en compte", self.stat_departures, "#397A68")
+
+        results_card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        results_card.pack(fill="both", expand=True)
+        results_head = ttk.Frame(results_card, style="Plain.TFrame")
+        results_head.pack(fill="x", pady=(0, 9))
+        ttk.Label(results_head, text="Résultats de l’analyse", style="Section.TLabel").pack(side="left")
+        ttk.Label(results_head, text="Croix de la matrice + zones opposées + horaires rapprochés", style="Muted.TLabel").pack(side="right")
+
+        table_wrap = ttk.Frame(results_card, style="Plain.TFrame")
+        table_wrap.pack(fill="both", expand=True)
+        columns = ("heure", "train_arrivee", "zone_arrivee", "voie_arrivee", "retard_arrivee", "train_depart", "zone_depart", "voie_depart", "retard_depart", "ecart", "ecart_estime", "matrice")
+        self.results = ttk.Treeview(table_wrap, columns=columns, show="headings")
+        headings = {
+            "heure": "Heure arrivée", "train_arrivee": "Train à l'arrivée", "zone_arrivee": "Zone origine",
+            "voie_arrivee": "Voie", "retard_arrivee": "Retard", "train_depart": "Train au départ", "zone_depart": "Zone terminus",
+            "voie_depart": "Voie", "retard_depart": "Retard", "ecart": "Écart prévu", "ecart_estime": "Écart estimé",
+            "matrice": "Croix relevée dans",
+        }
+        widths = {"heure": 112, "train_arrivee": 115, "zone_arrivee": 105, "voie_arrivee": 52, "retard_arrivee": 70, "train_depart": 115, "zone_depart": 112, "voie_depart": 52, "retard_depart": 70, "ecart": 100, "ecart_estime": 105, "matrice": 200}
+        for col in columns:
+            self.results.heading(col, text=headings[col])
+            self.results.column(col, width=widths[col], anchor="center", stretch=(col in ("train_arrivee", "train_depart", "matrice")))
+        self.results.tag_configure("conflict", background="#FFF7ED", foreground="#9A3412")
+        self.results.tag_configure("alternate", background="#FFFFFF", foreground=C_TEXT)
+        self.results.tag_configure("retard", background="#FEF2F2", foreground=C_DANGER)
+        self.results.pack(side="left", fill="both", expand=True)
+        scrollbar = ttk.Scrollbar(table_wrap, orient="vertical", command=self.results.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.results.configure(yscrollcommand=scrollbar.set)
+        self.empty_label = ttk.Label(table_wrap, text="Charge un programme Excel pour afficher les résultats.", style="Muted.TLabel", anchor="center")
+        self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
+
+        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer.pack(fill="x")
+        ttk.Label(footer, textvariable=self.status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
+        ttk.Label(footer, text="Alerte T−5 min sur horaires planifiés · « Écart estimé » tient compte des retards connus", style="BgMuted.TLabel").pack(side="right")
+
+    def _open_user_manual(self):
+        dlg = tk.Toplevel(self)
+        dlg.title("Mode d’emploi — Logi Reims")
+        dlg.geometry("780x660")
+        dlg.minsize(620, 480)
+        dlg.configure(bg="#F2F5F9")
+        dlg.transient(self)
+
+        header = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 16, 20, 10))
+        header.pack(fill="x")
+        ttk.Label(header, text="Mode d’emploi", style="Section.TLabel", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(header, text="Départs en direct, alertes et analyse indicative des convergences", style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
+
+        frame = ttk.Frame(dlg, padding=(20, 0, 20, 12))
+        frame.pack(fill="both", expand=True)
+        manual = tk.Text(frame, wrap="word", font=("Segoe UI", 10), bg="white", fg="#24364B", relief="flat", padx=18, pady=14, spacing3=4)
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=manual.yview)
+        manual.configure(yscrollcommand=scroll.set)
+        manual.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        manual.tag_configure("title", font=("Segoe UI", 11, "bold"), foreground="#1D5FA7", spacing1=10, spacing3=4)
+        manual.tag_configure("body", font=("Segoe UI", 10), foreground="#24364B", lmargin1=4, lmargin2=4, spacing3=5)
+
+        sections = [
+            ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct et Convergences. Le programme de départs est relu automatiquement toutes les 10 secondes."),
+            ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train."),
+            ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
+            ("4. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options."),
+            ("5. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
+            ("6. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
+            ("7. Carto Tchoo : retards automatiques", "Logi Reims interroge carto.tchoo.net environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes et cause) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques Carto Tchoo » (menu Options ou onglet Comparaison) permet de couper cette source."),
+            ("8. Comparaison avec Carto Tchoo", "L’onglet « Comparaison Carto Tchoo » met côte à côte chaque train du programme Excel et le même train sur Carto Tchoo : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de Carto Tchoo » ou « Absent du programme Excel ». Seules les prochaines heures publiées par Carto Tchoo sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
+            ("9. Carte Carto Tchoo", "Le bouton « Carte Carto Tchoo » (ou F6) ouvre la carte dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données Carto Tchoo sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
+            ("10. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
+        ]
+        for title, body in sections:
+            manual.insert("end", title + "\n", "title")
+            manual.insert("end", body + "\n\n", "body")
+        manual.configure(state="disabled")
+
+        actions = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 0, 20, 16))
+        actions.pack(fill="x")
+        ttk.Button(actions, text="Fermer", style="Primary.TButton", command=dlg.destroy).pack(side="right")
+
+    def _open_sncf_live_sso(self):
+        """Open SNCF Live in the default browser so the company SSO can run there."""
+        url = "https://live.sncf.fr/iv/plan-transport/gare/02905"
+        try:
+            webbrowser.open(url, new=2)
+            messagebox.showinfo(
+                "Connexion SNCF Live",
+                "SNCF Live a été ouvert dans votre navigateur.\n\n"
+                "Si votre session SSO est active, le site devrait s’ouvrir automatiquement.\n\n"
+                "Important : cette connexion navigateur ne transmet pas, à elle seule, "
+                "l’autorisation à l’API utilisée par Logi Reims. L’intégration complète "
+                "nécessite un mécanisme SSO/API autorisé par SNCF."
+            )
+        except Exception as exc:
+            messagebox.showerror("Ouverture impossible", f"Impossible d’ouvrir SNCF Live : {exc}")
+
+    def _build_departures_tab(self, content):
+        bar = ttk.Frame(content, style="Card.TFrame", padding=(14, 12))
+        bar.pack(fill="x", pady=(0, 12))
+        ttk.Label(bar, text="Destinations", style="Field.TLabel").pack(side="left")
+        zone = ttk.Combobox(bar, textvariable=self.departure_zone, values=("Toutes les zones", "Zone 1", "Zone 2"), state="readonly", width=19)
+        zone.pack(side="left", padx=(8, 18))
+        zone.bind("<<ComboboxSelected>>", lambda _e: self._refresh_departures())
+        ttk.Button(bar, text="↻  Actualiser maintenant", style="Secondary.TButton", command=self._refresh_departures).pack(side="left")
+        ttk.Button(bar, text="🔐  Se connecter à SNCF Live", style="Secondary.TButton", command=self._open_sncf_live_sso).pack(side="left", padx=8)
+        ttk.Button(bar, text="ℹ  Source SNCF Live", style="Secondary.TButton", command=lambda: messagebox.showinfo("SNCF Live", "Source : live.sncf.fr · Gare de Reims (02905)\nSynchronisation automatique toutes les 30 secondes.\n\nLa connexion SSO dans Chrome ne donne pas automatiquement accès à l’API interne depuis Logi Reims.")).pack(side="left", padx=8)
+        ttk.Button(bar, text="⚙  Destinations & colonnes", style="Secondary.TButton", command=self._open_data_settings).pack(side="left", padx=8)
+        ttk.Button(bar, text="🧪  Tester l’alerte", style="Secondary.TButton", command=self._test_departure_alert).pack(side="left", padx=8)
+        ttk.Label(bar, textvariable=self.api_status, style="Muted.TLabel").pack(side="right", padx=(8, 0))
+        stats = ttk.Frame(content, style="Main.TFrame")
+        stats.pack(fill="x", pady=(0, 12))
+        for column in range(4):
+            stats.columnconfigure(column, weight=1, uniform="dep_stats")
+        self._stat_card(stats, 0, "Départs à surveiller", self.departure_count, C_OK, last=3)
+        self._stat_card(stats, 1, "Trains en retard", self.stat_delayed, C_DANGER, last=3)
+        self._stat_card(stats, 2, "Retard maximal", self.stat_max_delay, C_WARN, last=3)
+        self._stat_card(stats, 3, "Écarts avec Carto Tchoo", self.stat_gaps, C_ACCENT, last=3)
+        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card.pack(fill="both", expand=True)
+        head = ttk.Frame(card, style="Plain.TFrame")
+        head.pack(fill="x", pady=(0, 9))
+        ttk.Label(head, text="Prochains départs", style="Section.TLabel").pack(side="left")
+        ttk.Label(head, text="Retards SNCF Live / Carto Tchoo appliqués automatiquement · double-clic ou clic droit pour un retard manuel, la voie ou une annulation", style="Muted.TLabel").pack(side="right")
+        wrap = ttk.Frame(card, style="Plain.TFrame")
+        wrap.pack(fill="both", expand=True)
+        cols = ("heure", "prevu", "retard", "train", "voie", "destination", "statut", "source")
+        self.departure_tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse")
+        for col, label, width in (("heure", "Départ estimé", 115), ("prevu", "Prévu", 80), ("retard", "Retard", 90), ("train", "Train", 95), ("voie", "Voie", 70), ("destination", "Terminus", 220), ("statut", "État", 150), ("source", "Origine du retard", 260)):
+            self.departure_tree.heading(col, text=label)
+            self.departure_tree.column(col, width=width, anchor="w" if col in ("destination", "source") else "center", stretch=col in ("destination", "statut", "source"))
+        self.departure_tree.tag_configure("URGENT", background="#FEE2E2", foreground="#991B1B")
+        self.departure_tree.tag_configure("APPROCHE", background="#FFEDD5", foreground="#9A3412")
+        self.departure_tree.tag_configure("RETARD", background="#FFF7ED", foreground="#B45309")
+        self.departure_tree.tag_configure("NORMAL", background="#FFFFFF", foreground=C_TEXT)
+        self.departure_tree.tag_configure("NORMAL_ALT", background="#F8FAFC", foreground=C_TEXT)
+        self.departure_tree.tag_configure("ANNULE", background="#F1F5F9", foreground="#94A3B8")
+        scroll = ttk.Scrollbar(wrap, orient="vertical", command=self.departure_tree.yview)
+        self.departure_tree.configure(yscrollcommand=scroll.set)
+        self.departure_tree.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.departure_tree.bind("<Double-1>", lambda _e: self._edit_departure())
+        self.departure_tree.bind("<Button-3>", self._departure_context)
+        menu = tk.Menu(self, tearoff=0)
+        menu.add_command(label="⏱️ Retard / voie", command=self._edit_departure)
+        menu.add_command(label="🚫 Annuler / rétablir le train", command=self._toggle_cancelled)
+        self.departure_menu = menu
+        menu.add_command(label="🗺 Voir la gare sur Carto Tchoo", command=self._open_tchoo_map)
+        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer.pack(fill="x")
+        ttk.Label(footer, textvariable=self.departure_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
+        ttk.Label(footer, text="SNCF Live ~30 s · Carto Tchoo ~60 s · selon disponibilité du réseau", style="BgMuted.TLabel").pack(side="right")
+
+    # -- Onglet « Comparaison Carto Tchoo » ---------------------------------
+    def _build_compare_tab(self, content):
+        bar = ttk.Frame(content, style="Card.TFrame", padding=(14, 12))
+        bar.pack(fill="x", pady=(0, 12))
+        ttk.Label(bar, text="Afficher", style="Field.TLabel").pack(side="left")
+        flt = ttk.Combobox(bar, textvariable=self.compare_filter, values=("Tous les trains", "Écarts et retards uniquement", "Départs", "Arrivées"), state="readonly", width=28)
+        flt.pack(side="left", padx=(8, 18))
+        flt.bind("<<ComboboxSelected>>", lambda _e: self._render_comparison())
+        ttk.Button(bar, text="↻  Actualiser Carto Tchoo", style="Secondary.TButton", command=self._request_tchoo).pack(side="left")
+        ttk.Button(bar, text="🗺  Ouvrir la carte", style="Map.TButton", command=self._open_tchoo_map).pack(side="left", padx=8)
+        ttk.Checkbutton(bar, text="Appliquer les retards automatiquement", variable=self.tchoo_enabled, command=self._toggle_tchoo).pack(side="left", padx=8)
+        ttk.Label(bar, textvariable=self.tchoo_status, style="Muted.TLabel").pack(side="right")
+
+        stats = ttk.Frame(content, style="Main.TFrame")
+        stats.pack(fill="x", pady=(0, 12))
+        for column in range(4):
+            stats.columnconfigure(column, weight=1, uniform="cmp_stats")
+        self._stat_card(stats, 0, "Trains concordants", self.stat_cmp_ok, C_OK, last=3)
+        self._stat_card(stats, 1, "Écarts à vérifier", self.stat_cmp_warn, C_WARN, last=3)
+        self._stat_card(stats, 2, "Alertes (voie / retard ≥ 5 min)", self.stat_cmp_alert, C_DANGER, last=3)
+        self._stat_card(stats, 3, "Trains en retard (Carto Tchoo)", self.stat_cmp_delay, C_ACCENT, last=3)
+
+        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card.pack(fill="both", expand=True)
+        head = ttk.Frame(card, style="Plain.TFrame")
+        head.pack(fill="x", pady=(0, 9))
+        ttk.Label(head, text="Programme Excel ↔ Carto Tchoo", style="Section.TLabel").pack(side="left")
+        ttk.Label(head, text="Gauche : programme du jour · droite : données publiées sur carto.tchoo.net · double-clic : ouvrir la carte", style="Muted.TLabel").pack(side="right")
+        wrap = ttk.Frame(card, style="Plain.TFrame")
+        wrap.pack(fill="both", expand=True)
+        cols = ("sens", "train", "p_heure", "p_voie", "p_lieu", "c_heure", "c_voie", "c_lieu", "retard", "constat")
+        self.compare_tree = ttk.Treeview(wrap, columns=cols, show="tree headings", selectmode="browse")
+        self.compare_tree.column("#0", width=0, stretch=False)
+        for col, label, width in (
+            ("sens", "Sens", 80), ("train", "Train", 85),
+            ("p_heure", "Prog. heure", 104), ("p_voie", "Prog. voie", 90), ("p_lieu", "Prog. terminus / origine", 190),
+            ("c_heure", "Carto heure", 104), ("c_voie", "Carto voie", 90), ("c_lieu", "Carto terminus / origine", 190),
+            ("retard", "Retard", 75), ("constat", "Constat", 330),
+        ):
+            self.compare_tree.heading(col, text=label)
+            self.compare_tree.column(col, width=width, anchor="w" if col in ("p_lieu", "c_lieu", "constat") else "center", stretch=col in ("p_lieu", "c_lieu", "constat"))
+        self.compare_tree.tag_configure("ok", background="#F0FDF4", foreground="#166534")
+        self.compare_tree.tag_configure("warn", background="#FFFBEB", foreground="#92400E")
+        self.compare_tree.tag_configure("alert", background="#FEF2F2", foreground="#991B1B")
+        scroll = ttk.Scrollbar(wrap, orient="vertical", command=self.compare_tree.yview)
+        self.compare_tree.configure(yscrollcommand=scroll.set)
+        self.compare_tree.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.compare_tree.bind("<Double-1>", lambda _e: self._open_tchoo_map())
+        self.compare_empty = ttk.Label(wrap, text="En attente des données Carto Tchoo…", style="Muted.TLabel", anchor="center")
+        self.compare_empty.place(relx=0.5, rely=0.5, anchor="center")
+        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer.pack(fill="x")
+        ttk.Label(footer, textvariable=self.compare_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
+        ttk.Label(footer, text="Source : carto.tchoo.net (données publiques, à titre indicatif)", style="BgMuted.TLabel").pack(side="right")
+
+    def _load_departure_settings(self):
+        try:
+            self.departure_settings = json.loads(_settings_path().read_text(encoding="utf-8"))
+        except Exception:
+            self.departure_settings = {"delays": {}, "tracks": {}, "cancelled": []}
+        self.manual_delays = self.departure_settings.get("delays", {})
+        self.track_changes = self.departure_settings.get("tracks", {})
+        self.cancelled = set(self.departure_settings.get("cancelled", []))
+        self.departure_settings.setdefault("columns", {"col_train": "A", "col_departure": "D", "col_track": "F", "col_destination": "H", "first_row": 5, "col_arrival": "B", "col_origin": "G"})
+        self.departure_settings.setdefault("destinations", {zone: list(values) for zone, values in DEPARTURE_DESTINATIONS.items()})
+        for zone, defaults in DEPARTURE_DESTINATIONS.items():
+            self.departure_settings["destinations"].setdefault(zone, list(defaults))
+        self.destinations_by_zone = self.departure_settings["destinations"]
+
+    def _open_sncf_settings(self):
+        dlg = tk.Toplevel(self)
+        dlg.title("Connexion à l’API SNCF")
+        dlg.geometry("560x300")
+        dlg.resizable(False, False)
+        dlg.transient(self)
+        dlg.grab_set()
+        ttk.Label(dlg, text="Données temps réel SNCF", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=22, pady=(20, 8))
+        ttk.Label(dlg, text="La clé est chiffrée dans le profil Windows de cet utilisateur. Elle n’est pas intégrée au code source ni à l’EXE.", wraplength=500, justify="left").pack(anchor="w", padx=22, pady=(0, 14))
+        form = ttk.Frame(dlg, padding=(22, 4))
+        form.pack(fill="x")
+        ttk.Label(form, text="Clé API SNCF").grid(row=0, column=0, sticky="w", pady=(0, 6))
+        token_var = tk.StringVar()
+        token_entry = ttk.Entry(form, textvariable=token_var, show="•", width=56)
+        token_entry.grid(row=1, column=0, sticky="ew")
+        form.columnconfigure(0, weight=1)
+        status = tk.StringVar(value="Clé enregistrée" if self.sncf_token else "Aucune clé enregistrée")
+        ttk.Label(dlg, textvariable=status, style="Muted.TLabel").pack(anchor="w", padx=22, pady=(10, 0))
+        forget = tk.BooleanVar(value=False)
+        ttk.Checkbutton(dlg, text="Supprimer la clé enregistrée", variable=forget).pack(anchor="w", padx=22, pady=(10, 0))
+        def test_connection():
+            token = token_var.get().strip() or self.sncf_token
+            if not token:
+                status.set("Saisis d’abord la clé API.")
+                return
+            status.set("Connexion à l’API SNCF…")
+            def worker():
+                _delays, _station, result, count = _live_delays(token, self.sncf_station_id)
+                self.after(0, lambda: status.set(f"{result} · {count} départ(s) marqués temps réel" if result == "Données SNCF actualisées" else result))
+            threading.Thread(target=worker, daemon=True).start()
+        buttons = ttk.Frame(dlg, padding=(22, 16))
+        buttons.pack(fill="x", side="bottom")
+        ttk.Button(buttons, text="Tester la connexion", command=test_connection).pack(side="left")
+        def save_token():
+            new_token = token_var.get().strip()
+            try:
+                if forget.get():
+                    _save_sncf_token("")
+                    self.sncf_token = ""
+                    self.live_delays = {}
+                    self.api_status.set("Clé API supprimée")
+                elif new_token:
+                    _save_sncf_token(new_token)
+                    self.sncf_token = new_token
+                    self.api_status.set("Clé enregistrée · attente des données SNCF")
+                self.departure_settings["sncf_station_id"] = self.sncf_station_id
+                self._save_departure_settings()
+            except Exception as exc:
+                messagebox.showerror("Enregistrement impossible", f"La clé n’a pas pu être enregistrée de façon protégée. {exc}", parent=dlg)
+                return
+            dlg.destroy()
+            if self.file_path and self.sncf_token:
+                self._request_live_data()
+        ttk.Button(buttons, text="Enregistrer", style="Primary.TButton", command=save_token).pack(side="right")
+        ttk.Button(buttons, text="Fermer", command=dlg.destroy).pack(side="right", padx=8)
+
+    def _save_departure_settings(self):
+        try:
+            self.departure_settings.update({"delays": self.manual_delays, "tracks": self.track_changes, "cancelled": sorted(self.cancelled), "destinations": self.destinations_by_zone, "sound": self.type_son.get(), "ack_key": self.var_touche.get(), "sound_file": self.sound_file})
+            _settings_path().write_text(json.dumps(self.departure_settings, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            self.departure_status.set("Impossible d’enregistrer les réglages dans le profil Windows.")
+
+    def _open_data_settings(self):
+        dlg = tk.Toplevel(self)
+        dlg.title("Réglages du programme Excel")
+        dlg.geometry("610x520")
+        dlg.minsize(580, 480)
+        dlg.transient(self)
+        dlg.grab_set()
+        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text="Les en-têtes reconnus sont détectés automatiquement. Ces colonnes servent de secours si leur nom ou leur emplacement change.", wraplength=560, justify="left").pack(anchor="w", padx=20, pady=(0, 12))
+        tabs = ttk.Notebook(dlg)
+        tabs.pack(fill="both", expand=True, padx=16, pady=(0, 10))
+        dest_tab = ttk.Frame(tabs, padding=14)
+        cols_tab = ttk.Frame(tabs, padding=14)
+        tabs.add(dest_tab, text="Destinations par zone")
+        tabs.add(cols_tab, text="Colonnes Excel")
+
+        zone_var = tk.StringVar(value="Zone 1")
+        dest_frame = ttk.Frame(dest_tab)
+        dest_frame.pack(fill="both", expand=True)
+        ttk.Label(dest_frame, text="Zone concernée").pack(anchor="w")
+        zone_combo = ttk.Combobox(dest_frame, textvariable=zone_var, values=("Zone 1", "Zone 2"), state="readonly", width=20)
+        zone_combo.pack(anchor="w", pady=(4, 10))
+        list_frame = ttk.Frame(dest_frame)
+        list_frame.pack(fill="both", expand=True)
+        dest_list = tk.Listbox(list_frame, font=("Segoe UI", 10), activestyle="dotbox", selectmode="browse", height=10)
+        dest_scroll = ttk.Scrollbar(list_frame, orient="vertical", command=dest_list.yview)
+        dest_list.configure(yscrollcommand=dest_scroll.set)
+        dest_list.pack(side="left", fill="both", expand=True)
+        dest_scroll.pack(side="right", fill="y")
+        new_frame = ttk.Frame(dest_frame)
+        new_frame.pack(fill="x", pady=(10, 0))
+        new_dest = tk.StringVar()
+        ttk.Entry(new_frame, textvariable=new_dest).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        def refresh_destinations():
+            dest_list.delete(0, tk.END)
+            for item in sorted(self.destinations_by_zone.get(zone_var.get(), []), key=plain):
+                dest_list.insert(tk.END, item)
+        def add_destination():
+            value = new_dest.get().strip()
+            if value and not any(plain(value) == plain(item) for item in self.destinations_by_zone[zone_var.get()]):
+                self.destinations_by_zone[zone_var.get()].append(value)
+                new_dest.set("")
+                refresh_destinations()
+                self._save_departure_settings()
+        def remove_destination():
+            selected = dest_list.curselection()
+            if selected:
+                del self.destinations_by_zone[zone_var.get()][self.destinations_by_zone[zone_var.get()].index(dest_list.get(selected[0]))]
+                refresh_destinations()
+                self._save_departure_settings()
+                self._refresh_departures()
+        ttk.Button(new_frame, text="Ajouter", command=add_destination).pack(side="left")
+        ttk.Button(dest_frame, text="Supprimer la destination sélectionnée", command=remove_destination).pack(anchor="e", pady=(8, 0))
+        zone_combo.bind("<<ComboboxSelected>>", lambda _e: refresh_destinations())
+        refresh_destinations()
+
+        config = self.departure_settings["columns"]
+        col_fields = [
+            ("Numéro du train", "col_train"),
+            ("Heure d’arrivée (convergences)", "col_arrival"),
+            ("Heure de départ", "col_departure"),
+            ("Voie", "col_track"),
+            ("Origine du train à l’arrivée", "col_origin"),
+            ("Terminus / destination", "col_destination"),
+            ("Première ligne de données", "first_row"),
+        ]
+        col_vars = {}
+        for i, (label, key) in enumerate(col_fields):
+            ttk.Label(cols_tab, text=label).grid(row=i, column=0, sticky="w", pady=8, padx=(0, 14))
+            value = str(config.get(key, "5" if key == "first_row" else "A"))
+            var = tk.StringVar(value=value)
+            ttk.Entry(cols_tab, textvariable=var, width=12, justify="center").grid(row=i, column=1, sticky="e", pady=8)
+            col_vars[key] = var
+        ttk.Label(cols_tab, text="Exemple : A, B, D… Les lignes d’en-tête reconnues passent avant cette configuration.", style="Muted.TLabel", wraplength=480, justify="left").grid(row=len(col_fields), column=0, columnspan=2, sticky="w", pady=(14, 0))
+
+        def save_close():
+            columns = dict(config)
+            try:
+                for key, var in col_vars.items():
+                    value = var.get().strip().upper()
+                    if key == "first_row":
+                        row_number = int(value)
+                        if row_number < 1:
+                            raise ValueError("La première ligne doit être au moins 1.")
+                        columns[key] = row_number
+                    else:
+                        _column_index(value)
+                        columns[key] = value
+            except ValueError as exc:
+                messagebox.showerror("Réglage invalide", str(exc) or "Vérifiez les lettres de colonnes et le numéro de ligne.", parent=dlg)
+                return
+            self.departure_settings["columns"] = columns
+            self._save_departure_settings()
+            self.departure_alerted.clear()
+            dlg.destroy()
+            if self.file_path:
+                self._reload_workbook()
+        actions = ttk.Frame(dlg, padding=(16, 0, 16, 14))
+        actions.pack(fill="x")
+        ttk.Button(actions, text="Fermer", command=dlg.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(actions, text="Enregistrer et actualiser", style="Primary.TButton", command=save_close).pack(side="right")
+
+    def _reload_workbook(self):
+        try:
+            self.schedule_date, self.arrivals, self.departures, skipped = workbook_schedule(self.file_path, self.departure_settings["columns"])
+            self.convergence_error = None
+        except Exception as exc:
+            self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
+            self.convergence_error = str(exc)
+        self.alerted.clear()
+        self._analyze(skipped)
+        self._refresh_departures()
+
+    def _departure_context(self, event):
+        row = self.departure_tree.identify_row(event.y)
+        if row:
+            self.departure_tree.selection_set(row)
+            self.departure_menu.tk_popup(event.x_root, event.y_root)
+
+    def _selected_departure(self):
+        selected = self.departure_tree.selection()
+        if not selected:
+            messagebox.showinfo("Départs", "Sélectionnez d’abord un train dans la liste.", parent=self)
+            return None
+        return self.departure_tree.item(selected[0], "values")
+
+    def _edit_departure(self):
+        values = self._selected_departure()
+        if not values:
+            return
+        key, train, dest, planned_track = self.departure_tree.selection()[0], values[3], values[5], values[4]
+        dlg = tk.Toplevel(self)
+        dlg.title(f"Options du train {train}")
+        dlg.geometry("390x255")
+        dlg.resizable(False, False)
+        dlg.transient(self)
+        dlg.grab_set()
+        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=("Segoe UI", 11, "bold"), justify="center").pack(pady=(18, 12))
+        form = ttk.Frame(dlg, padding=16)
+        form.pack(fill="both", expand=True)
+        ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=8)
+        delay = tk.StringVar(value=str(self.manual_delays.get(key, 0)))
+        ttk.Entry(form, textvariable=delay, width=10).grid(row=0, column=1, sticky="e")
+        ttk.Label(form, text="Voie modifiée (facultatif)").grid(row=1, column=0, sticky="w", pady=8)
+        track = tk.StringVar(value=self.track_changes.get(key, ""))
+        ttk.Entry(form, textvariable=track, width=10).grid(row=1, column=1, sticky="e")
+        def save():
+            try:
+                mins = int(delay.get())
+                if mins < 0:
+                    raise ValueError
+            except ValueError:
+                messagebox.showerror("Valeur invalide", "Le retard doit être un nombre entier positif.", parent=dlg)
+                return
+            if mins:
+                self.manual_delays[key] = mins
+            else:
+                self.manual_delays.pop(key, None)
+            new_track = track.get().strip()
+            if new_track:
+                self.track_changes[key] = new_track
+            else:
+                self.track_changes.pop(key, None)
+            self._save_departure_settings()
+            dlg.destroy()
+            self._refresh_departures()
+        buttons = ttk.Frame(dlg, padding=12)
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=5)
+        ttk.Button(buttons, text="Enregistrer", style="Primary.TButton", command=save).pack(side="right")
+
+    def _toggle_cancelled(self):
+        values = self._selected_departure()
+        if not values:
+            return
+        key, train = self.departure_tree.selection()[0], values[3]
+        if key in self.cancelled:
+            self.cancelled.remove(key)
+        else:
+            self.cancelled.add(key)
+        self._save_departure_settings()
+        self._refresh_departures()
+
+    def _test_departure_alert(self):
+        self._show_alert("TEST D’ALERTE DÉPART", "Train 12345 · Voie B · Terminus Paris Est · départ dans 5 min", "departure")
+
+    def _choose_sound_file(self):
+        path = filedialog.askopenfilename(title="Choisir le son d’alarme", filetypes=[("Fichier audio WAV", "*.wav")], parent=self)
+        if path:
+            self.sound_file = path
+            self.type_son.set("Fichier WAV personnalisé")
+            self._save_departure_settings()
+
+    def _show_alert(self, title, message, category="departure"):
+        self._create_alarm_popup(title, message, category)
+
+    def _close_alarm_popups(self, category=None):
+        categories = list(self.alarmes_actives) if category is None else [category]
+        for name in categories:
+            group = self.alarmes_actives.pop(name, None)
+            if not group:
+                continue
+            for popup, _header, _body in group["widgets"]:
+                try:
+                    if popup.winfo_exists():
+                        popup.destroy()
+                except tk.TclError:
+                    pass
+        self.popups_actives = [popup for group in self.alarmes_actives.values() for popup, _header, _body in group["widgets"]]
+        if not self.alarmes_actives:
+            if self.clignote_timer_id:
+                try:
+                    self.after_cancel(self.clignote_timer_id)
+                except tk.TclError:
+                    pass
+                self.clignote_timer_id = None
+            if winsound and self.type_son.get() == "Fichier WAV personnalisé":
+                try:
+                    winsound.PlaySound(None, winsound.SND_PURGE)
+                except Exception:
+                    pass
+
+    def _play_alarm_sound(self):
+        if not winsound:
+            try:
+                self.bell()
+            except tk.TclError:
+                pass
+            return
+        try:
+            choice = self.type_son.get()
+            if choice == "Fichier WAV personnalisé" and self.sound_file and Path(self.sound_file).exists():
+                winsound.PlaySound(self.sound_file, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_LOOP)
+            elif choice == "Son système Windows":
+                winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+            else:
+                frequency = 1800 if choice == "Aigu (1800 Hz)" else 500 if choice == "Grave (500 Hz)" else 1000
+                threading.Thread(target=winsound.Beep, args=(frequency, 220), daemon=True).start()
+        except Exception:
+            try:
+                self.bell()
+            except tk.TclError:
+                pass
+
+    def _create_alarm_popup(self, title, message, category="departure"):
+        group = self.alarmes_actives.get(category)
+        if group:
+            if message not in group["messages"]:
+                group["messages"].append(message)
+                group["title"] = title
+                label = f"⚠  {title}" if len(group["messages"]) == 1 else f"⚠  {title} · {len(group['messages'])} alertes à acquitter"
+                body_text = "\n\n──────────────\n\n".join(group["messages"])
+                for _popup, header, body in group["widgets"]:
+                    header.configure(text=label)
+                    body.configure(text=body_text)
+            if self.type_son.get() == "Fichier WAV personnalisé":
+                self._play_alarm_sound()
+            return
+
+        colors = ("#A53A16", "#C45120") if category == "convergence" else ("#A71920", "#D12B32")
+        group = {"title": title, "messages": [message], "widgets": [], "colors": colors}
+        self.alarmes_actives[category] = group
+        monitors = monitor_work_areas(self)
+        key_label = {"Return": "ENTRÉE", "space": "ESPACE", "Escape": "ÉCHAP"}.get(self.var_touche.get(), self.var_touche.get().upper())
+        for left, top, screen_width, screen_height in monitors:
+            width = min(760, max(320, screen_width - 32))
+            height = min(430, max(180, (screen_height - 36) // 2))
+            x = left + max(0, (screen_width - width) // 2)
+            y = top + 12 if category == "departure" else top + screen_height - height - 12
+            geometry = f"{width}x{height}{x:+d}{y:+d}"
+            popup = tk.Toplevel(self)
+            popup.title(title)
+            popup.geometry(geometry)
+            popup.resizable(False, False)
+            popup.configure(bg=colors[0])
+            popup.attributes("-topmost", True)
+            popup.protocol("WM_DELETE_WINDOW", lambda cat=category: self._close_alarm_popups(cat))
+            header = tk.Label(popup, text=f"⚠  {title}", font=("Segoe UI", 20, "bold"), fg="white", bg=colors[0], pady=12)
+            header.pack(fill="x")
+            body = tk.Label(popup, text=message, font=("Segoe UI", 15, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
+            body.pack(fill="both", expand=True)
+            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=("Segoe UI", 12, "bold"), fg="#14253D", bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
+            acknowledge.pack(pady=(0, 14))
+            for key in {f"<{self.var_touche.get()}>", "<Return>", "<space>", "<Escape>"}:
+                popup.bind(key, lambda _event, cat=category: self._close_alarm_popups(cat))
+            group["widgets"].append((popup, header, body))
+
+        self.popups_actives = [popup for item in self.alarmes_actives.values() for popup, _header, _body in item["widgets"]]
+        if self.type_son.get() == "Fichier WAV personnalisé":
+            self._play_alarm_sound()
+        if not self.clignote_timer_id:
+            self._blink_alarm_popups()
+
+    def _blink_alarm_popups(self, index=0):
+        active = False
+        for group in self.alarmes_actives.values():
+            color = group["colors"][index % 2]
+            for popup, header, body in group["widgets"]:
+                try:
+                    if popup.winfo_exists():
+                        active = True
+                        popup.configure(bg=color)
+                        header.configure(bg=color)
+                        body.configure(bg=color)
+                except tk.TclError:
+                    pass
+        if not active:
+            self.clignote_timer_id = None
+            return
+        self._play_alarm_sound()
+        self.clignote_timer_id = self.after(500, self._blink_alarm_popups, index + 1)
+
+    def _refresh_departures(self):
+        if not self.file_path:
+            return
+        try:
+            source = _legacy_departures(self.file_path, self.departure_settings["columns"])
+        except Exception as exc:
+            self.departure_status.set(f"Classeur momentanément inaccessible : {exc}")
+            self._set_pill(self.pill_excel, "error", "illisible")
+            return
+        self.departure_source = source
+        self._set_pill(self.pill_excel, "ok", self.file_path.name if len(self.file_path.name) <= 28 else self.file_path.name[:25] + "…")
+        selected_zone = self.departure_zone.get()
+        wanted = self.destinations_by_zone.get(selected_zone) if selected_zone in self.destinations_by_zone else None
+        now = datetime.now()
+        if self.schedule_date and self.schedule_date != now.date():
+            self.departure_rows = []
+            for node in self.departure_tree.get_children():
+                self.departure_tree.delete(node)
+            self.departure_count.set("0")
+            self.departure_status.set(
+                f"Programme du {self.schedule_date:%d/%m/%Y} · aucun départ affiché : "
+                f"seule la journée du {now:%d/%m/%Y} est surveillée."
+            )
+            return
+        parsed = []
+        for sheet, rownum, train_raw, raw_time, raw_track, raw_dest in source:
+            train, _n = parse_train_number(train_raw)
+            dest = str(raw_dest or "").strip()
+            dest_plain = plain(dest)
+            if not train or not dest or not raw_time:
+                continue
+            if wanted and not any(plain(term) in dest_plain for term in wanted):
+                continue
+            minutes = parse_clock(raw_time)
+            if minutes is None:
+                continue
+            key = f"{sheet}:{rownum}:{train}"
+            hour = datetime.combine(now.date(), time()) + timedelta(minutes=minutes)
+            # Retard retenu = le plus grand entre SNCF Live, Carto Tchoo et la saisie manuelle.
+            delay, origin = self._effective_delay(train, int(self.manual_delays.get(key, 0) or 0))
+            estimated = hour + timedelta(minutes=delay)
+            cancelled = key in self.cancelled
+            track = self.track_changes.get(key, str(raw_track or "—"))
+            if cancelled:
+                tag, state = "ANNULE", "ANNULÉ"
+            else:
+                left = (estimated - now).total_seconds() / 60
+                if left < 0:
+                    continue
+                tag = "URGENT" if left <= 5 else "APPROCHE" if left <= 15 else "RETARD" if delay else "NORMAL"
+                state = f"Départ dans {int(left)} min"
+                alert_key = f"{key}:{estimated.isoformat()}"
+                if 0 <= left <= 5 and alert_key not in self.departure_alerted:
+                    self.departure_alerted.add(alert_key)
+                    delay_note = f"\nRetard +{delay} min · {origin}" if delay else ""
+                    self._show_alert("DÉPART DANS 5 MINUTES", f"Train {train} · Voie {track} · Terminus {dest} · prévu à {estimated:%H:%M}{delay_note}", "departure")
+            parsed.append((estimated, key, train, estimated.strftime("%H:%M"), hour.strftime("%H:%M"), f"+{delay} min" if delay else "—", str(track), dest, state, tag, origin if delay else "", delay if not cancelled else 0))
+        parsed.sort(key=lambda x: x[0])
+        self.departure_rows = parsed
+        for node in self.departure_tree.get_children():
+            self.departure_tree.delete(node)
+        for index, (_dt, key, train, hour, planned, delay, track, dest, state, tag, origin, _mins) in enumerate(parsed):
+            if tag == "NORMAL" and index % 2:
+                tag = "NORMAL_ALT"
+            self.departure_tree.insert("", "end", iid=key, values=(hour, planned, delay, train, track, dest, state, origin), tags=(tag,))
+        delayed = [row[-1] for row in parsed if row[-1]]
+        self.departure_count.set(str(len(parsed)))
+        self.stat_delayed.set(str(len(delayed)))
+        self.stat_max_delay.set(f"+{max(delayed)} min" if delayed else "—")
+        self.departure_status.set(f"{selected_zone} · Actualisation {now:%H:%M:%S} · {len(parsed)} départ(s) affiché(s) · actualisation automatique toutes les 10 s.")
+        self._update_comparison()
+
+    def _poll_departures(self):
+        self.departure_refresh_timer = None
+        if self.file_path:
+            self._refresh_departures()
+            self.departure_refresh_timer = self.after(10000, self._poll_departures)
+
+    def _poll_live_data(self):
+        if self.file_path:
+            self._request_live_data()
+        self.live_timer = self.after(30000, self._poll_live_data)
+
+    def _request_live_data(self):
+        def fetch():
+            result = _live_delays()
+            self.after(0, self._apply_live_data, *result)
+        threading.Thread(target=fetch, daemon=True).start()
+
+    def _apply_live_data(self, data, station_id, status, realtime_count):
+        if status == "Données SNCF Live actualisées":
+            self.live_delays = data
+            self.sncf_station_id = station_id
+            self.departure_settings["sncf_station_id"] = station_id
+            self._save_departure_settings()
+            self.api_last_refresh = datetime.now()
+            self.api_status.set(f"SNCF Live actualisée à {self.api_last_refresh:%H:%M:%S} · {realtime_count} horaire(s) estimé(s) modifié(s)")
+            self._set_pill(self.pill_sncf, "ok", f"{self.api_last_refresh:%H:%M}")
+            self._refresh_departures()
+        else:
+            self.api_status.set(status)
+            self._set_pill(self.pill_sncf, "error", "inaccessible")
+
+    # -- Retards automatiques ------------------------------------------------
+    def _auto_delay(self, train):
+        """Retard connu automatiquement pour un train : (minutes, origine du retard)."""
+        number = normalize_train(train)
+        if not number:
+            return 0, ""
+        best, origin = 0, ""
+        sncf = 0
+        for candidate in (str(train).strip(), number):
+            try:
+                sncf = max(sncf, int(self.live_delays.get(candidate, 0) or 0))
+            except (TypeError, ValueError):
+                pass
+        if sncf > best:
+            best, origin = sncf, "SNCF Live"
+        if self.tchoo_enabled.get():
+            info = self.tchoo_delays.get(number)
+            if info and info["minutes"] > best:
+                best = info["minutes"]
+                origin = "Carto Tchoo" + (f" · {info['cause']}" if info["cause"] else "")
+        return best, origin
+
+    def _effective_delay(self, train, manual=0):
+        best, origin = self._auto_delay(train)
+        if manual > best:
+            return manual, "Saisie manuelle"
+        return best, origin
+
+    # -- Carto Tchoo -----------------------------------------------------------
+    def _poll_tchoo(self):
+        """Interroge Carto Tchoo toutes les 60 s (même sans programme chargé)."""
+        self.tchoo_timer = None
+        if self.tchoo_enabled.get():
+            self._request_tchoo()
+        self.tchoo_timer = self.after(TCHOO_REFRESH_MS, self._poll_tchoo)
+
+    def _request_tchoo(self):
+        if getattr(self, "_tchoo_busy", False):
+            return
+        self._tchoo_busy = True
+        self.tchoo_status.set("Carto Tchoo : interrogation en cours…")
+        uic = self.tchoo_uic
+
+        def fetch():
+            board, status = fetch_tchoo_board(uic)
+            self.after(0, self._apply_tchoo, board, status)
+        threading.Thread(target=fetch, daemon=True).start()
+
+    def _apply_tchoo(self, board, status):
+        self._tchoo_busy = False
+        if board is None:
+            self.tchoo_status.set(f"{status} · retards Carto Tchoo conservés du dernier relevé" if self.tchoo_board else status)
+            self._set_pill(self.pill_tchoo, "error", "inaccessible")
+            return
+        self.tchoo_board = board
+        self.tchoo_delays = board["delays"]
+        self.tchoo_last_refresh = datetime.now()
+        count = len(board["departures"]) + len(board["arrivals"])
+        self.tchoo_status.set(f"Carto Tchoo actualisé à {self.tchoo_last_refresh:%H:%M:%S} · {count} circulation(s) · {len(self.tchoo_delays)} retard(s)")
+        self._set_pill(self.pill_tchoo, "warn" if self.tchoo_delays else "ok", f"{self.tchoo_last_refresh:%H:%M} · {len(self.tchoo_delays)} retard(s)")
+        self.stat_cmp_delay.set(str(len(self.tchoo_delays)))
+        if self.file_path:
+            self._refresh_departures()
+            self._analyze(0, quiet=True)
+        else:
+            self._update_comparison()
+
+    def _toggle_tchoo(self):
+        self.departure_settings["tchoo_enabled"] = bool(self.tchoo_enabled.get())
+        self._save_departure_settings()
+        if self.tchoo_enabled.get():
+            self._request_tchoo()
+        else:
+            self.tchoo_status.set("Retards Carto Tchoo désactivés (Options)")
+            self._set_pill(self.pill_tchoo, "idle", "désactivé")
+        if self.file_path:
+            self._refresh_departures()
+            self._analyze(0, quiet=True)
+
+    def _edit_tchoo_uic(self):
+        dlg = tk.Toplevel(self)
+        dlg.title("Gare Carto Tchoo")
+        dlg.geometry("440x220")
+        dlg.resizable(False, False)
+        dlg.transient(self)
+        dlg.grab_set()
+        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur carto.tchoo.net.", wraplength=400, justify="left").pack(anchor="w", padx=20)
+        var = tk.StringVar(value=self.tchoo_uic)
+        ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
+
+        def save():
+            value = var.get().strip()
+            if not re.fullmatch(r"\d{7,8}", value):
+                messagebox.showerror("Code invalide", "Le code UIC doit contenir 7 ou 8 chiffres.", parent=dlg)
+                return
+            self.tchoo_uic = value
+            self.departure_settings["tchoo_uic"] = value
+            self._save_departure_settings()
+            dlg.destroy()
+            self._request_tchoo()
+        buttons = ttk.Frame(dlg, padding=(20, 0))
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Enregistrer", style="Primary.TButton", command=save).pack(side="right")
+        ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=8)
+
+    def _programme_for_comparison(self):
+        """Trains du programme Excel du jour : départs (toutes destinations) + arrivées."""
+        programme = []
+        if self.schedule_date and self.schedule_date != date.today():
+            return programme
+        for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in self.departure_source:
+            minutes = parse_clock(raw_time)
+            if minutes is None or not normalize_train(train_raw):
+                continue
+            programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
+        for arrival in self.arrivals:
+            programme.append({"kind": "Arrivée", "train": arrival["train"], "minutes": arrival["minutes"], "track": arrival["track"], "endpoint": arrival["endpoint"]})
+        return programme
+
+    def _update_comparison(self):
+        if not self.tchoo_board:
+            return
+        now = datetime.now()
+        rows, outside = compare_with_tchoo(self._programme_for_comparison(), self.tchoo_board, now.hour * 60 + now.minute)
+        self.compare_rows = rows
+        self.compare_outside = outside
+        counts = {"ok": 0, "warn": 0, "alert": 0}
+        for row in rows:
+            counts[row["level"]] += 1
+        self.stat_cmp_ok.set(str(counts["ok"]))
+        self.stat_cmp_warn.set(str(counts["warn"]))
+        self.stat_cmp_alert.set(str(counts["alert"]))
+        self.stat_gaps.set(str(counts["warn"] + counts["alert"]))
+        self._render_comparison()
+
+    def _render_comparison(self):
+        for node in self.compare_tree.get_children():
+            self.compare_tree.delete(node)
+        flt = self.compare_filter.get()
+        shown = 0
+        for index, row in enumerate(self.compare_rows):
+            if flt.startswith("Écarts") and row["level"] == "ok":
+                continue
+            if flt == "Départs" and row["kind"] != "Départ":
+                continue
+            if flt == "Arrivées" and row["kind"] != "Arrivée":
+                continue
+            icon = {"ok": "✔ ", "warn": "⚠ ", "alert": "⛔ "}[row["level"]]
+            self.compare_tree.insert("", "end", iid=f"cmp{index}", values=(
+                row["kind"], row["train"], row["prog_clock"], row["prog_track"], row["prog_endpoint"],
+                row["carto_clock"], row["carto_track"], row["carto_endpoint"],
+                f"+{row['delay']} min" if row["delay"] else "—",
+                icon + row["verdict"] + (f" ({row['cause']})" if row["cause"] else ""),
+            ), tags=(row["level"],))
+            shown += 1
+        if shown:
+            self.compare_empty.place_forget()
+        else:
+            message = "Aucun écart : le programme et Carto Tchoo concordent." if self.compare_rows else "Aucune circulation à comparer pour le moment."
+            self.compare_empty.configure(text=message)
+            self.compare_empty.place(relx=0.5, rely=0.5, anchor="center")
+        programme = "programme chargé" if self.file_path else "aucun programme chargé : seules les données Carto Tchoo sont listées"
+        outside = getattr(self, "compare_outside", 0)
+        self.compare_status.set(f"{shown} ligne(s) affichée(s) · {programme}" + (f" · {outside} train(s) du programme hors de la fenêtre Carto Tchoo (prochaines heures)" if outside else ""))
+
+    def _open_tchoo_map(self):
+        """Ouvre carto.tchoo.net dans une fenêtre intégrée (pywebview / WebView2) ou, à défaut, dans le navigateur."""
+        url = TCHOO_MAP_URL if self.tchoo_uic == TCHOO_REIMS_UIC else f"https://carto.tchoo.net/station/{self.tchoo_uic[:7]}"
+        if _webview_available():
+            command = [sys.executable, "--carte", url] if getattr(sys, "frozen", False) else [sys.executable, str(Path(__file__).resolve()), "--carte", url]
+            try:
+                process = subprocess.Popen(command)
+            except OSError:
+                process = None
+            if process is not None:
+                # Si la fenêtre intégrée échoue au démarrage, on bascule sur le navigateur.
+                self.after(4000, lambda: process.poll() not in (None, 0) and webbrowser.open(url, new=2))
+                return
+        webbrowser.open(url, new=2)
+
+    def _stat_card(self, parent, column, label, value, accent, last=2):
+        card = ttk.Frame(parent, style="Card.TFrame", padding=(14, 10))
+        card.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else 7, 0 if column == last else 7))
+        tk.Frame(card, bg=accent, width=4).pack(side="left", fill="y", padx=(0, 12))
+        inner = ttk.Frame(card, style="Plain.TFrame")
+        inner.pack(side="left", fill="x", expand=True)
+        ttk.Label(inner, textvariable=value, style="StatValue.TLabel").pack(anchor="w")
+        ttk.Label(inner, text=label.upper(), style="StatLabel.TLabel").pack(anchor="w", pady=(1, 0))
+
+    def open_file(self):
+        path = filedialog.askopenfilename(
+            title="Sélectionner le programme de circulation",
+            filetypes=[("Fichiers Excel", "*.xlsx *.xlsm")],
+        )
+        if not path:
+            return
+        try:
+            self.schedule_date, self.arrivals, self.departures, skipped = workbook_schedule(path, self.departure_settings["columns"])
+        except Exception as exc:
+            if Path(path).suffix.lower() not in (".xlsx", ".xlsm"):
+                messagebox.showerror("Lecture du classeur impossible", str(exc))
+                return
+            self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
+            self.convergence_error = str(exc)
+        else:
+            self.convergence_error = None
+        self.file_path = Path(path)
+        self.file_label.configure(text=self.file_path.name)
+        self.alerted.clear()
+        self.departure_alerted.clear()
+        self._analyze(skipped)
+        self._refresh_departures()
+        if self.departure_refresh_timer:
+            try:
+                self.after_cancel(self.departure_refresh_timer)
+            except tk.TclError:
+                pass
+        self.departure_refresh_timer = self.after(10000, self._poll_departures)
+        if self.live_timer:
+            try:
+                self.after_cancel(self.live_timer)
+            except tk.TclError:
+                pass
+        self.live_timer = None
+        self._poll_live_data()
+
+    def reanalyze(self):
+        if self.arrivals or self.departures:
+            self._analyze(getattr(self, "last_skipped", 0))
+
+    def _analyze(self, skipped, quiet=False):
+        if quiet:
+            skipped = getattr(self, "last_skipped", 0)
+        else:
+            self.last_skipped = skipped
+        try:
+            gap = float(self.max_gap.get().replace(",", "."))
+            if gap < 0 or gap > 60:
+                raise ValueError
+        except ValueError:
+            if not quiet:
+                messagebox.showwarning("Valeur invalide", "Saisissez un écart compris entre 0 et 60 minutes.")
+            return
+        self.conflicts = find_conflicts(self.arrivals, self.departures, gap)
+        for item in self.results.get_children():
+            self.results.delete(item)
+        for index, item in enumerate(self.conflicts):
+            # Retards connus (SNCF Live / Carto Tchoo) : affichés à titre indicatif,
+            # l'alerte reste calculée sur les horaires planifiés.
+            arr_delay, _ = self._auto_delay(item["arrival"]["train"])
+            dep_delay, _ = self._auto_delay(item["departure"]["train"])
+            estimated_gap = abs((item["arrival"]["minutes"] + arr_delay) - (item["departure"]["minutes"] + dep_delay))
+            tag = "retard" if (arr_delay or dep_delay) else "conflict" if index % 2 == 0 else "alternate"
+            self.results.insert("", "end", tags=(tag,), values=(
+                item["arrival"]["clock"], item["arrival"]["train"], item["arrival"]["zone"],
+                item["arrival"]["track"], f"+{arr_delay} min" if arr_delay else "—",
+                item["departure"]["train"], item["departure"]["zone"],
+                item["departure"]["track"], f"+{dep_delay} min" if dep_delay else "—",
+                f"{item['gap']:.0f} min", f"{estimated_gap:.0f} min" if (arr_delay or dep_delay) else "=",
+                item["reason"],
+            ))
+        day = self.schedule_date.strftime("%d/%m/%Y") if self.schedule_date else "date non indiquée"
+        note = f" {skipped} ligne(s) ignorée(s) (heure, numéro ou voie non exploitable)." if skipped else ""
+        prefix = f"Analyse des convergences indisponible : {self.convergence_error}. " if self.convergence_error else ""
+        self.status.set(prefix + f"Programme du {day} — {len(self.arrivals)} arrivée(s), {len(self.departures)} départ(s) exploitables — {len(self.conflicts)} paire(s) à examiner.{note}")
+        self.stat_conflicts.set(str(len(self.conflicts)))
+        self.stat_arrivals.set(str(len(self.arrivals)))
+        self.stat_departures.set(str(len(self.departures)))
+        if self.conflicts:
+            self.empty_label.place_forget()
+        else:
+            self.empty_label.configure(text="Aucune paire ne correspond aux critères de convergence pour ce programme.")
+            self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
+
+    def _monitor(self):
+        if self.schedule_date == date.today() and self.conflicts:
+            now = datetime.now()
+            for index, item in enumerate(self.conflicts):
+                due = datetime.combine(self.schedule_date, time()) + timedelta(minutes=item["alert_at"])
+                end = datetime.combine(self.schedule_date, time()) + timedelta(minutes=item["arrival"]["minutes"])
+                key = (index, item["arrival"]["train"], item["departure"]["train"])
+                if key not in self.alerted and due <= now <= end:
+                    self.alerted.add(key)
+                    self._show_alert(
+                        "CONVERGENCE POTENTIELLE — À VÉRIFIER",
+                        f"Arrivée prévue à {item['arrival']['clock']}\n"
+                        f"Train à l'arrivée {item['arrival']['train']} (sens {item['arrival']['parity']}, {item['arrival']['zone']} depuis {item['arrival']['endpoint']}) voie {item['arrival']['track']}\n"
+                        f"Train au départ {item['departure']['train']} ({item['departure']['zone']} vers {item['departure']['endpoint']}) voie {item['departure']['track']}\n"
+                        f"Croix : {item['reason']}\n\n"
+                        "Fiche 111 / art. 306.2 : alerte basée sur le planning. Vérifier les itinéraires, indications LITAG et zones de transit selon la consigne en vigueur; l’application ne lit pas les états du PAI."
+                        , "convergence"
+                    )
+        self.after(15000, self._monitor)
+
+
+def _webview_available():
+    """pywebview (fenêtre WebView2 de Windows) est-il installé ?"""
+    try:
+        return importlib.util.find_spec("webview") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def run_map_window(url):
+    """Fenêtre « Carte Carto Tchoo » : lancée dans un processus séparé car
+    pywebview doit occuper le fil principal (incompatible avec Tkinter)."""
+    import webview  # dépendance facultative : pip install pywebview
+    webview.create_window("Carto Tchoo — Logi Reims", url, width=1320, height=860, min_size=(800, 560))
+    webview.start()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--carte":
+        run_map_window(sys.argv[2])
+    else:
+        App().mainloop()
