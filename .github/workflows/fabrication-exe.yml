@@ -41,6 +41,9 @@ jobs:
       - name: Vérifier le téléchargement Carto Tchoo par Windows (proxy du système)
         run: python tests/verif_reseau_windows.py
 
+      - name: Vérifier l'acquittement par Espace hors de la fenêtre
+        run: python tests/verif_acquittement_windows.py
+
       - name: Fabriquer l'EXE portable
         run: >
           python -m PyInstaller --noconfirm --clean --onefile --windowed

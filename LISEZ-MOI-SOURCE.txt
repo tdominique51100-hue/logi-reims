@@ -30,6 +30,7 @@ CARTO TCHOO OU SNCF LIVE « INACCESSIBLE » (poste d'entreprise)
 ALARMES SUR PLUSIEURS ÉCRANS
 - Les alertes départ et convergence sont affichées sur chaque écran détecté, avec un bouton d’acquittement sur chaque copie.
 - Les départs apparaissent en haut; les convergences en bas. Acquitter une catégorie ferme ses copies sans fermer l’autre catégorie.
+- Acquittement depuis n'importe quelle fenêtre : même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie dans Options) acquitte toutes les alarmes affichées. Pendant l’alarme, ces touches sont réservées à Logi Reims (un Espace tapé ailleurs acquitte au lieu d’écrire) ; elles sont rendues dès l’acquittement. Désactivable : Options > « Acquitter avec Espace même hors de la fenêtre ».
 
 CONVERGENCES
 - L’analyse indicative utilise la matrice A–G, les sens pair/impair, les zones de destinations opposées et les horaires du programme Excel.
