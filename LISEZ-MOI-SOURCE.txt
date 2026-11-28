@@ -14,6 +14,7 @@ CARTO TCHOO (NOUVEAU)
 - Logi Reims interroge carto.tchoo.net (api.tchoo.net) environ toutes les 60 secondes pour la gare de Reims (UIC 87171009, modifiable dans Options > Gare Carto Tchoo).
 - Retards automatiques : les retards publiés par Carto Tchoo (minutes + cause) sont appliqués à la liste des départs. Le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et la saisie manuelle. La colonne « Origine du retard » indique la source.
 - Onglet « Comparaison Carto Tchoo » : chaque train du programme Excel est comparé au même train sur Carto Tchoo (heure, voie, terminus/origine, retard). Constats : Concordant, Horaire différent, Voie différente, Absent de Carto Tchoo, Absent du programme Excel.
+- Les trains déjà passés disparaissent de la liste : dès la minute qui suit leur heure (retard compris), ou dès que Carto Tchoo signale l'arrivée. Un train en retard reste affiché tant qu'il n'est pas passé. Le nombre de trains retirés est indiqué sous la liste.
 - Onglet « Convergences » : nouvelles colonnes Retard et « Écart estimé » (écart arrivée/départ en tenant compte des retards connus). Les alertes restent calculées sur les horaires planifiés.
 - Carte : bouton « Carte Carto Tchoo » ou touche F6. Fenêtre dédiée si pywebview est installé, sinon navigateur.
 - Données publiques et indicatives : la source officielle fait foi. Le poste doit pouvoir joindre api.tchoo.net.

@@ -681,10 +681,13 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1):
     programme : liste de dicts {kind: "Départ"|"Arrivée", train, minutes, track, endpoint}.
     Seuls les trains situés dans la fenêtre horaire couverte par Carto Tchoo
     (en général les 4 à 5 prochaines heures) sont comparés.
-    Renvoie (lignes, nombre de trains hors fenêtre).
+    Les trains déjà passés (heure + retard dépassée, ou arrivée signalée par
+    Carto Tchoo) ne sont plus listés.
+    Renvoie (lignes, nombre de trains hors fenêtre, nombre de trains passés).
     """
     rows = []
     outside = 0
+    passed = 0
     delays = board.get("delays", {}) if board else {}
     for kind, key in (("Départ", "departures"), ("Arrivée", "arrivals")):
         carto = dict(board.get(key, {})) if board else {}
@@ -698,6 +701,9 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1):
             seen.add(number)
             rel = minutes_diff(prog["minutes"], now_minutes)
             match = carto.pop(number, None)
+            if is_train_passed(kind, prog, match, delays.get(number), now_minutes):
+                passed += 1
+                continue
             if match is None:
                 if low <= rel <= high:
                     rows.append(_comparison_row(kind, number, prog, None, delays.get(number), ["Absent de Carto Tchoo"], "warn", rel))
@@ -727,11 +733,30 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1):
         for number, match in carto.items():
             rel = minutes_diff(match["minutes"], now_minutes)
             delay = delays.get(number)
+            if is_train_passed(kind, None, match, delay, now_minutes):
+                passed += 1
+                continue
             issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
             level = "alert" if delay and delay["minutes"] >= 5 else "warn"
             rows.append(_comparison_row(kind, number, None, match, delay, issues, level, rel))
     rows.sort(key=lambda r: (r["sort"], r["kind"]))
-    return rows, outside
+    return rows, outside, passed
+
+
+def is_train_passed(kind, prog, match, delay, now_minutes):
+    """Vrai si le train est déjà passé à Reims.
+
+    Heure retenue : celle de Carto Tchoo (sinon celle du programme), retard
+    connu compris. Le train disparaît dès la minute suivant cette heure.
+    Une arrivée signalée « arrivée » par Carto Tchoo est aussi considérée passée.
+    """
+    if kind == "Arrivée" and match and match.get("arrived"):
+        return True
+    reference = match["minutes"] if match else (prog["minutes"] if prog else None)
+    if reference is None:
+        return False
+    effective = reference + (delay["minutes"] if delay else 0)
+    return minutes_diff(effective, now_minutes) < 0
 
 
 def _comparison_row(kind, number, prog, match, delay, issues, level, rel):
@@ -1107,7 +1132,7 @@ class App(tk.Tk):
             ("4. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("5. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("6. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
-            ("7. Carto Tchoo : retards automatiques", "Logi Reims interroge carto.tchoo.net environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes et cause) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques Carto Tchoo » (menu Options ou onglet Comparaison) permet de couper cette source. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
+            ("7. Carto Tchoo : retards automatiques", "Logi Reims interroge carto.tchoo.net environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes et cause) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques Carto Tchoo » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
             ("8. Comparaison avec Carto Tchoo", "L’onglet « Comparaison Carto Tchoo » met côte à côte chaque train du programme Excel et le même train sur Carto Tchoo : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de Carto Tchoo » ou « Absent du programme Excel ». Seules les prochaines heures publiées par Carto Tchoo sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
             ("9. Carte Carto Tchoo", "Le bouton « Carte Carto Tchoo » (ou F6) ouvre la carte dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données Carto Tchoo sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
             ("10. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
@@ -1868,9 +1893,10 @@ class App(tk.Tk):
         if not self.tchoo_board:
             return
         now = datetime.now()
-        rows, outside = compare_with_tchoo(self._programme_for_comparison(), self.tchoo_board, now.hour * 60 + now.minute)
+        rows, outside, passed = compare_with_tchoo(self._programme_for_comparison(), self.tchoo_board, now.hour * 60 + now.minute)
         self.compare_rows = rows
         self.compare_outside = outside
+        self.compare_passed = passed
         counts = {"ok": 0, "warn": 0, "alert": 0}
         for row in rows:
             counts[row["level"]] += 1
@@ -1908,7 +1934,12 @@ class App(tk.Tk):
             self.compare_empty.place(relx=0.5, rely=0.5, anchor="center")
         programme = "programme chargé" if self.file_path else "aucun programme chargé : seules les données Carto Tchoo sont listées"
         outside = getattr(self, "compare_outside", 0)
-        self.compare_status.set(f"{shown} ligne(s) affichée(s) · {programme}" + (f" · {outside} train(s) du programme hors de la fenêtre Carto Tchoo (prochaines heures)" if outside else ""))
+        passed = getattr(self, "compare_passed", 0)
+        self.compare_status.set(
+            f"{shown} ligne(s) affichée(s) · {programme}"
+            + (f" · {passed} train(s) passé(s) retiré(s)" if passed else "")
+            + (f" · {outside} train(s) du programme hors de la fenêtre Carto Tchoo (prochaines heures)" if outside else "")
+        )
 
     def _open_tchoo_map(self):
         """Ouvre carto.tchoo.net dans une fenêtre intégrée (pywebview / WebView2) ou, à défaut, dans le navigateur."""

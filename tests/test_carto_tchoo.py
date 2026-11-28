@@ -64,7 +64,7 @@ def test_comparaison_concordant_et_retard():
         {"kind": "Départ", "train": "839926", "minutes": 12 * 60 + 49, "track": "D", "endpoint": "Épernay"},
         {"kind": "Départ", "train": "839210", "minutes": 12 * 60 + 30, "track": "G", "endpoint": "Fismes"},
     ]
-    rows, _ = lc.compare_with_tchoo(programme, _board(), 12 * 60 + 25)
+    rows, _, _ = lc.compare_with_tchoo(programme, _board(), 12 * 60 + 25)
     by_train = {(r["kind"], r["train"]): r for r in rows}
     assert by_train[("Départ", "839926")]["level"] == "ok"
     retard = by_train[("Départ", "839210")]
@@ -78,7 +78,7 @@ def test_comparaison_ecarts():
         {"kind": "Départ", "train": "999999", "minutes": 13 * 60, "track": "A", "endpoint": "Laon"},
         {"kind": "Départ", "train": "888888", "minutes": 23 * 60, "track": "A", "endpoint": "Laon"},
     ]
-    rows, outside = lc.compare_with_tchoo(programme, _board(), 12 * 60 + 25)
+    rows, outside, _ = lc.compare_with_tchoo(programme, _board(), 12 * 60 + 25)
     by_train = {(r["kind"], r["train"]): r for r in rows}
     ecart = by_train[("Départ", "839926")]
     assert "Horaire différent (+2 min)" in ecart["verdict"]
@@ -93,5 +93,53 @@ def test_comparaison_ecarts():
 
 
 def test_comparaison_sans_tableau():
-    rows, outside = lc.compare_with_tchoo([], None, 600)
+    rows, outside, _ = lc.compare_with_tchoo([], None, 600)
     assert rows == [] and outside == 0
+
+
+def _depart(train, minutes):
+    return {"kind": "Départ", "train": train, "minutes": minutes, "track": "", "endpoint": ""}
+
+
+def test_train_passe_retire():
+    board = {"delays": {}, "arrivals": {}, "departures": {
+        "1": {"train": "1", "minutes": 600, "clock": "10:00", "track": "A", "endpoint": "", "family": "", "line": "", "arrived": False},
+        "2": {"train": "2", "minutes": 620, "clock": "10:20", "track": "A", "endpoint": "", "family": "", "line": "", "arrived": False},
+    }}
+    rows, _, passed = lc.compare_with_tchoo([_depart("1", 600), _depart("2", 620)], board, 610)
+    assert [r["train"] for r in rows] == ["2"] and passed == 1
+
+
+def test_train_a_l_heure_encore_affiche():
+    board = {"delays": {}, "arrivals": {}, "departures": {
+        "1": {"train": "1", "minutes": 600, "clock": "10:00", "track": "A", "endpoint": "", "family": "", "line": "", "arrived": False},
+    }}
+    rows, _, passed = lc.compare_with_tchoo([_depart("1", 600)], board, 600)
+    assert len(rows) == 1 and passed == 0
+    rows, _, passed = lc.compare_with_tchoo([_depart("1", 600)], board, 601)
+    assert rows == [] and passed == 1
+
+
+def test_train_en_retard_reste_affiche():
+    board = {"delays": {"1": {"minutes": 15, "cause": "x"}}, "arrivals": {}, "departures": {
+        "1": {"train": "1", "minutes": 600, "clock": "10:00", "track": "A", "endpoint": "", "family": "", "line": "", "arrived": False},
+    }}
+    # 10:10 : le départ prévu à 10:00 a 15 min de retard → pas encore parti.
+    rows, _, passed = lc.compare_with_tchoo([_depart("1", 600)], board, 610)
+    assert len(rows) == 1 and passed == 0
+    rows, _, passed = lc.compare_with_tchoo([_depart("1", 600)], board, 616)
+    assert rows == [] and passed == 1
+
+
+def test_arrivee_signalee_arrivee_retiree():
+    board = {"delays": {}, "departures": {}, "arrivals": {
+        "5": {"train": "5", "minutes": 700, "clock": "11:40", "track": "B", "endpoint": "", "family": "", "line": "", "arrived": True},
+    }}
+    rows, _, passed = lc.compare_with_tchoo([], board, 690)
+    assert rows == [] and passed == 1
+
+
+def test_passage_de_minuit():
+    # 23:58 prévu, il est 00:05 : passé ; 00:10 prévu à 23:58 : à venir.
+    assert lc.is_train_passed("Départ", _depart("1", 23 * 60 + 58), None, None, 5)
+    assert not lc.is_train_passed("Départ", _depart("1", 10), None, None, 23 * 60 + 58)
