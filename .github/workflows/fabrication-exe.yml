@@ -38,6 +38,9 @@ jobs:
       - name: Tests automatiques
         run: python -m pytest -q tests
 
+      - name: Vérifier le téléchargement Carto Tchoo par Windows (proxy du système)
+        run: python tests/verif_reseau_windows.py
+
       - name: Fabriquer l'EXE portable
         run: >
           python -m PyInstaller --noconfirm --clean --onefile --windowed

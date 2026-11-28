@@ -11,7 +11,7 @@ from ctypes import wintypes
 import unicodedata
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -20,6 +20,13 @@ try:
     import requests
 except ImportError:
     requests = None
+try:
+    # Certificats du magasin Windows (dont ceux ajoutés par le réseau d'une
+    # entreprise qui inspecte le HTTPS) au lieu de la seule liste de Python.
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    truststore = None
 try:
     import winsound
 except ImportError:
@@ -323,14 +330,120 @@ def _save_sncf_token(token):
         path.unlink()
 
 
+# ---------------------------------------------------------------------------
+# Accès réseau robuste (postes d'entreprise : proxy, inspection HTTPS)
+# ---------------------------------------------------------------------------
+# 1) accès direct (requests, certificats Windows via truststore) ;
+# 2) en cas d'échec sous Windows : téléchargement par Windows lui-même
+#    (PowerShell, WebClient) qui utilise le proxy du système, y compris un
+#    proxy automatique (PAC) ou authentifié avec la session Windows.
+# Une fois la voie Windows réussie, elle est essayée en premier.
+_SYSTEM_FIRST = False
+CREATE_NO_WINDOW = 0x08000000
+
+_PS_SCRIPT = (
+    "$ProgressPreference='SilentlyContinue';"
+    "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;"
+    "$p=[Net.WebRequest]::GetSystemWebProxy();"
+    "$p.Credentials=[Net.CredentialCache]::DefaultNetworkCredentials;"
+    "$c=New-Object Net.WebClient;$c.Proxy=$p;$c.Encoding=[Text.Encoding]::UTF8;"
+    "$c.Headers.Add('User-Agent',$env:LOGI_UA);$c.Headers.Add('Accept','application/json');"
+    "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+    "try{[Console]::Out.Write($c.DownloadString($env:LOGI_URL))}"
+    "catch{[Console]::Error.Write($_.Exception.InnerException.Message+' '+$_.Exception.Message);exit 2}"
+)
+
+
+def _explain_network_error(exc):
+    """Traduit une erreur de requests en cause compréhensible."""
+    if requests is None:
+        return "module réseau indisponible"
+    exc_mod = requests.exceptions
+    if isinstance(exc, exc_mod.SSLError):
+        return "certificat HTTPS refusé (inspection du réseau de l'entreprise ?)"
+    if isinstance(exc, exc_mod.ProxyError):
+        return "proxy refusé"
+    if isinstance(exc, exc_mod.Timeout):
+        return "délai dépassé"
+    if isinstance(exc, exc_mod.HTTPError) and exc.response is not None:
+        code = exc.response.status_code
+        if code == 407:
+            return "HTTP 407 : le proxy demande une authentification"
+        return f"HTTP {code}"
+    text = str(exc)
+    if "NameResolution" in text or "getaddrinfo" in text or "Name or service" in text:
+        return "nom du serveur introuvable (DNS ou proxy obligatoire)"
+    if isinstance(exc, exc_mod.ConnectionError):
+        return "connexion impossible (pare-feu ou proxy)"
+    return type(exc).__name__
+
+
+def _direct_fetch(url, headers, timeout):
+    """Accès direct avec requests. Renvoie (texte, None) ou (None, cause)."""
+    if requests is None:
+        return None, "module réseau indisponible"
+    try:
+        response = requests.get(url, headers=headers, timeout=timeout)
+        response.raise_for_status()
+        return response.content.decode("utf-8", errors="replace"), None
+    except Exception as exc:
+        return None, _explain_network_error(exc)
+
+
+def _system_fetch(url, headers, timeout):
+    """Téléchargement par Windows (proxy du système). Renvoie (texte, None) ou (None, cause)."""
+    if sys.platform != "win32":
+        return None, None
+    env = dict(os.environ, LOGI_URL=url, LOGI_UA=headers.get("User-Agent", "LogiReims"))
+    try:
+        done = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _PS_SCRIPT],
+            capture_output=True, timeout=timeout + 10, env=env, creationflags=CREATE_NO_WINDOW,
+        )
+    except subprocess.TimeoutExpired:
+        return None, "délai dépassé"
+    except OSError:
+        return None, "PowerShell indisponible"
+    if done.returncode != 0:
+        detail = done.stderr.decode("utf-8", errors="replace").strip() or f"code {done.returncode}"
+        return None, detail[:160]
+    return done.stdout.decode("utf-8", errors="replace").lstrip("\ufeff"), None
+
+
+def http_get_json(url, params=None, headers=None, timeout=15):
+    """GET JSON tolérant aux réseaux d'entreprise.
+
+    Renvoie (données, None) en cas de succès, (None, explication) sinon.
+    """
+    global _SYSTEM_FIRST
+    headers = headers or {}
+    full_url = url + ("?" + urlencode(params) if params else "")
+    order = [("via Windows", _system_fetch), ("accès direct", _direct_fetch)]
+    if not _SYSTEM_FIRST:
+        order.reverse()
+    causes = []
+    for label, fetch in order:
+        text, cause = fetch(full_url, headers, timeout)
+        if text is None:
+            if cause:
+                causes.append(f"{label} : {cause}")
+            continue
+        try:
+            data = json.loads(text)
+        except ValueError:
+            causes.append(f"{label} : réponse illisible (page de blocage du réseau ?)")
+            continue
+        _SYSTEM_FIRST = fetch is _system_fetch
+        return data, None
+    return None, " ; ".join(causes) or "aucun accès réseau"
+
+
 def _live_delays(token=None, stop_area_id=None):
     """Fetch live Reims course data from the public SNCF Live website endpoint."""
-    if requests is None:
-        return {}, stop_area_id, "Module réseau indisponible", 0
     try:
         now = datetime.now().astimezone()
         url = "https://live.sncf.fr/api/courses"
-        response = requests.get(url, params={
+        data, cause = http_get_json(url, params={
             "date": now.isoformat(timespec="seconds"),
             "duree": 1860,
             "includeHoraireEstimeInTimeRange": "true",
@@ -338,8 +451,8 @@ def _live_delays(token=None, stop_area_id=None):
             "includeEnRetrait": "true",
             "codeGare": "02905",
         }, headers={"Accept": "application/json", "User-Agent": "LogiReims/1.0"}, timeout=15)
-        response.raise_for_status()
-        data = response.json()
+        if data is None:
+            return {}, stop_area_id, f"SNCF Live inaccessible ({cause})", 0
         delays = {}
         realtime_count = 0
 
@@ -379,9 +492,8 @@ def _live_delays(token=None, stop_area_id=None):
                     continue
                 break
         return delays, "02905", "Données SNCF Live actualisées", realtime_count
-    except Exception as exc:
-        status = "SNCF Live inaccessible" if requests and isinstance(exc, requests.RequestException) else "Réponse SNCF Live illisible"
-        return {}, stop_area_id, status, 0
+    except Exception:
+        return {}, stop_area_id, "Réponse SNCF Live illisible", 0
 
 
 # ---------------------------------------------------------------------------
@@ -481,20 +593,17 @@ def parse_tchoo_board(data):
 
 def fetch_tchoo_board(uic=TCHOO_REIMS_UIC):
     """Télécharge le tableau Carto Tchoo d'une gare. Renvoie (tableau, statut)."""
-    if requests is None:
-        return None, "Module réseau indisponible"
+    data, cause = http_get_json(
+        TCHOO_API_URL,
+        params={"action": "deparr", "uic": uic},
+        headers={"Accept": "application/json", "User-Agent": "LogiReims/1.1"},
+        timeout=15,
+    )
+    if data is None:
+        return None, f"Carto Tchoo inaccessible ({cause})"
     try:
-        response = requests.get(
-            TCHOO_API_URL,
-            params={"action": "deparr", "uic": uic},
-            headers={"Accept": "application/json", "User-Agent": "LogiReims/1.1"},
-            timeout=15,
-        )
-        response.raise_for_status()
-        return parse_tchoo_board(response.json()), TCHOO_OK
-    except Exception as exc:
-        if requests and isinstance(exc, requests.RequestException):
-            return None, "Carto Tchoo inaccessible"
+        return parse_tchoo_board(data), TCHOO_OK
+    except Exception:
         return None, "Réponse Carto Tchoo illisible"
 
 
@@ -926,7 +1035,7 @@ class App(tk.Tk):
             ("4. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options."),
             ("5. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("6. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
-            ("7. Carto Tchoo : retards automatiques", "Logi Reims interroge carto.tchoo.net environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes et cause) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques Carto Tchoo » (menu Options ou onglet Comparaison) permet de couper cette source."),
+            ("7. Carto Tchoo : retards automatiques", "Logi Reims interroge carto.tchoo.net environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes et cause) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques Carto Tchoo » (menu Options ou onglet Comparaison) permet de couper cette source. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
             ("8. Comparaison avec Carto Tchoo", "L’onglet « Comparaison Carto Tchoo » met côte à côte chaque train du programme Excel et le même train sur Carto Tchoo : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de Carto Tchoo » ou « Absent du programme Excel ». Seules les prochaines heures publiées par Carto Tchoo sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
             ("9. Carte Carto Tchoo", "Le bouton « Carte Carto Tchoo » (ou F6) ouvre la carte dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données Carto Tchoo sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
             ("10. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
