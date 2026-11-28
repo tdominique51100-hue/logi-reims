@@ -1,5 +1,7 @@
 openpyxl>=3.1,<4
 requests>=2.31,<3
+# Certificats du magasin Windows (réseaux d'entreprise qui inspectent le HTTPS)
+truststore>=0.9,<1
 # Facultatif : affiche la carte carto.tchoo.net dans une fenêtre dédiée
 # (utilise Microsoft Edge WebView2, déjà présent sur Windows 10/11).
 # Sans ce module, la carte s'ouvre dans le navigateur par défaut.

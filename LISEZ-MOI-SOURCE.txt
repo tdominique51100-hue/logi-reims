@@ -18,9 +18,19 @@ CARTO TCHOO (NOUVEAU)
 - Carte : bouton « Carte Carto Tchoo » ou touche F6. Fenêtre dédiée si pywebview est installé, sinon navigateur.
 - Données publiques et indicatives : la source officielle fait foi. Le poste doit pouvoir joindre api.tchoo.net.
 
+CARTO TCHOO OU SNCF LIVE « INACCESSIBLE » (poste d'entreprise)
+- Logi Reims utilise les certificats de Windows (réseaux qui inspectent le HTTPS) et, si l'accès direct échoue, passe par Windows lui-même : le proxy de l'entreprise est alors utilisé (proxy automatique ou authentifié avec votre session), sans droits administrateur. La méthode qui marche est retenue pour les relevés suivants.
+- En cas d'échec, la ligne d'état de l'onglet « Comparaison Carto Tchoo » donne la cause exacte, par exemple :
+  · « certificat HTTPS refusé » : le réseau inspecte le HTTPS avec un certificat inconnu ;
+  · « HTTP 407 » : le proxy demande une authentification ;
+  · « HTTP 403 » ou « page de blocage » : le site est filtré par l'entreprise ;
+  · « nom du serveur introuvable » : pas d'accès Internet direct.
+- Si le site est filtré (403 ou page de blocage), seul le service informatique peut autoriser api.tchoo.net : communiquez-lui le message affiché.
+
 ALARMES SUR PLUSIEURS ÉCRANS
 - Les alertes départ et convergence sont affichées sur chaque écran détecté, avec un bouton d’acquittement sur chaque copie.
 - Les départs apparaissent en haut; les convergences en bas. Acquitter une catégorie ferme ses copies sans fermer l’autre catégorie.
+- Acquittement depuis n'importe quelle fenêtre : même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie dans Options) acquitte toutes les alarmes affichées. Pendant l’alarme, ces touches sont réservées à Logi Reims (un Espace tapé ailleurs acquitte au lieu d’écrire) ; elles sont rendues dès l’acquittement. Désactivable : Options > « Acquitter avec Espace même hors de la fenêtre ».
 
 CONVERGENCES
 - L’analyse indicative utilise la matrice A–G, les sens pair/impair, les zones de destinations opposées et les horaires du programme Excel.
