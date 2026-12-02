@@ -1,5 +1,7 @@
 LOGI REIMS — VERSION PORTABLE SSO NAVIGATEUR
 
+NOTICE ILLUSTRÉE : ouvrez Notice_Logi_Reims.pdf (même dossier) pour le mode d'emploi complet, avec captures d'écran.
+
 DÉMARRAGE
 1. Lancez Logi_Reims_Complet_Portable.exe et ouvrez le programme Excel du jour.
 2. Le premier onglet affiche les départs à surveiller; le second liste les paires de convergence trouvées dans le programme.

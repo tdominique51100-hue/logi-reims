@@ -66,6 +66,7 @@ jobs:
           New-Item -ItemType Directory -Force paquet | Out-Null
           Copy-Item dist\Logi_Reims_Complet_Portable.exe paquet\
           Copy-Item LISEZ-MOI-SOURCE.txt paquet\LISEZ-MOI.txt
+          Copy-Item docs\Notice_Logi_Reims.pdf paquet\
 
       - name: Publier l'EXE
         uses: actions/upload-artifact@v4
