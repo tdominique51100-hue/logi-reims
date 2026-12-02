@@ -78,7 +78,7 @@
   </div>
   <figure><img src="img/02_departs.png" alt="Fenêtre principale de Logi Reims"></figure>
   <p style="margin-top:6mm">Cette notice s'adresse à toute personne qui découvre Logi Reims, et peut servir de support pour le présenter. Elle suit l'ordre d'une prise de poste : démarrer le logiciel, charger le programme du jour, surveiller les départs, traiter les alarmes, vérifier les convergences et comparer avec Carto Tchoo.</p>
-  <div class="pied"><span>Version du logiciel : décembre 2026 (Carto Tchoo sur poste d'entreprise, acquittement par Espace, trains passés retirés)</span><span>Captures réalisées avec un programme de démonstration</span></div>
+  <div class="pied"><span>Version du logiciel : décembre 2026 (Carto Tchoo sur poste d'entreprise, acquittement par Espace, trains passés retirés, saisies remises à zéro chaque jour)</span><span>Captures réalisées avec un programme de démonstration</span></div>
 </div>
 
 <!-- ===================== SOMMAIRE ===================== -->
@@ -153,7 +153,7 @@
     <li>Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur <b>« Informations complémentaires »</b> puis sur <b>« Exécuter quand même »</b>. Si l'informatique de l'entreprise bloque l'exécution, adressez-vous à elle.</li>
     <li>Pour l'avoir toujours sous la main : clic droit sur l'EXE, <b>« Afficher d'autres options »</b>, <b>« Envoyer vers »</b>, <b>« Bureau (créer un raccourci) »</b>.</li>
   </ol>
-  <div class="encadre"><b class="titre">Où sont gardés vos réglages ?</b>Les réglages sont enregistrés dans votre profil Windows (dossier <i>%LOCALAPPDATA%\LogiReims</i>). Ils sont donc conservés quand vous remplacez l'EXE par une nouvelle version. Cela concerne le son, la touche d'acquittement, les destinations, les colonnes Excel, la gare surveillée, ainsi que les retards manuels, voies modifiées et annulations.</div>
+  <div class="encadre"><b class="titre">Où sont gardés vos réglages ?</b>Les réglages sont enregistrés dans votre profil Windows (dossier <i>%LOCALAPPDATA%\LogiReims</i>). Ils sont donc conservés quand vous remplacez l'EXE par une nouvelle version. Cela concerne le son, la touche d'acquittement, les destinations, les colonnes Excel, la gare surveillée, ainsi que les retards manuels, voies modifiées et annulations du jour.</div>
   <div class="encadre astuce"><b class="titre">Mettre à jour</b>Fermez Logi Reims, remplacez l'ancien EXE par le nouveau, puis relancez. Rien d'autre à faire.</div>
 </section>
 
@@ -180,7 +180,7 @@
     <tr><td><span class="pastille" style="background:#EF4444"></span><b>Rouge</b></td><td>La source est inaccessible, ou le classeur est illisible. Les dernières données connues sont conservées. Voir le chapitre 12.</td></tr>
     <tr><td><span class="pastille" style="background:#94A3B8"></span><b>Gris</b></td><td>En attente : aucun programme chargé, ou premier relevé pas encore fait.</td></tr>
   </table>
-  <div class="encadre astuce"><b class="titre">Bon à savoir</b>Carto Tchoo est interrogé dès le démarrage, même sans programme chargé. SNCF Live démarre au chargement du programme.</div>
+  <div class="encadre astuce"><b class="titre">Bon à savoir</b>Carto Tchoo est interrogé dès le démarrage, même sans programme chargé : l'onglet Comparaison liste alors ses circulations pour information, et les compteurs d'écarts restent à « — » tant que le programme n'est pas ouvert. SNCF Live démarre au chargement du programme.</div>
 </section>
 
 <!-- ===================== 4 ===================== -->
@@ -235,7 +235,7 @@
     <div><span class="num">8</span><span>Retard venant de <b>SNCF Live</b> (+3 min).</span></div>
     <div><span class="num">9</span><span>Train <b>annulé</b> : grisé, sans alarme.</span></div>
     <div><span class="num">10</span><span>Retard <b>saisi à la main</b> (+10 min, « Saisie manuelle »).</span></div>
-    <div><span class="num">11</span><span><b>État de SNCF Live</b> : heure du dernier relevé.</span></div>
+    <div><span class="num">11</span><span><b>État de SNCF Live</b>, sous les boutons : heure du dernier relevé, ou cause complète d'une erreur.</span></div>
   </div>
   <h3>Lire une ligne</h3>
   <table>
@@ -287,7 +287,7 @@
     <li>Cliquez sur <b>Enregistrer</b>. La ligne est mise à jour tout de suite.</li>
   </ol>
   <div class="encadre"><b class="titre">Quel retard est retenu ?</b>Toujours le plus grand des trois : SNCF Live, Carto Tchoo et votre saisie. Si Carto Tchoo publie +5 min et que vous saisissez +10 min, c'est +10 min qui compte (« Saisie manuelle »). Si Carto Tchoo passe ensuite à +15 min, c'est +15 min qui compte.</div>
-  <div class="encadre attention"><b class="titre">Pensez à effacer vos saisies</b>Les retards manuels, voies modifiées et annulations sont <b>mémorisés</b>, même après la fermeture du logiciel. Ils sont rattachés à la feuille, à la ligne Excel et au numéro du train. Un programme du lendemain présenté de la même façon peut donc les reprendre. En fin de service, remettez les retards à 0, videz les voies modifiées et rétablissez les trains annulés.</div>
+  <div class="encadre"><b class="titre">Combien de temps vos saisies sont-elles gardées ?</b>Les retards manuels, voies modifiées et annulations sont <b>mémorisés pour la journée du programme</b>, même si vous fermez et relancez le logiciel. Dès que vous ouvrez le programme <b>d'un autre jour</b>, ils sont <b>effacés automatiquement</b> : la ligne d'état de l'onglet Départs l'indique (« saisies manuelles d'un autre jour effacées »). Un retard d'hier ne peut donc pas réapparaître sur le train du lendemain.</div>
 </section>
 
 <!-- ===================== 7 ===================== -->
@@ -381,7 +381,7 @@
     <div><span class="num">1</span><span><b>Afficher</b> : Tous les trains, Écarts et retards uniquement, Départs, Arrivées.</span></div>
     <div><span class="num">2</span><span><b>Actualiser Carto Tchoo</b> : nouveau relevé immédiat (sinon toutes les 60 s environ).</span></div>
     <div><span class="num">3</span><span><b>Appliquer les retards automatiquement</b> : décochez pour ne plus utiliser les retards Carto Tchoo dans les départs.</span></div>
-    <div><span class="num">4</span><span><b>État du relevé</b> : heure, nombre de circulations, nombre de retards.</span></div>
+    <div><span class="num">4</span><span><b>État du relevé</b>, sous les boutons : heure, nombre de circulations, nombre de retards, ou cause complète d'une erreur.</span></div>
     <div><span class="num">5</span><span><b>Compteurs</b> : concordants, écarts à vérifier, alertes, trains en retard.</span></div>
     <div><span class="num">6</span><span><b>Alerte</b> : le 2716 a 5 min de retard et Carto Tchoo annonce la voie A au lieu de B.</span></div>
     <div><span class="num">7</span><span><b>Absent de Carto Tchoo</b> : le 839262 est au programme mais pas publié.</span></div>
@@ -404,6 +404,7 @@
     <li><b>Trains passés retirés</b> : un train disparaît une minute après son heure, retard compris. Par exemple, un départ prévu à 10:00 avec 15 min de retard reste visible jusqu'à 10:15 inclus. Une arrivée disparaît aussi dès que Carto Tchoo la signale arrivée.</li>
     <li><b>Voie vide côté Carto Tchoo</b> : Carto Tchoo ne publie pas toujours la voie. Sans voie publiée, il n'y a pas de comparaison de voie.</li>
     <li><b>Double-clic</b> sur une ligne : ouvre la carte Carto Tchoo.</li>
+    <li><b>Sans programme chargé</b>, les circulations Carto Tchoo sont listées pour information (« • Publié sur Carto Tchoo », fond blanc) ; rien n'est compté comme écart.</li>
   </ul>
   <figure><img src="annot/08_comparaison_ecarts.png" alt="Filtre Écarts et retards uniquement"><figcaption>Filtre « Écarts et retards uniquement » <span class="num">1</span> : seuls les trains à vérifier restent affichés</figcaption></figure>
 </section>
@@ -458,7 +459,7 @@
 <section>
   <h2>12. Dépannage : voyants et messages</h2>
   <figure><img src="annot/14_erreur_reseau.png" alt="Carto Tchoo inaccessible"><figcaption>Exemple : Carto Tchoo inaccessible (voyant rouge <span class="num">1</span> et cause détaillée <span class="num">2</span> dans l'onglet Comparaison)</figcaption></figure>
-  <p>Quand Carto Tchoo ne répond pas, le logiciel <b>garde les derniers retards connus</b>. Il réessaie tout seul toutes les 60 secondes. La ligne d'état de l'onglet Comparaison donne la cause. Si elle est coupée, agrandissez la fenêtre (double-clic sur la barre de titre).</p>
+  <p>Quand Carto Tchoo ne répond pas, le logiciel <b>garde les derniers retards connus</b>. Il réessaie tout seul toutes les 60 secondes. La ligne d'état de l'onglet Comparaison, sous les boutons, donne la cause complète ; elle passe à la ligne si le message est long.</p>
   <table>
     <tr><th style="width:36%">Message</th><th>Cause probable et que faire</th></tr>
     <tr><td>« certificat HTTPS refusé »</td><td>Le réseau de l'entreprise inspecte les connexions avec un certificat inconnu. Le logiciel essaie déjà automatiquement de passer par Windows. Si l'erreur persiste, transmettez le message au service informatique.</td></tr>
@@ -475,7 +476,7 @@
     <tr><td>Voyant Programme rouge « illisible »</td><td>Le classeur a été déplacé, renommé ou est en cours d'enregistrement. Le logiciel réessaie toutes les 10 s ; sinon, rouvrez le fichier.</td></tr>
     <tr><td>« Aucune circulation exploitable trouvée »</td><td>Les en-têtes ne sont pas reconnus : vérifiez les six titres (chapitre 4), ou réglez les colonnes de secours (chapitre 11).</td></tr>
     <tr><td>Beaucoup de « lignes ignorées »</td><td>Heures, numéros ou voies illisibles, ou gares hors des zones de convergence. Ce n'est pas bloquant pour les départs.</td></tr>
-    <tr><td>Un retard « fantôme » ou un train annulé à tort</td><td>Une saisie manuelle d'un jour précédent est restée mémorisée : double-clic sur le train, retard à 0, ou clic droit › Annuler / rétablir.</td></tr>
+    <tr><td>Un retard manuel ou une annulation a disparu</td><td>Les saisies sont effacées à l'ouverture du programme d'un autre jour. Vérifiez la date du classeur ouvert ; ressaisissez si besoin (double-clic, ou clic droit › Annuler / rétablir).</td></tr>
     <tr><td>Pas de son</td><td>Vérifiez le volume de Windows et le choix du son (Options › Son de l'alarme), puis faites « Tester l'alerte ».</td></tr>
     <tr><td>Espace n'acquitte pas hors de la fenêtre</td><td>Vérifiez que la case Options › Acquitter avec Espace même hors de la fenêtre est cochée. Une autre application qui utilise déjà Espace en raccourci global peut l'empêcher.</td></tr>
   </table>
@@ -518,7 +519,6 @@
         <li><b>＋ Ouvrir le programme Excel</b> du jour.</li>
         <li>Vérifier les 3 voyants : <span class="pastille" style="background:#22C55E"></span>vert ou <span class="pastille" style="background:#F59E0B"></span>orange.</li>
         <li><b>Tester l'alerte</b> (onglet Départs), puis acquitter.</li>
-        <li>Effacer les saisies d'hier qui resteraient (retards, voies, annulations).</li>
       </ol>
       <h3>Pendant le service</h3>
       <ul>

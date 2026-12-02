@@ -255,7 +255,7 @@ def erreur_reseau():
     app._request_tchoo()
 
     def capture():
-        shot("14_erreur_reseau", [0, 0, 1440, 320], {"voyant": find("inaccessible"), "message": find("Carto Tchoo inaccessible")})
+        shot("14_erreur_reseau", [0, 0, 1440, 350], {"voyant": find("inaccessible"), "message": find("Carto Tchoo inaccessible")})
         lc.fetch_tchoo_board = good
         app._request_tchoo()
     app.after(1500, capture)

@@ -143,3 +143,13 @@ def test_passage_de_minuit():
     # 23:58 prévu, il est 00:05 : passé ; 00:10 prévu à 23:58 : à venir.
     assert lc.is_train_passed("Départ", _depart("1", 23 * 60 + 58), None, None, 5)
     assert not lc.is_train_passed("Départ", _depart("1", 10), None, None, 23 * 60 + 58)
+
+
+def test_sans_programme_pas_d_ecart():
+    board = {"delays": {"1": {"minutes": 7, "cause": ""}}, "arrivals": {}, "departures": {
+        "1": {"train": "1", "minutes": 620, "clock": "10:20", "track": "A", "endpoint": "", "family": "", "line": "", "arrived": False},
+    }}
+    rows, _, _ = lc.compare_with_tchoo([], board, 600, programme_loaded=False)
+    assert len(rows) == 1 and rows[0]["level"] == "info"
+    assert rows[0]["verdict"] == "Retard +7 min · Publié sur Carto Tchoo"
+    assert "Absent du programme" not in rows[0]["verdict"]
