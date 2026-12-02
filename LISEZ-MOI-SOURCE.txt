@@ -30,6 +30,9 @@ CARTO TCHOO OU SNCF LIVE « INACCESSIBLE » (poste d'entreprise)
   · « nom du serveur introuvable » : pas d'accès Internet direct.
 - Si le site est filtré (403 ou page de blocage), seul le service informatique peut autoriser api.tchoo.net : communiquez-lui le message affiché.
 
+SAISIES MANUELLES
+- Les retards manuels, voies modifiées et annulations sont gardés pour la journée du programme (même après fermeture du logiciel), puis effacés automatiquement à l'ouverture du programme d'un autre jour.
+
 ALARMES SUR PLUSIEURS ÉCRANS
 - Les alertes départ et convergence sont affichées sur chaque écran détecté, avec un bouton d’acquittement sur chaque copie.
 - Les départs apparaissent en haut; les convergences en bas. Acquitter une catégorie ferme ses copies sans fermer l’autre catégorie.
