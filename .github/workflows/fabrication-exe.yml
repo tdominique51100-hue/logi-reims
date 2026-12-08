@@ -1,4 +1,5 @@
-# Fabrication de Logi Reims en EXE Windows portable (un seul fichier, sans
+# Fabrication de Logi Reims en EXE Windows portable, en deux versions
+# (Carto Tchoo et TrainTracker24) (un seul fichier, sans
 # installation ni droits administrateur), à chaque modification du code
 # ou à la demande (onglet Actions → « Logi Reims EXE » → Run workflow).
 # L'EXE est à télécharger dans le résumé de l'exécution, rubrique « Artifacts ».
@@ -38,7 +39,7 @@ jobs:
       - name: Tests automatiques
         run: python -m pytest -q tests
 
-      - name: Vérifier le téléchargement Carto Tchoo par Windows (proxy du système)
+      - name: Vérifier le téléchargement Carto Tchoo et TrainTracker24 par Windows (proxy du système)
         run: python tests/verif_reseau_windows.py
 
       - name: Vérifier l'acquittement par Espace hors de la fenêtre
@@ -53,13 +54,24 @@ jobs:
           --collect-all webview
           logi_convergences.py
 
-      - name: Vérifier que l'EXE démarre (15 secondes)
+      - name: Fabriquer l'EXE portable (version TrainTracker24)
+        run: >
+          python -m PyInstaller --noconfirm --onefile --windowed
+          --name Logi_Reims_TrainTracker_Portable
+          --icon assets\logi_reims_icon.ico
+          --add-data "assets;assets"
+          --collect-all webview
+          logi_traintracker.py
+
+      - name: Vérifier que les deux EXE démarrent (15 secondes)
         run: |
-          $p = Start-Process -FilePath "dist\Logi_Reims_Complet_Portable.exe" -PassThru
-          Start-Sleep -Seconds 15
-          if ($p.HasExited) { Write-Error "L'EXE s'est arrêté au démarrage (code $($p.ExitCode))"; exit 1 }
-          Stop-Process -Id $p.Id -Force
-          Write-Host "L'EXE démarre correctement."
+          foreach ($nom in "Logi_Reims_Complet_Portable", "Logi_Reims_TrainTracker_Portable") {
+            $p = Start-Process -FilePath "dist\$nom.exe" -PassThru
+            Start-Sleep -Seconds 15
+            if ($p.HasExited) { Write-Error "$nom s'est arrêté au démarrage (code $($p.ExitCode))"; exit 1 }
+            Stop-Process -Id $p.Id -Force
+            Write-Host "$nom démarre correctement."
+          }
 
       - name: Préparer le paquet
         run: |
@@ -67,10 +79,21 @@ jobs:
           Copy-Item dist\Logi_Reims_Complet_Portable.exe paquet\
           Copy-Item LISEZ-MOI-SOURCE.txt paquet\LISEZ-MOI.txt
           Copy-Item docs\Notice_Logi_Reims.pdf paquet\
+          New-Item -ItemType Directory -Force paquet_tt | Out-Null
+          Copy-Item dist\Logi_Reims_TrainTracker_Portable.exe paquet_tt\
+          Copy-Item LISEZ-MOI-SOURCE.txt paquet_tt\LISEZ-MOI.txt
+          Copy-Item docs\Notice_Logi_Reims_TrainTracker.pdf paquet_tt\
 
       - name: Publier l'EXE
         uses: actions/upload-artifact@v4
         with:
           name: Logi_Reims_Complet_Portable
           path: paquet/
+          retention-days: 30
+
+      - name: Publier l'EXE (version TrainTracker24)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Logi_Reims_TrainTracker_Portable
+          path: paquet_tt/
           retention-days: 30
