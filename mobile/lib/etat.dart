@@ -1,0 +1,428 @@
+// État de l'appli : programme chargé, données TrainTracker24, saisies
+// manuelles, réglages et alarmes. Les écrans l'observent (ChangeNotifier).
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'logique/departs.dart';
+import 'logique/programme.dart';
+import 'logique/traintracker.dart';
+import 'services/alarmes.dart';
+
+const zones = ['Toutes les zones', 'Zone 1', 'Zone 2'];
+
+class EtatAppli extends ChangeNotifier {
+  EtatAppli({
+    ServiceAlarmes? alarmes,
+    DateTime Function()? horloge,
+    Future<TableauGare> Function(String uic, DateTime maintenant)? source,
+  }) : alarmes = alarmes ?? ServiceAlarmes(),
+       horloge = horloge ?? DateTime.now,
+       _source =
+           source ??
+           ((uic, maintenant) =>
+               telechargerTableau(uic: uic, maintenant: maintenant));
+
+  final ServiceAlarmes alarmes;
+  final DateTime Function() horloge; // injectable pour les tests
+  final Future<TableauGare> Function(String, DateTime) _source; // idem
+
+  SharedPreferences? _prefs;
+
+  // --- Programme
+  Programme? programme;
+  String? nomFichier;
+  String? erreurProgramme;
+  String? noteSaisies;
+
+  // --- TrainTracker24
+  TableauGare? tableau;
+  DateTime? derniereActualisation;
+  String etatSource = 'TrainTracker24 : connexion en attente';
+  bool sourceEnErreur = false;
+  bool _enCours = false;
+
+  // --- Réglages
+  String zone = zones.first;
+  double ecartMax = 5;
+  bool alarmesActives = true;
+  bool retardsAuto = true;
+  String uic = uicReims;
+
+  // --- Saisies et alarmes
+  Saisies saisies = Saisies();
+  final Set<String> _declenchees = {};
+  final Map<int, (String, DateTime)> _programmees = {};
+  List<AlarmeActive> alarmesEnCours = const [];
+
+  Timer? _minuteurDeparts, _minuteurSource, _minuteurAlarmes;
+
+  // --- Résultats calculés
+  List<LigneDepart> departs = const [];
+  List<Convergence> convergences = const [];
+  ResultatComparaison? comparaison;
+
+  bool get programmeDuJour =>
+      programme?.date == null || memeJour(programme!.date!, horloge());
+
+  Future<void> demarrer() async {
+    _prefs = await SharedPreferences.getInstance();
+    _lireReglages();
+    await alarmes.initialiser(auToucher: () => verifierAlarmesEnCours());
+    final b64 = _prefs!.getString('programme_b64');
+    if (b64 != null) {
+      _ouvrir(
+        base64Decode(b64),
+        _prefs!.getString('programme_nom') ?? 'programme.xlsx',
+        enregistrer: false,
+      );
+    }
+    _recalculer();
+    unawaited(actualiserSource());
+    _minuteurDeparts = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _recalculer(),
+    );
+    _minuteurSource = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => actualiserSource(),
+    );
+    _minuteurAlarmes = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => verifierAlarmesEnCours(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _minuteurDeparts?.cancel();
+    _minuteurSource?.cancel();
+    _minuteurAlarmes?.cancel();
+    super.dispose();
+  }
+
+  // -------------------------------------------------------------------------
+  // Programme Excel
+  // -------------------------------------------------------------------------
+  /// Charge un classeur choisi par l'utilisateur. Renvoie un message d'erreur ou null.
+  String? chargerProgramme(Uint8List octets, String nom) {
+    final erreur = _ouvrir(octets, nom, enregistrer: true);
+    _recalculer();
+    return erreur;
+  }
+
+  String? _ouvrir(Uint8List octets, String nom, {required bool enregistrer}) {
+    try {
+      final p = lireProgramme(octets);
+      programme = p;
+      nomFichier = nom;
+      erreurProgramme = null;
+      if (enregistrer) {
+        _prefs?.setString('programme_b64', base64Encode(octets));
+        _prefs?.setString('programme_nom', nom);
+      }
+      _chargerSaisies(p.date ?? horloge());
+      return null;
+    } catch (e) {
+      erreurProgramme = 'Fichier illisible : $e';
+      notifyListeners();
+      return erreurProgramme;
+    }
+  }
+
+  /// Les saisies manuelles appartiennent au jour du programme : celles d'un
+  /// autre jour sont effacées (comme sur le logiciel Windows).
+  void _chargerSaisies(DateTime jour) {
+    final cle = '${jour.year}-${jour.month}-${jour.day}';
+    final precedent = _prefs?.getString('saisies_jour');
+    final texte = _prefs?.getString('saisies');
+    noteSaisies = null;
+    if (precedent == cle && texte != null) {
+      saisies = Saisies.depuisJson(jsonDecode(texte) as Map<String, dynamic>);
+    } else {
+      if (texte != null &&
+          !Saisies.depuisJson(jsonDecode(texte) as Map<String, dynamic>).vide) {
+        noteSaisies = 'Saisies manuelles d\'un autre jour effacées';
+      }
+      saisies = Saisies();
+      _prefs?.setString('saisies_jour', cle);
+      _enregistrerSaisies();
+    }
+    final alarmesJour = _prefs?.getString('alarmes_jour');
+    _declenchees.clear();
+    _programmees.clear();
+    if (alarmesJour == cle) {
+      _declenchees.addAll(
+        _prefs?.getStringList('alarmes_declenchees') ?? const [],
+      );
+      final prog = _prefs?.getString('alarmes_programmees');
+      if (prog != null) {
+        (jsonDecode(prog) as Map<String, dynamic>).forEach((id, v) {
+          final l = v as List;
+          _programmees[int.parse(id)] = (
+            l[0] as String,
+            DateTime.parse(l[1] as String),
+          );
+        });
+      }
+    } else {
+      _prefs?.setString('alarmes_jour', cle);
+      _enregistrerAlarmes();
+    }
+  }
+
+  void _enregistrerSaisies() =>
+      _prefs?.setString('saisies', jsonEncode(saisies.versJson()));
+
+  void _enregistrerAlarmes() {
+    _prefs?.setStringList('alarmes_declenchees', _declenchees.toList());
+    _prefs?.setString(
+      'alarmes_programmees',
+      jsonEncode({
+        for (final e in _programmees.entries)
+          '${e.key}': [e.value.$1, e.value.$2.toIso8601String()],
+      }),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Saisies manuelles
+  // -------------------------------------------------------------------------
+  void modifierDepart(String cle, {int? retard, String? voie}) {
+    if (retard != null) {
+      if (retard > 0) {
+        saisies.retards[cle] = retard;
+      } else {
+        saisies.retards.remove(cle);
+      }
+    }
+    if (voie != null) {
+      if (voie.trim().isEmpty) {
+        saisies.voies.remove(cle);
+      } else {
+        saisies.voies[cle] = voie.trim().toUpperCase();
+      }
+    }
+    _enregistrerSaisies();
+    _recalculer();
+  }
+
+  void basculerAnnulation(String cle) {
+    if (!saisies.annules.remove(cle)) saisies.annules.add(cle);
+    _enregistrerSaisies();
+    _recalculer();
+  }
+
+  // -------------------------------------------------------------------------
+  // Réglages
+  // -------------------------------------------------------------------------
+  void _lireReglages() {
+    final p = _prefs!;
+    zone = zones.contains(p.getString('zone'))
+        ? p.getString('zone')!
+        : zones.first;
+    ecartMax = p.getDouble('ecart') ?? 5;
+    alarmesActives = p.getBool('alarmes') ?? true;
+    retardsAuto = p.getBool('retards_auto') ?? true;
+    uic = p.getString('uic') ?? uicReims;
+  }
+
+  void changerZone(String z) {
+    zone = z;
+    _prefs?.setString('zone', z);
+    _recalculer();
+  }
+
+  void changerEcart(double e) {
+    ecartMax = e.clamp(0, 60).toDouble();
+    _prefs?.setDouble('ecart', ecartMax);
+    _recalculer();
+  }
+
+  void changerAlarmes(bool v) {
+    alarmesActives = v;
+    _prefs?.setBool('alarmes', v);
+    if (!v) unawaited(alarmes.toutAnnuler());
+    _recalculer();
+  }
+
+  void changerRetardsAuto(bool v) {
+    retardsAuto = v;
+    _prefs?.setBool('retards_auto', v);
+    if (v) unawaited(actualiserSource());
+    _recalculer();
+  }
+
+  void changerUic(String v) {
+    if (!RegExp(r'^\d{8}$').hasMatch(v)) return;
+    uic = v;
+    _prefs?.setString('uic', v);
+    tableau = null;
+    unawaited(actualiserSource());
+  }
+
+  // -------------------------------------------------------------------------
+  // TrainTracker24
+  // -------------------------------------------------------------------------
+  Future<void> actualiserSource() async {
+    if (_enCours || !retardsAuto) return;
+    _enCours = true;
+    etatSource = 'TrainTracker24 : interrogation en cours…';
+    notifyListeners();
+    try {
+      tableau = await _source(uic, horloge());
+      derniereActualisation = horloge();
+      sourceEnErreur = false;
+      final h = derniereActualisation!;
+      etatSource =
+          'TrainTracker24 actualisé à ${_hms(h)} · ${tableau!.nombre} circulation(s) · '
+          '${tableau!.retards.length} retard(s)';
+    } catch (e) {
+      sourceEnErreur = true;
+      final note = tableau != null ? ' · derniers retards conservés' : '';
+      etatSource = '${'$e'.replaceFirst('Exception: ', '')}$note';
+    } finally {
+      _enCours = false;
+    }
+    _recalculer();
+  }
+
+  // -------------------------------------------------------------------------
+  // Calculs et alarmes
+  // -------------------------------------------------------------------------
+  void _recalculer() {
+    final now = horloge();
+    final p = programme;
+    final retards = retardsAuto
+        ? (tableau?.retards ?? const <String, int>{})
+        : const <String, int>{};
+    if (p != null) {
+      departs = calculerDeparts(
+        programme: p,
+        zone: zone,
+        retardsSource: retards,
+        saisies: saisies,
+        maintenant: now,
+      );
+      convergences = trouverConvergences(p.arrivees, p.departs, ecartMax);
+    } else {
+      departs = const [];
+      convergences = const [];
+    }
+    if (tableau != null && retardsAuto) {
+      comparaison = comparer(
+        _programmePourComparaison(),
+        tableau!,
+        now.hour * 60 + now.minute.toDouble(),
+        programmeCharge: p != null && programmeDuJour,
+      );
+    } else {
+      comparaison = null;
+    }
+    notifyListeners();
+    unawaited(_synchroniserAlarmes());
+  }
+
+  List<TrainProgramme> _programmePourComparaison() {
+    final p = programme;
+    if (p == null || !programmeDuJour) return const [];
+    return [
+      for (final d in p.listeDeparts)
+        if (parseClock(d.heure) != null && normalizeTrain(d.train) != null)
+          TrainProgramme(
+            'Départ',
+            texteCellule(d.train),
+            parseClock(d.heure)!,
+            texteCellule(d.voie),
+            texteCellule(d.terminus),
+          ),
+      for (final a in p.arrivees)
+        TrainProgramme('Arrivée', a.train, a.minutes, a.voie, a.lieu),
+    ];
+  }
+
+  bool _synchroEnCours = false;
+
+  Future<void> _synchroniserAlarmes() async {
+    if (!alarmes.disponible || _synchroEnCours) return;
+    _synchroEnCours = true;
+    try {
+      final now = horloge();
+      // Les alarmes programmées qui ne sont plus en attente ont déjà sonné.
+      final enAttente = await alarmes.programmees();
+      _programmees.forEach((id, v) {
+        if (!enAttente.contains(id) && !v.$2.isAfter(now)) {
+          _declenchees.add(v.$1);
+        }
+      });
+      _programmees.clear();
+      final p = programme;
+      if (!alarmesActives || p == null || !programmeDuJour) {
+        await alarmes.programmer(const []);
+        _enregistrerAlarmes();
+        return;
+      }
+      final liste = calculerAlertes(
+        departs: departs,
+        convergences: convergences,
+        jourProgramme: p.date ?? now,
+      );
+      final plan = planifier(liste, _declenchees, now);
+      await alarmes.programmer(plan.aProgrammer);
+      for (final a in plan.aProgrammer.take(200)) {
+        _programmees[a.id] = (a.cle, a.debut);
+      }
+      for (final a in plan.aAfficher) {
+        _declenchees.add(a.cle);
+        await alarmes.afficher(a);
+      }
+      _enregistrerAlarmes();
+      if (plan.aAfficher.isNotEmpty) await verifierAlarmesEnCours();
+    } finally {
+      _synchroEnCours = false;
+    }
+  }
+
+  Future<void> verifierAlarmesEnCours() async {
+    final actives = await alarmes.actives();
+    final avant = alarmesEnCours.map((a) => a.id).toSet();
+    final apres = actives.map((a) => a.id).toSet();
+    if (!setEquals(avant, apres)) {
+      alarmesEnCours = actives;
+      notifyListeners();
+    }
+  }
+
+  Future<void> acquitterTout() async {
+    await alarmes.acquitter(alarmesEnCours.map((a) => a.id));
+    alarmesEnCours = const [];
+    notifyListeners();
+  }
+
+  Future<void> testerAlarme() async {
+    final now = horloge();
+    await alarmes.afficher(
+      Alerte(
+        cle: 'test:${now.toIso8601String()}',
+        type: TypeAlerte.depart,
+        debut: now,
+        fin: now,
+        titre: 'ESSAI D\'ALARME',
+        texte: 'Alarme d\'essai : appuyez sur ACQUITTER pour l\'arrêter.',
+      ),
+    );
+    await verifierAlarmesEnCours();
+  }
+
+  /// Au retour au premier plan : tout remettre à jour.
+  void auRetour() {
+    _recalculer();
+    unawaited(actualiserSource());
+    unawaited(verifierAlarmesEnCours());
+  }
+}
+
+String _hms(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:${d.second.toString().padLeft(2, '0')}';

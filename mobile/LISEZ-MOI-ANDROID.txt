@@ -1,0 +1,52 @@
+LOGI REIMS POUR ANDROID — INSTALLATION ET UTILISATION
+=====================================================
+
+INSTALLER L'APPLI (première fois)
+1. Copiez Logi_Reims_Android.apk sur le téléphone (envoi par mail à vous-même,
+   Google Drive, câble USB…).
+2. Sur le téléphone, ouvrez le fichier (appli « Fichiers » → Téléchargements).
+3. Android demande d'autoriser l'installation depuis cette source (« Sources
+   inconnues ») : acceptez pour l'appli qui ouvre le fichier (Fichiers, Gmail, Drive…).
+4. Si Google Play Protect affiche « Appli inconnue », choisissez « Installer quand même ».
+   C'est normal : l'appli ne vient pas du Play Store.
+5. Ouvrez Logi Reims et AUTORISEZ LES NOTIFICATIONS (sinon aucune alarme).
+
+METTRE À JOUR
+Tant qu'aucune clé de signature fixe n'est configurée, chaque nouvel APK a une
+signature différente : désinstallez d'abord l'ancienne version (appui long sur
+l'icône → Désinstaller), puis installez la nouvelle et rechargez le programme.
+
+POUR DES ALARMES FIABLES (à faire une fois)
+- Paramètres Android → Applis → Logi Reims → Batterie : « Non restreinte »
+  (ou « Ne pas optimiser »). Sinon certains téléphones (Samsung, Xiaomi, Huawei…)
+  retardent ou bloquent les alarmes.
+- Si Android le demande : autorisez « Alarmes et rappels ».
+- Faites un essai : Réglages (roue dentée) → « Essai d'alarme ». Le téléphone doit
+  sonner jusqu'à l'appui sur ACQUITTER, même verrouillé.
+- Le son utilisé est celui des alarmes du téléphone : il sonne même en mode
+  silencieux, sauf si « Ne pas déranger » bloque aussi les alarmes.
+
+CHAQUE JOUR
+1. Récupérez le programme Excel du jour sur le téléphone (pièce jointe → Enregistrer,
+   ou Drive).
+2. Dans Logi Reims, touchez l'icône de chargement (en haut) et choisissez le fichier.
+3. Les alarmes du jour sont programmées aussitôt :
+   - DÉPART DANS 5 MINUTES : 5 min avant chaque départ (retard compris) ;
+   - CONVERGENCE POTENTIELLE : 5 min avant l'arrivée concernée.
+4. Une alarme sonne et s'affiche en plein écran rouge : touchez ACQUITTER
+   (dans l'appli ou sur la notification).
+
+ÉCRANS
+- Départs : prochains départs, retard retenu (le plus grand entre TrainTracker24 et
+  votre saisie), voie. Touchez un départ pour saisir un retard, changer la voie,
+  annuler ou rétablir le train, ou ouvrir sa page TrainTracker24.
+- Convergences : paires arrivée / départ à examiner ; écart réglable avec − et +.
+- Comparaison : programme Excel face à TrainTracker24 (heure, voie, terminus, retard,
+  train supprimé). Touchez un train pour ouvrir sa page.
+
+LIMITES
+- Les retards TrainTracker24 sont relevés toutes les 60 s quand l'appli est ouverte.
+  Appli fermée, les alarmes gardent les derniers retards connus.
+- TrainTracker24 est une source publique indicative, sans cause des retards.
+- L'analyse des convergences repose sur le planning Excel : elle ne lit ni les
+  itinéraires ni le PAI et ne remplace pas les consignes de sécurité.
