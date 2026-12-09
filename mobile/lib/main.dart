@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'ecrans/commun.dart';
 import 'ecrans/comparaison.dart';
@@ -101,8 +102,54 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
     );
   }
 
+  /// Choix proposé en quittant l'appli : garder les alarmes ou finir le service.
+  Future<void> _quitter() async {
+    final choix = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Quitter Logi Reims'),
+        content: Text(
+          etat.enService
+              ? 'Garder actif : les alarmes continuent de sonner, appli fermée.\n\n'
+                    'Fin de service : toutes les alarmes sont coupées jusqu\'à '
+                    'votre retour (« Reprendre le service »).'
+              : 'Le service est terminé : aucune alarme ne sonnera.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          if (etat.enService)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'actif'),
+              child: const Text('Garder actif'),
+            ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: cRouge),
+            onPressed: () => Navigator.pop(context, 'fin'),
+            child: Text(etat.enService ? 'Fin de service' : 'Quitter'),
+          ),
+        ],
+      ),
+    );
+    if (choix == null) return;
+    if (choix == 'fin' && etat.enService) await etat.finDeService();
+    await SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (aQuitte, _) {
+        if (!aQuitte) _quitter();
+      },
+      child: _contenu(context),
+    );
+  }
+
+  Widget _contenu(BuildContext context) {
     return ListenableBuilder(
       listenable: etat,
       builder: (context, _) {
@@ -164,6 +211,11 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                     ),
                     icon: const Icon(Icons.settings),
                   ),
+                  IconButton(
+                    tooltip: 'Quitter (garder actif ou fin de service)',
+                    onPressed: _quitter,
+                    icon: const Icon(Icons.power_settings_new),
+                  ),
                 ],
                 bottom: PreferredSize(
                   preferredSize: const Size.fromHeight(38),
@@ -213,12 +265,19 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              body: IndexedStack(
-                index: _onglet,
+              body: Column(
                 children: [
-                  EcranDeparts(etat: etat, charger: _charger),
-                  EcranConvergences(etat: etat),
-                  EcranComparaison(etat: etat),
+                  if (!etat.enService) BandeauHorsService(etat: etat),
+                  Expanded(
+                    child: IndexedStack(
+                      index: _onglet,
+                      children: [
+                        EcranDeparts(etat: etat, charger: _charger),
+                        EcranConvergences(etat: etat),
+                        EcranComparaison(etat: etat),
+                      ],
+                    ),
+                  ),
                 ],
               ),
               bottomNavigationBar: NavigationBar(
@@ -291,6 +350,50 @@ class _Voyant extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bandeau affiché après « Fin de service » : alarmes coupées.
+class BandeauHorsService extends StatelessWidget {
+  const BandeauHorsService({super.key, required this.etat});
+  final EtatAppli etat;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF475569),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+        child: Row(
+          children: [
+            const Icon(Icons.notifications_off, color: Colors.white),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Hors service : aucune alarme ne sonnera',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF1E293B),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+              onPressed: etat.reprendreService,
+              child: const Text(
+                'Reprendre\nle service',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
