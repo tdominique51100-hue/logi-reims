@@ -1,0 +1,472 @@
+// Lecture du programme de circulation (classeur Excel) et analyse des
+// convergences : mêmes règles que le logiciel Windows (logi_convergences.py).
+import 'dart:typed_data';
+
+import 'xlsx.dart';
+
+/// Matrices de convergence de Reims (voie d'arrivée, voie de départ).
+const matriceP = {
+  ('B', 'C'),
+  ('B', 'D'),
+  ('C', 'D'),
+  ('D', 'C'),
+  ('E', 'F'),
+  ('F', 'E'),
+};
+const matriceI = {('B', 'A'), ('C', 'D'), ('D', 'C'), ('E', 'F'), ('F', 'E')};
+const voies = {'A', 'B', 'C', 'D', 'E', 'F', 'G'};
+const avanceAlerteMinutes = 5;
+
+/// Gares d'origine ou de terminus rattachées à chaque zone (convergences).
+const aliasZones = {
+  'Zone 1': [
+    'dijon',
+    'culmont',
+    'sedan',
+    'charleville',
+    'laon',
+    'st dizier',
+    'saint dizier',
+  ],
+  'Zone 2': [
+    'luneville',
+    'champ tgv',
+    'champagne tgv',
+    'champagne ardenne tgv',
+    'epernay',
+    'paris est',
+    'fismes',
+  ],
+};
+
+/// Destinations des départs par zone (filtre de l'écran Départs).
+const destinationsParZone = {
+  'Zone 1': [
+    'Châlons',
+    'Châlons-en-Champagne',
+    'Chaumont',
+    'Dijon',
+    'Dijon Ville',
+    'Culmont',
+    'Culmont-Chalindrey',
+    'Sedan',
+    'Charleville',
+    'Charleville-Mézières',
+    'Laon',
+    'St-Dizier',
+    'Saint-Dizier',
+  ],
+  'Zone 2': [
+    'Lunéville',
+    'Champagne TGV',
+    'Champagne-Ardenne TGV',
+    'Champ. TGV',
+    'Épernay',
+    'Paris Est',
+    'Fismes',
+  ],
+};
+
+const _accents = {
+  'à': 'a',
+  'â': 'a',
+  'ä': 'a',
+  'á': 'a',
+  'ã': 'a',
+  'ç': 'c',
+  'é': 'e',
+  'è': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'î': 'i',
+  'ï': 'i',
+  'í': 'i',
+  'ì': 'i',
+  'ô': 'o',
+  'ö': 'o',
+  'ó': 'o',
+  'ò': 'o',
+  'õ': 'o',
+  'ù': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ú': 'u',
+  'ÿ': 'y',
+  'ñ': 'n',
+  'œ': 'oe',
+  'æ': 'ae',
+};
+
+/// Texte en minuscules, sans accents ni espaces aux extrémités.
+String plain(Object? valeur) {
+  final texte = texteCellule(valeur).toLowerCase();
+  final sortie = StringBuffer();
+  for (final c in texte.split('')) {
+    sortie.write(_accents[c] ?? c);
+  }
+  return sortie.toString().trim();
+}
+
+/// Valeur de cellule en texte (un nombre entier s'écrit sans « .0 »).
+String texteCellule(Object? valeur) {
+  if (valeur == null) return '';
+  if (valeur is double &&
+      valeur == valeur.roundToDouble() &&
+      valeur.abs() < 1e15) {
+    return valeur.toInt().toString();
+  }
+  if (valeur is DateExcel) {
+    return '${valeur.jour}/${valeur.mois}/${valeur.annee}';
+  }
+  return valeur.toString().trim();
+}
+
+/// Heure en minutes depuis minuit (fraction de jour Excel, date-heure ou « 8:45 »).
+double? parseClock(Object? valeur) {
+  if (valeur is DateExcel) return valeur.minutes;
+  if (valeur is double) return (valeur % 1) * 24 * 60;
+  if (valeur is int) return 0;
+  final m = RegExp(r'^(\d{1,2})[:hH](\d{2})(?::(\d{2}))?$')
+      .firstMatch(texteCellule(valeur));
+  if (m == null) return null;
+  final h = int.parse(m.group(1)!),
+      mi = int.parse(m.group(2)!),
+      s = int.parse(m.group(3) ?? '0');
+  if (h > 23 || mi > 59 || s > 59) return null;
+  return h * 60 + mi + s / 60;
+}
+
+/// Numéro de train : (texte, valeur) ou null si la cellule n'est pas un numéro.
+(String, int)? parseTrainNumber(Object? valeur) {
+  final texte = texteCellule(valeur);
+  final m = RegExp(r'^(\d+)(?:\.0)?$').firstMatch(texte);
+  return m == null ? null : (texte, int.parse(m.group(1)!));
+}
+
+/// Numéro de train normalisé (sans zéros de tête), ou null.
+String? normalizeTrain(Object? valeur) =>
+    parseTrainNumber(valeur)?.$2.toString();
+
+String? parseTrack(Object? valeur) {
+  final m = RegExp(r'^([A-G])(?:\s|$)')
+      .firstMatch(texteCellule(valeur).toUpperCase());
+  return m?.group(1);
+}
+
+String? classifyZone(Object? valeur) {
+  final ville = plain(valeur).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  if (ville.isEmpty) return null;
+  for (final entree in aliasZones.entries) {
+    for (final alias in entree.value) {
+      if (ville == alias || ville.startsWith('$alias ')) return entree.key;
+    }
+  }
+  return null;
+}
+
+String clockText(double? minutes) {
+  if (minutes == null) return '—';
+  final m = minutes.round() % 1440;
+  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+}
+
+/// Arrivée ou départ exploitable pour l'analyse des convergences.
+class Circulation {
+  Circulation({
+    required this.train,
+    required this.parite,
+    required this.voie,
+    required this.lieu,
+    required this.zone,
+    required this.minutes,
+  });
+  final String train;
+  final String parite; // « P » (pair) ou « I » (impair)
+  final String voie;
+  final String lieu; // origine (arrivée) ou terminus (départ)
+  final String zone;
+  final double minutes;
+  String get heure => clockText(minutes.floorToDouble());
+}
+
+/// Ligne de départ brute du programme (toutes destinations).
+class DepartProgramme {
+  DepartProgramme(
+    this.feuille,
+    this.ligne,
+    this.train,
+    this.heure,
+    this.voie,
+    this.terminus,
+  );
+  final String feuille;
+  final int ligne; // numéro de ligne Excel (1 = première ligne)
+  final Object? train;
+  final Object? heure;
+  final Object? voie;
+  final Object? terminus;
+
+  /// Clé des saisies manuelles (identique au logiciel Windows).
+  String get cle => '$feuille:$ligne:${parseTrainNumber(train)?.$1 ?? ''}';
+}
+
+class Programme {
+  Programme({
+    required this.date,
+    required this.arrivees,
+    required this.departs,
+    required this.lignesIgnorees,
+    required this.listeDeparts,
+  });
+  final DateTime? date;
+  final List<Circulation> arrivees;
+  final List<Circulation> departs;
+  final int lignesIgnorees;
+  final List<DepartProgramme> listeDeparts;
+}
+
+class ErreurProgramme implements Exception {
+  ErreurProgramme(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+int _indexColonne(String lettre) {
+  var v = 0;
+  for (final c in lettre.toUpperCase().codeUnits) {
+    v = v * 26 + c - 64;
+  }
+  return v - 1;
+}
+
+/// Colonnes de secours quand les en-têtes ne sont pas reconnus (réglages par
+/// défaut du logiciel Windows).
+const colonnesParDefaut = {
+  'marche': 'A',
+  'arrivee': 'B',
+  'depart': 'D',
+  'voie': 'F',
+  'origine': 'G',
+  'terminus': 'H',
+};
+const premiereLigneParDefaut = 5;
+
+Programme lireProgramme(Uint8List octets) {
+  final feuilles = lireClasseur(octets);
+  DateTime? date;
+  for (final f in feuilles) {
+    for (var l = 0; l < 3 && date == null; l++) {
+      final ligne = l < f.lignes.length ? f.lignes[l] : const <Object?>[];
+      for (final v in ligne.take(100)) {
+        if (v is DateExcel) {
+          date = v.date;
+          break;
+        }
+      }
+    }
+    if (date != null) break;
+  }
+
+  final arrivees = <Circulation>[], departs = <Circulation>[];
+  final liste = <DepartProgramme>[];
+  var ignorees = 0;
+  const entetes = {
+    'marche',
+    'arrivee',
+    'depart',
+    'voie',
+    'origine',
+    'terminus',
+  };
+
+  for (final f in feuilles) {
+    // --- Convergences : en-têtes Marche, Arrivée, Départ, Voie, Origine, Terminus.
+    int? ligneEntete;
+    var colonnes = <String, int>{};
+    for (var l = 0; l < f.lignes.length && l < 12; l++) {
+      final trouve = <String, int>{};
+      final ligne = f.lignes[l];
+      for (var c = 0; c < ligne.length && c < 100; c++) {
+        final libelle = plain(ligne[c]);
+        if (entetes.contains(libelle)) trouve[libelle] = c;
+      }
+      if (trouve.keys.toSet().containsAll(entetes)) {
+        ligneEntete = l;
+        colonnes = trouve;
+        break;
+      }
+    }
+    final avecEntetes = ligneEntete != null;
+    if (!avecEntetes) {
+      colonnes = {
+        for (final e in colonnesParDefaut.entries)
+          e.key: _indexColonne(e.value),
+      };
+      ligneEntete =
+          premiereLigneParDefaut - 2; // données à partir de la ligne 5
+    }
+    final vusA = <String>{}, vusD = <String>{};
+    for (var l = ligneEntete + 1; l < f.lignes.length; l++) {
+      Object? v(String cle) => f.valeur(l, colonnes[cle]!);
+      final train = parseTrainNumber(v('marche'));
+      final voie = parseTrack(v('voie'));
+      if (train == null || voie == null || !voies.contains(voie)) {
+        if (v('arrivee') != null || v('depart') != null) ignorees++;
+        continue;
+      }
+      final parite = train.$2 % 2 == 0 ? 'P' : 'I';
+      for (final (brut, estArrivee) in [
+        (v('arrivee'), true),
+        (v('depart'), false),
+      ]) {
+        final minutes = parseClock(brut);
+        if (minutes == null) {
+          if (brut != null) ignorees++;
+          continue;
+        }
+        final lieu = estArrivee ? v('origine') : v('terminus');
+        final zone = classifyZone(lieu);
+        if (zone == null) {
+          ignorees++;
+          continue;
+        }
+        final cle = '${train.$1}|$voie|$minutes';
+        if (!(estArrivee ? vusA : vusD).add(cle)) continue;
+        (estArrivee ? arrivees : departs).add(
+          Circulation(
+            train: train.$1,
+            parite: parite,
+            voie: voie,
+            lieu: texteCellule(lieu),
+            zone: zone,
+            minutes: minutes,
+          ),
+        );
+      }
+    }
+
+    // --- Liste des départs (toutes destinations), comme l'onglet Départs.
+    int? enteteDeparts;
+    var cols = <String, int>{};
+    for (var l = 0; l < f.lignes.length && l < 12; l++) {
+      final trouve = <String, int>{};
+      final ligne = f.lignes[l];
+      for (var c = 0; c < ligne.length && c < 100; c++) {
+        final libelle = plain(ligne[c]);
+        if (const {
+          'marche',
+          'depart',
+          'voie',
+          'terminus',
+          'destination',
+        }.contains(libelle)) {
+          trouve[libelle] = c;
+        }
+      }
+      if (trouve.containsKey('marche') &&
+          trouve.containsKey('depart') &&
+          trouve.containsKey('voie') &&
+          (trouve.containsKey('terminus') ||
+              trouve.containsKey('destination'))) {
+        enteteDeparts = l;
+        cols = trouve;
+        break;
+      }
+    }
+    if (enteteDeparts != null) {
+      final ct = cols['terminus'] ?? cols['destination']!;
+      for (var l = enteteDeparts + 1; l < f.lignes.length; l++) {
+        liste.add(
+          DepartProgramme(
+            f.nom,
+            l + 1,
+            f.valeur(l, cols['marche']!),
+            f.valeur(l, cols['depart']!),
+            f.valeur(l, cols['voie']!),
+            f.valeur(l, ct),
+          ),
+        );
+      }
+    } else {
+      final i = [
+        for (final k in ['marche', 'depart', 'voie', 'terminus'])
+          _indexColonne(colonnesParDefaut[k]!),
+      ];
+      for (var l = premiereLigneParDefaut - 1; l < f.lignes.length; l++) {
+        liste.add(
+          DepartProgramme(
+            f.nom,
+            l + 1,
+            f.valeur(l, i[0]),
+            f.valeur(l, i[1]),
+            f.valeur(l, i[2]),
+            f.valeur(l, i[3]),
+          ),
+        );
+      }
+    }
+  }
+
+  if (arrivees.isEmpty &&
+      departs.isEmpty &&
+      liste.every((d) => parseClock(d.heure) == null)) {
+    throw ErreurProgramme(
+      'Aucune circulation exploitable trouvée. Le fichier doit contenir les colonnes '
+      'Marche, Arrivée, Départ, Voie, Origine et Terminus.',
+    );
+  }
+  return Programme(
+    date: date,
+    arrivees: arrivees,
+    departs: departs,
+    lignesIgnorees: ignorees,
+    listeDeparts: liste,
+  );
+}
+
+/// Paire arrivée / départ à surveiller (convergence potentielle).
+class Convergence {
+  Convergence(this.arrivee, this.depart, this.ecart, this.raison);
+  final Circulation arrivee;
+  final Circulation depart;
+  final double ecart;
+  final String raison;
+  String get zones => '${arrivee.zone} arrivée → ${depart.zone} départ';
+
+  /// Heure de l'alerte : 5 minutes avant l'arrivée prévue.
+  double get alerteA => arrivee.minutes - avanceAlerteMinutes;
+}
+
+List<Convergence> trouverConvergences(
+  List<Circulation> arrivees,
+  List<Circulation> departs,
+  double ecartMax,
+) {
+  final resultat = <Convergence>[];
+  for (final a in arrivees) {
+    for (final d in departs) {
+      if (a.train == d.train || a.zone == d.zone) continue;
+      final ecart = (a.minutes - d.minutes).abs();
+      if (ecart > ecartMax) continue;
+      final pair = a.parite == 'P';
+      final matrice = pair ? matriceP : matriceI;
+      if (!matrice.contains((a.voie, d.voie))) continue;
+      resultat.add(
+        Convergence(
+          a,
+          d,
+          ecart,
+          pair ? 'table du haut (arrivée P)' : 'table du bas (arrivée I)',
+        ),
+      );
+    }
+  }
+  resultat.sort((x, y) {
+    final c = x.arrivee.minutes.compareTo(y.arrivee.minutes);
+    if (c != 0) return c;
+    final v = x.arrivee.voie.compareTo(y.arrivee.voie);
+    return v != 0 ? v : x.depart.voie.compareTo(y.depart.voie);
+  });
+  return resultat;
+}

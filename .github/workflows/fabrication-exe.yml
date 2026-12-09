@@ -7,8 +7,10 @@ name: Logi Reims EXE
 
 on:
   push:
-    paths:
-      - '**'
+    # L'appli Android (mobile/) a sa propre fabrication.
+    paths-ignore:
+      - 'mobile/**'
+      - '.github/workflows/appli-android.yml'
   workflow_dispatch:
 
 permissions:

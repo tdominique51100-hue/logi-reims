@@ -1,0 +1,395 @@
+// Logi Reims pour Android : départs en direct, convergences, comparaison
+// avec TrainTracker24 et alarmes à acquitter.
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import 'ecrans/commun.dart';
+import 'ecrans/comparaison.dart';
+import 'ecrans/convergences.dart';
+import 'ecrans/departs.dart';
+import 'ecrans/reglages.dart';
+import 'etat.dart';
+import 'logique/traintracker.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final etat = EtatAppli();
+  runApp(AppliLogiReims(etat: etat));
+  etat.demarrer();
+}
+
+class AppliLogiReims extends StatelessWidget {
+  const AppliLogiReims({super.key, required this.etat});
+  final EtatAppli etat;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Logi Reims',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: cBleu,
+          surface: Colors.white,
+        ),
+        scaffoldBackgroundColor: cFond,
+        cardTheme: const CardThemeData(
+          elevation: 0.5,
+          surfaceTintColor: Colors.transparent,
+        ),
+        useMaterial3: true,
+      ),
+      home: Accueil(etat: etat),
+    );
+  }
+}
+
+class Accueil extends StatefulWidget {
+  const Accueil({super.key, required this.etat});
+  final EtatAppli etat;
+
+  @override
+  State<Accueil> createState() => _AccueilState();
+}
+
+class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
+  int _onglet = 0;
+  late final Timer _horloge;
+
+  EtatAppli get etat => widget.etat;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _horloge = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _horloge.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) etat.auRetour();
+  }
+
+  Future<void> _charger() async {
+    final fichier = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['xlsx'],
+    );
+    if (fichier == null) return;
+    final erreur = etat.chargerProgramme(
+      await fichier.readAsBytes(),
+      fichier.name,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(erreur ?? 'Programme chargé : ${fichier.name}'),
+        backgroundColor: erreur != null ? cRouge : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: etat,
+      builder: (context, _) {
+        final maintenant = etat.horloge();
+        final ecarts =
+            etat.comparaison?.lignes
+                .where(
+                  (l) =>
+                      l.niveau == Niveau.avertissement ||
+                      l.niveau == Niveau.alerte,
+                )
+                .length ??
+            0;
+        return Stack(
+          children: [
+            Scaffold(
+              appBar: AppBar(
+                backgroundColor: cMarine,
+                foregroundColor: Colors.white,
+                titleSpacing: 16,
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'LOGI REIMS',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    Text(
+                      '${hm(maintenant)}:${maintenant.second.toString().padLeft(2, '0')}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: 'Charger le programme Excel',
+                    onPressed: _charger,
+                    icon: const Icon(Icons.upload_file),
+                  ),
+                  IconButton(
+                    tooltip: 'Actualiser TrainTracker24',
+                    onPressed: etat.actualiserSource,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                  IconButton(
+                    tooltip: 'Réglages et aide',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => EcranReglages(etat: etat),
+                      ),
+                    ),
+                    icon: const Icon(Icons.settings),
+                  ),
+                ],
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(38),
+                  child: Container(
+                    color: cMarine2,
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          flex: 3,
+                          child: _Voyant(
+                            'TrainTracker24',
+                            !etat.retardsAuto
+                                ? 'désactivé'
+                                : etat.sourceEnErreur
+                                ? 'inaccessible'
+                                : etat.derniereActualisation == null
+                                ? 'en attente'
+                                : '${hm(etat.derniereActualisation!)} · ${etat.tableau?.retards.length ?? 0} retard(s)',
+                            !etat.retardsAuto ||
+                                    etat.derniereActualisation == null &&
+                                        !etat.sourceEnErreur
+                                ? Colors.grey
+                                : etat.sourceEnErreur
+                                ? Colors.redAccent
+                                : (etat.tableau?.retards.isNotEmpty ?? false)
+                                ? Colors.amber
+                                : Colors.greenAccent,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          flex: 2,
+                          child: _Voyant(
+                            'Programme',
+                            etat.nomFichier ?? 'aucun',
+                            etat.programme == null
+                                ? Colors.grey
+                                : etat.programmeDuJour
+                                ? Colors.greenAccent
+                                : Colors.amber,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              body: IndexedStack(
+                index: _onglet,
+                children: [
+                  EcranDeparts(etat: etat, charger: _charger),
+                  EcranConvergences(etat: etat),
+                  EcranComparaison(etat: etat),
+                ],
+              ),
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: _onglet,
+                onDestinationSelected: (i) => setState(() => _onglet = i),
+                destinations: [
+                  NavigationDestination(
+                    icon: Badge(
+                      isLabelVisible: etat.departs.isNotEmpty,
+                      label: Text('${etat.departs.length}'),
+                      child: const Icon(Icons.train),
+                    ),
+                    label: 'Départs',
+                  ),
+                  NavigationDestination(
+                    icon: Badge(
+                      isLabelVisible: etat.convergences.isNotEmpty,
+                      label: Text('${etat.convergences.length}'),
+                      child: const Icon(Icons.compare_arrows),
+                    ),
+                    label: 'Convergences',
+                  ),
+                  NavigationDestination(
+                    icon: Badge(
+                      isLabelVisible: ecarts > 0,
+                      label: Text('$ecarts'),
+                      child: const Icon(Icons.fact_check_outlined),
+                    ),
+                    label: 'Comparaison',
+                  ),
+                ],
+              ),
+            ),
+            if (etat.alarmesEnCours.isNotEmpty) BandeauAlarme(etat: etat),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Voyant extends StatelessWidget {
+  const _Voyant(this.nom, this.texte, this.couleur);
+  final String nom;
+  final String texte;
+  final Color couleur;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.circle, size: 10, color: couleur),
+        const SizedBox(width: 6),
+        Text(
+          nom,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            texte,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Plein écran rouge pendant une alarme, avec le bouton ACQUITTER.
+class BandeauAlarme extends StatelessWidget {
+  const BandeauAlarme({super.key, required this.etat});
+  final EtatAppli etat;
+
+  @override
+  Widget build(BuildContext context) {
+    final alarmes = etat.alarmesEnCours;
+    final convergence = alarmes.every((a) => a.titre.startsWith('CONVERGENCE'));
+    return Positioned.fill(
+      child: Material(
+        color: convergence ? const Color(0xFFB45309) : const Color(0xFFA61B22),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.white,
+                  size: 54,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  alarmes.length == 1
+                      ? alarmes.first.titre
+                      : '${alarmes.length} ALARMES À ACQUITTER',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: alarmes.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(color: Colors.white38, height: 28),
+                    itemBuilder: (_, i) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (alarmes.length > 1)
+                          Text(
+                            alarmes[i].titre,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        Text(
+                          alarmes[i].texte,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 76,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: convergence
+                          ? const Color(0xFFB45309)
+                          : const Color(0xFFA61B22),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: etat.acquitterTout,
+                    child: const Text(
+                      'ACQUITTER',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
