@@ -1,8 +1,8 @@
 """Pilote Logi Reims (Tk) sous Xvfb et réalise les captures de la notice.
 
 python captures.py <dossier_logi_reims> <dossier_sortie> <board.json> <programme.xlsx> <fichier_horloge>
-L'horloge (libfaketime) est fixée par le fichier d'horloge ; Carto Tchoo est
-rejoué depuis un relevé réel enregistré ; SNCF Live est simulé.
+L'horloge (libfaketime) est fixée par le fichier d'horloge ; la source en
+direct (Carto Tchoo, ou TrainTracker24 si LOGI_SOURCE=tt24) est rejouée depuis un relevé réel enregistré ; SNCF Live est simulé.
 """
 import json
 import subprocess
@@ -16,7 +16,10 @@ sys.path.insert(0, str(SRC))
 import logi_convergences as lc  # noqa: E402
 
 board_data = json.loads(BOARD.read_text(encoding="utf-8"))
-lc.fetch_tchoo_board = lambda uic=None: (lc.parse_tchoo_board(board_data), lc.TCHOO_OK)
+if lc.SOURCE_KEY == "tt24":
+    lc.fetch_live_board = lambda uic=None: (lc.parse_tt24_board([board_data], lc.datetime.now()), lc.SRC_OK)
+else:
+    lc.fetch_live_board = lambda uic=None: (lc.parse_tchoo_board(board_data), lc.TCHOO_OK)
 lc._live_delays = lambda token=None, stop_area_id=None: ({"839714": 3}, "02905", "Données SNCF Live actualisées", 1)
 lc.filedialog.askopenfilename = lambda **k: str(XLSX)
 lc.webbrowser.open = lambda *a, **k: True
@@ -93,7 +96,7 @@ def step(delay):
 def accueil():
     shot("01_accueil", marks={
         "ouvrir": find("Ouvrir le programme Excel"), "ecart": find("Écart maximal"),
-        "carte": find("Carte Carto Tchoo"), "voyants": find("SNCF Live", nth=0),
+        "carte": find(f"Carte {lc.SRC_NAME}"), "voyants": find("SNCF Live", nth=0),
         "onglets": None, "horloge": bbox([w for w in all_widgets(app) if isinstance(w, tk.Label) and str(w.cget("textvariable")) == str(app.clock_var)][0]),
     })
 
@@ -178,8 +181,8 @@ def convergences():
 def comparaison():
     nb().select(2)
     app.update()
-    marks = {"filtre": find("Afficher"), "actualiser": find("Actualiser Carto Tchoo"), "case": find("Appliquer les retards"),
-             "statut": find("Carto Tchoo actualisé"), "pied": find("passé(s) retiré(s)")}
+    marks = {"filtre": find("Afficher"), "actualiser": find(f"Actualiser {lc.SRC_NAME}"), "case": find("Appliquer les retards"),
+             "statut": find(lc.SRC_OK), "pied": find("passé(s) retiré(s)")}
     tree = app.compare_tree
     for train, name in (("2716", "voie"), ("839719", "horaire"), ("839262", "absent_carto"), ("839654", "absent_prog")):
         for k in tree.get_children():
@@ -249,14 +252,14 @@ def uic():
 
 @step(1200)
 def erreur_reseau():
-    good = lc.fetch_tchoo_board
-    lc.fetch_tchoo_board = lambda uic=None: (None, "Carto Tchoo inaccessible (accès direct : certificat HTTPS refusé (inspection du réseau de l'entreprise ?) ; via Windows : HTTP 403)")
+    good = lc.fetch_live_board
+    lc.fetch_live_board = lambda uic=None: (None, f"{lc.SRC_NAME} inaccessible (accès direct : certificat HTTPS refusé (inspection du réseau de l'entreprise ?) ; via Windows : HTTP 403)")
     nb().select(2)
     app._request_tchoo()
 
     def capture():
-        shot("14_erreur_reseau", [0, 0, 1440, 350], {"voyant": find("inaccessible"), "message": find("Carto Tchoo inaccessible")})
-        lc.fetch_tchoo_board = good
+        shot("14_erreur_reseau", [0, 0, 1440, 350], {"voyant": find("inaccessible"), "message": find(f"{lc.SRC_NAME} inaccessible")})
+        lc.fetch_live_board = good
         app._request_tchoo()
     app.after(1500, capture)
 

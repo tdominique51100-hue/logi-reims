@@ -576,6 +576,32 @@ TCHOO_REIMS_UIC = "87171009"
 TCHOO_REFRESH_MS = 60000
 TCHOO_OK = "Carto Tchoo actualisé"
 
+# ---------------------------------------------------------------------------
+# Deux versions du logiciel, même code : la source des données publiques en
+# direct est Carto Tchoo (version d'origine) ou TrainTracker24 (version
+# « Logi_Reims_TrainTracker », lancée par logi_traintracker.py qui fixe
+# LOGI_SOURCE=tt24 avant d'importer ce module).
+# ---------------------------------------------------------------------------
+LIVE_SOURCES = {
+    "tchoo": {"name": "Carto Tchoo", "site": "carto.tchoo.net", "short": "Carto"},
+    "tt24": {"name": "TrainTracker24", "site": "traintracker24.com", "short": "TT24"},
+}
+SOURCE_KEY = os.environ.get("LOGI_SOURCE", "tchoo").strip().lower()
+if SOURCE_KEY not in LIVE_SOURCES:
+    SOURCE_KEY = "tchoo"
+SRC_NAME = LIVE_SOURCES[SOURCE_KEY]["name"]
+SRC_SITE = LIVE_SOURCES[SOURCE_KEY]["site"]
+SRC_SHORT = LIVE_SOURCES[SOURCE_KEY]["short"]   # en-têtes de colonnes
+SRC_OK = f"{SRC_NAME} actualisé"
+
+# TrainTracker24 (www.traintracker24.com) : l'API publique du site renvoie,
+# pour une gare (« StopArea:OCE » + code UIC) et une date, tous les départs et
+# arrivées de la journée avec l'heure prévue, le retard, la voie et l'état
+# (à l'heure, en retard, supprimé). La cause du retard n'est pas fournie.
+TT24_BASE_URL = "https://www.traintracker24.com"
+TT24_WINDOW_BEFORE = 180   # minutes gardées avant l'heure actuelle
+TT24_WINDOW_AFTER = 300    # minutes gardées après (comme Carto Tchoo : ~5 h)
+
 
 def normalize_train(value):
     """Numéro de train sans zéros de tête ni « .0 » (ex. « 839210 »)."""
@@ -675,6 +701,118 @@ def fetch_tchoo_board(uic=TCHOO_REIMS_UIC):
         return None, "Réponse Carto Tchoo illisible"
 
 
+def tt24_station_id(uic):
+    return f"StopArea:OCE{uic}"
+
+
+def parse_tt24_board(pages, now):
+    """Transforme une ou plusieurs réponses « board » TrainTracker24 en tableau
+    au même format que Carto Tchoo (retards, départs, arrivées).
+
+    pages : réponses JSON (jour courant, éventuellement lendemain après 19 h).
+    now : heure locale actuelle (datetime) ; seuls les trains prévus entre
+    TT24_WINDOW_BEFORE minutes avant et TT24_WINDOW_AFTER minutes après sont
+    gardés. Si un numéro apparaît plusieurs fois, la circulation la plus
+    proche de l'heure actuelle est retenue.
+    """
+    board = {"delays": {}, "departures": {}, "arrivals": {}}
+    best = {}
+    for page in pages if isinstance(pages, (list, tuple)) else [pages]:
+        if not isinstance(page, dict):
+            continue
+        for kind in ("departures", "arrivals"):
+            for item in page.get(kind) or []:
+                if not isinstance(item, dict):
+                    continue
+                number = normalize_train(item.get("trainNumber"))
+                try:
+                    when = datetime.fromtimestamp(int(item.get("scheduled")))
+                except (TypeError, ValueError, OverflowError, OSError):
+                    continue
+                if not number:
+                    continue
+                offset = (when - now).total_seconds() / 60
+                if not -TT24_WINDOW_BEFORE <= offset <= TT24_WINDOW_AFTER:
+                    continue
+                key = (kind, number)
+                if key in best and abs(best[key][0]) <= abs(offset):
+                    continue
+                best[key] = (offset, item, when)
+    for (kind, number), (_offset, item, when) in best.items():
+        cancelled = str(item.get("status") or "").lower() == "cancelled"
+        minutes = when.hour * 60 + when.minute
+        endpoint = item.get("destination") if kind == "departures" else item.get("origin")
+        board[kind][number] = {
+            "train": number,
+            "minutes": minutes,
+            "clock": clock_text(minutes),
+            "track": str(item.get("platform") or "").strip().upper(),
+            "endpoint": str(endpoint or "").strip(),
+            "family": str(item.get("trainType") or "").upper(),
+            "line": "",
+            "arrived": False,
+            "cancelled": cancelled,
+        }
+        try:
+            delay = int(round(float(item.get("delaySec") or 0) / 60))
+        except (TypeError, ValueError):
+            delay = 0
+        if delay > 0 and not cancelled:
+            known = board["delays"].get(number)
+            if not known or delay > known["minutes"]:
+                board["delays"][number] = {"minutes": delay, "cause": ""}
+    return board
+
+
+def fetch_tt24_board(uic=TCHOO_REIMS_UIC, now=None):
+    """Télécharge le tableau TrainTracker24 d'une gare. Renvoie (tableau, statut)."""
+    now = now or datetime.now()
+    days = [now.date()]
+    if now.hour * 60 + now.minute + TT24_WINDOW_AFTER >= 1440:
+        days.append(now.date() + timedelta(days=1))
+    url = f"{TT24_BASE_URL}/api/stations/{quote(tt24_station_id(uic), safe='')}/board"
+    pages = []
+    for day in days:
+        data, cause = http_get_json(
+            url,
+            params={"date": day.strftime("%Y%m%d")},
+            headers={"Accept": "application/json", "User-Agent": "LogiReims/1.1"},
+            timeout=15,
+        )
+        if data is None:
+            if pages:       # le lendemain manque : on garde le jour courant
+                break
+            return None, f"TrainTracker24 inaccessible ({cause})"
+        pages.append(data)
+    try:
+        return parse_tt24_board(pages, now), "TrainTracker24 actualisé"
+    except Exception:
+        return None, "Réponse TrainTracker24 illisible"
+
+
+def fetch_live_board(uic=TCHOO_REIMS_UIC):
+    """Tableau de la gare depuis la source de cette version du logiciel."""
+    if SOURCE_KEY == "tt24":
+        return fetch_tt24_board(uic)
+    return fetch_tchoo_board(uic)
+
+
+def live_map_url(uic=TCHOO_REIMS_UIC):
+    """Page web de la gare sur le site de la source (carte ou tableau)."""
+    if SOURCE_KEY == "tt24":
+        if uic == TCHOO_REIMS_UIC:
+            return f"{TT24_BASE_URL}/fr/data/stations/reims"
+        return f"{TT24_BASE_URL}/fr/carte-trains-temps-reel"
+    return TCHOO_MAP_URL if uic == TCHOO_REIMS_UIC else f"https://carto.tchoo.net/station/{uic[:7]}"
+
+
+def live_train_url(number):
+    """Page d'un train sur le site de la source (TrainTracker24 uniquement)."""
+    if SOURCE_KEY == "tt24" and number:
+        return f"{TT24_BASE_URL}/?{urlencode({'train': number, 'op': 'sncf'})}"
+    return None
+
+
 def reset_entries_for_new_day(settings, day):
     """Efface les saisies manuelles (retards, voies, annulations) d'un autre jour.
 
@@ -693,7 +831,8 @@ def reset_entries_for_new_day(settings, day):
 
 
 def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loaded=True):
-    """Compare les trains du programme Excel avec ceux publiés par Carto Tchoo.
+    """Compare les trains du programme Excel avec ceux publiés par la source en
+    direct (Carto Tchoo ou TrainTracker24 selon la version).
 
     programme : liste de dicts {kind: "Départ"|"Arrivée", train, minutes, track, endpoint}.
     Seuls les trains situés dans la fenêtre horaire couverte par Carto Tchoo
@@ -726,7 +865,7 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
                 continue
             if match is None:
                 if low <= rel <= high:
-                    rows.append(_comparison_row(kind, number, prog, None, delays.get(number), ["Absent de Carto Tchoo"], "warn", rel))
+                    rows.append(_comparison_row(kind, number, prog, None, delays.get(number), [f"Absent de {SRC_NAME}"], "warn", rel))
                 else:
                     outside += 1
                 continue
@@ -749,6 +888,10 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
                     level = "alert"
                 elif level == "ok":
                     level = "warn"
+            if match.get("cancelled"):
+                # Train annoncé supprimé par la source (TrainTracker24).
+                issues.insert(0, "Supprimé")
+                level = "alert"
             rows.append(_comparison_row(kind, number, prog, match, delay, issues or ["Concordant"], level, rel))
         for number, match in carto.items():
             rel = minutes_diff(match["minutes"], now_minutes)
@@ -756,12 +899,13 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
             if is_train_passed(kind, None, match, delay, now_minutes):
                 passed += 1
                 continue
+            cancelled = ["Supprimé"] if match.get("cancelled") else []
             if not programme_loaded:
-                issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Publié sur Carto Tchoo"]
+                issues = cancelled + ([f"Retard +{delay['minutes']} min"] if delay else []) + [f"Publié sur {SRC_NAME}"]
                 rows.append(_comparison_row(kind, number, None, match, delay, issues, "info", rel))
                 continue
-            issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
-            level = "alert" if delay and delay["minutes"] >= 5 else "warn"
+            issues = cancelled + ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
+            level = "alert" if (delay and delay["minutes"] >= 5) or cancelled else "warn"
             rows.append(_comparison_row(kind, number, None, match, delay, issues, level, rel))
     rows.sort(key=lambda r: (r["sort"], r["kind"]))
     return rows, outside, passed
@@ -864,7 +1008,7 @@ C_GREY = "#94A3B8"
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Logi Reims — départs, convergences et Carto Tchoo")
+        self.title(f"Logi Reims — départs, convergences et {SRC_NAME}")
         self.geometry("1440x880")
         self.minsize(1120, 700)
         self.configure(bg=C_BG)
@@ -917,10 +1061,10 @@ class App(tk.Tk):
         self.tchoo_delays = {}
         self.tchoo_last_refresh = None
         self.tchoo_timer = None
-        self.tchoo_status = tk.StringVar(value="Carto Tchoo : connexion en attente")
+        self.tchoo_status = tk.StringVar(value=f"{SRC_NAME} : connexion en attente")
         self.compare_rows = []
         self.compare_filter = tk.StringVar(value="Tous les trains")
-        self.compare_status = tk.StringVar(value="La comparaison démarre dès que Carto Tchoo répond.")
+        self.compare_status = tk.StringVar(value=f"La comparaison démarre dès que {SRC_NAME} répond.")
         self.stat_delayed = tk.StringVar(value="—")
         self.stat_max_delay = tk.StringVar(value="—")
         self.stat_gaps = tk.StringVar(value="—")
@@ -988,12 +1132,12 @@ class App(tk.Tk):
         options.add_separator()
         options.add_command(label="Destinations et colonnes Excel…", command=self._open_data_settings)
         options.add_separator()
-        options.add_checkbutton(label="Retards automatiques Carto Tchoo", variable=self.tchoo_enabled, command=self._toggle_tchoo)
-        options.add_command(label="Gare Carto Tchoo (code UIC)…", command=self._edit_tchoo_uic)
+        options.add_checkbutton(label=f"Retards automatiques {SRC_NAME}", variable=self.tchoo_enabled, command=self._toggle_tchoo)
+        options.add_command(label=f"Gare {SRC_NAME} (code UIC)…", command=self._edit_tchoo_uic)
         menubar.add_cascade(label="Options", menu=options)
         map_menu = tk.Menu(menubar, tearoff=0)
-        map_menu.add_command(label="Ouvrir la carte Carto Tchoo", command=self._open_tchoo_map, accelerator="F6")
-        map_menu.add_command(label="Actualiser les données Carto Tchoo", command=self._request_tchoo)
+        map_menu.add_command(label=f"Ouvrir la carte {SRC_NAME}", command=self._open_tchoo_map, accelerator="F6")
+        map_menu.add_command(label=f"Actualiser les données {SRC_NAME}", command=self._request_tchoo)
         menubar.add_cascade(label="Carte", menu=map_menu)
         self.bind_all("<F6>", lambda _event: self._open_tchoo_map())
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -1012,7 +1156,7 @@ class App(tk.Tk):
         title_block = tk.Frame(header, bg=C_NAVY)
         title_block.pack(side="left", padx=(0, 18), pady=14)
         ttk.Label(title_block, text="LOGI REIMS", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(title_block, text="Départs · convergences · retards en direct (SNCF Live + Carto Tchoo)", style="Subtitle.TLabel").pack(anchor="w", pady=(2, 0))
+        ttk.Label(title_block, text=f"Départs · convergences · retards en direct (SNCF Live + {SRC_NAME})", style="Subtitle.TLabel").pack(anchor="w", pady=(2, 0))
 
         # Horloge + voyants des sources de données, à droite du bandeau.
         clock_block = tk.Frame(header, bg=C_NAVY)
@@ -1022,7 +1166,7 @@ class App(tk.Tk):
         pills = tk.Frame(header, bg=C_NAVY)
         pills.pack(side="right", padx=8)
         self.pill_sncf = self._status_pill(pills, "SNCF Live")
-        self.pill_tchoo = self._status_pill(pills, "Carto Tchoo")
+        self.pill_tchoo = self._status_pill(pills, f"{SRC_NAME}")
         self.pill_excel = self._status_pill(pills, "Programme")
 
         content = ttk.Frame(self, style="Main.TFrame", padding=(18, 14, 18, 12))
@@ -1035,7 +1179,7 @@ class App(tk.Tk):
         ttk.Spinbox(controls, from_=0, to=60, width=5, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
         ttk.Label(controls, text="min", style="Muted.TLabel").pack(side="left", padx=(5, 14))
         ttk.Button(controls, text="Actualiser", style="Secondary.TButton", command=self.reanalyze).pack(side="left")
-        ttk.Button(controls, text="🗺  Carte Carto Tchoo", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
+        ttk.Button(controls, text=f"🗺  Carte {SRC_NAME}", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
         self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Muted.TLabel")
         self.file_label.pack(side="left", padx=(18, 4), fill="x", expand=True)
 
@@ -1046,7 +1190,7 @@ class App(tk.Tk):
         compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         notebook.add(departure_tab, text="  🚆  Départs en direct  ")
         notebook.add(convergence_tab, text="  ⇄  Convergences  ")
-        notebook.add(compare_tab, text="  🗺  Comparaison Carto Tchoo  ")
+        notebook.add(compare_tab, text=f"  🗺  Comparaison {SRC_NAME}  ")
         self._build_convergence_tab(convergence_tab)
         self._build_departures_tab(departure_tab)
         self._build_compare_tab(compare_tab)
@@ -1156,9 +1300,9 @@ class App(tk.Tk):
             ("4. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("5. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("6. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
-            ("7. Carto Tchoo : retards automatiques", "Logi Reims interroge carto.tchoo.net environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes et cause) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, Carto Tchoo et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques Carto Tchoo » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
-            ("8. Comparaison avec Carto Tchoo", "L’onglet « Comparaison Carto Tchoo » met côte à côte chaque train du programme Excel et le même train sur Carto Tchoo : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de Carto Tchoo » ou « Absent du programme Excel ». Seules les prochaines heures publiées par Carto Tchoo sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
-            ("9. Carte Carto Tchoo", "Le bouton « Carte Carto Tchoo » (ou F6) ouvre la carte dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données Carto Tchoo sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
+            (f"7. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
+            (f"8. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Supprimé » (train annoncé supprimé), « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
+            (f"9. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (avec TrainTracker24, un double-clic dans la comparaison ouvre la page du train) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
             ("10. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
         ]
         for title, body in sections:
@@ -1206,13 +1350,13 @@ class App(tk.Tk):
         self._stat_card(stats, 0, "Départs à surveiller", self.departure_count, C_OK, last=3)
         self._stat_card(stats, 1, "Trains en retard", self.stat_delayed, C_DANGER, last=3)
         self._stat_card(stats, 2, "Retard maximal", self.stat_max_delay, C_WARN, last=3)
-        self._stat_card(stats, 3, "Écarts avec Carto Tchoo", self.stat_gaps, C_ACCENT, last=3)
+        self._stat_card(stats, 3, f"Écarts avec {SRC_NAME}", self.stat_gaps, C_ACCENT, last=3)
         card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
         head.pack(fill="x", pady=(0, 9))
         ttk.Label(head, text="Prochains départs", style="Section.TLabel").pack(side="left")
-        ttk.Label(head, text="Retards SNCF Live / Carto Tchoo appliqués automatiquement · double-clic ou clic droit pour un retard manuel, la voie ou une annulation", style="Muted.TLabel").pack(side="right")
+        ttk.Label(head, text=f"Retards SNCF Live / {SRC_NAME} appliqués automatiquement · double-clic ou clic droit pour un retard manuel, la voie ou une annulation", style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
         wrap.pack(fill="both", expand=True)
         cols = ("heure", "prevu", "retard", "train", "voie", "destination", "statut", "source")
@@ -1236,11 +1380,11 @@ class App(tk.Tk):
         menu.add_command(label="⏱️ Retard / voie", command=self._edit_departure)
         menu.add_command(label="🚫 Annuler / rétablir le train", command=self._toggle_cancelled)
         self.departure_menu = menu
-        menu.add_command(label="🗺 Voir la gare sur Carto Tchoo", command=self._open_tchoo_map)
+        menu.add_command(label=f"🗺 Voir la gare sur {SRC_NAME}", command=self._open_tchoo_map)
         footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
         footer.pack(fill="x", side="bottom", before=card)  # toujours visible, même fenêtre réduite
         ttk.Label(footer, textvariable=self.departure_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
-        ttk.Label(footer, text="SNCF Live ~30 s · Carto Tchoo ~60 s · selon disponibilité du réseau", style="BgMuted.TLabel").pack(side="right")
+        ttk.Label(footer, text=f"SNCF Live ~30 s · {SRC_NAME} ~60 s · selon disponibilité du réseau", style="BgMuted.TLabel").pack(side="right")
 
     def _status_line(self, bar, variable):
         """Ligne d'état sous les boutons d'une barre : message complet, renvoyé à la ligne si besoin."""
@@ -1257,7 +1401,7 @@ class App(tk.Tk):
         flt = ttk.Combobox(bar, textvariable=self.compare_filter, values=("Tous les trains", "Écarts et retards uniquement", "Départs", "Arrivées"), state="readonly", width=28)
         flt.pack(side="left", padx=(8, 18))
         flt.bind("<<ComboboxSelected>>", lambda _e: self._render_comparison())
-        ttk.Button(bar, text="↻  Actualiser Carto Tchoo", style="Secondary.TButton", command=self._request_tchoo).pack(side="left")
+        ttk.Button(bar, text=f"↻  Actualiser {SRC_NAME}", style="Secondary.TButton", command=self._request_tchoo).pack(side="left")
         ttk.Button(bar, text="🗺  Ouvrir la carte", style="Map.TButton", command=self._open_tchoo_map).pack(side="left", padx=8)
         ttk.Checkbutton(bar, text="Appliquer les retards automatiquement", variable=self.tchoo_enabled, command=self._toggle_tchoo).pack(side="left", padx=8)
         self._status_line(bar, self.tchoo_status)
@@ -1269,14 +1413,14 @@ class App(tk.Tk):
         self._stat_card(stats, 0, "Trains concordants", self.stat_cmp_ok, C_OK, last=3)
         self._stat_card(stats, 1, "Écarts à vérifier", self.stat_cmp_warn, C_WARN, last=3)
         self._stat_card(stats, 2, "Alertes (voie / retard ≥ 5 min)", self.stat_cmp_alert, C_DANGER, last=3)
-        self._stat_card(stats, 3, "Trains en retard (Carto Tchoo)", self.stat_cmp_delay, C_ACCENT, last=3)
+        self._stat_card(stats, 3, f"Trains en retard ({SRC_NAME})", self.stat_cmp_delay, C_ACCENT, last=3)
 
         card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
         head.pack(fill="x", pady=(0, 9))
-        ttk.Label(head, text="Programme Excel ↔ Carto Tchoo", style="Section.TLabel").pack(side="left")
-        ttk.Label(head, text="Gauche : programme du jour · droite : données publiées sur carto.tchoo.net · double-clic : ouvrir la carte", style="Muted.TLabel").pack(side="right")
+        ttk.Label(head, text=f"Programme Excel ↔ {SRC_NAME}", style="Section.TLabel").pack(side="left")
+        ttk.Label(head, text=f"Gauche : programme du jour · droite : données publiées sur {SRC_SITE} · double-clic : ouvrir " + ("la page du train" if SOURCE_KEY == "tt24" else "la carte"), style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
         wrap.pack(fill="both", expand=True)
         cols = ("sens", "train", "p_heure", "p_voie", "p_lieu", "c_heure", "c_voie", "c_lieu", "retard", "constat")
@@ -1285,7 +1429,7 @@ class App(tk.Tk):
         for col, label, width in (
             ("sens", "Sens", 80), ("train", "Train", 85),
             ("p_heure", "Prog. heure", 104), ("p_voie", "Prog. voie", 90), ("p_lieu", "Prog. terminus / origine", 190),
-            ("c_heure", "Carto heure", 104), ("c_voie", "Carto voie", 90), ("c_lieu", "Carto terminus / origine", 190),
+            ("c_heure", f"{SRC_SHORT} heure", 104), ("c_voie", f"{SRC_SHORT} voie", 90), ("c_lieu", f"{SRC_SHORT} terminus / origine", 190),
             ("retard", "Retard", 75), ("constat", "Constat", 330),
         ):
             self.compare_tree.heading(col, text=label)
@@ -1298,13 +1442,13 @@ class App(tk.Tk):
         self.compare_tree.configure(yscrollcommand=scroll.set)
         self.compare_tree.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        self.compare_tree.bind("<Double-1>", lambda _e: self._open_tchoo_map())
-        self.compare_empty = ttk.Label(wrap, text="En attente des données Carto Tchoo…", style="Muted.TLabel", anchor="center")
+        self.compare_tree.bind("<Double-1>", lambda _e: self._open_compare_selection())
+        self.compare_empty = ttk.Label(wrap, text=f"En attente des données {SRC_NAME}…", style="Muted.TLabel", anchor="center")
         self.compare_empty.place(relx=0.5, rely=0.5, anchor="center")
         footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
         footer.pack(fill="x", side="bottom", before=card)  # toujours visible, même fenêtre réduite
         ttk.Label(footer, textvariable=self.compare_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
-        ttk.Label(footer, text="Source : carto.tchoo.net (données publiques, à titre indicatif)", style="BgMuted.TLabel").pack(side="right")
+        ttk.Label(footer, text=f"Source : {SRC_SITE} (données publiques, à titre indicatif)", style="BgMuted.TLabel").pack(side="right")
 
     def _load_departure_settings(self):
         try:
@@ -1820,7 +1964,7 @@ class App(tk.Tk):
             info = self.tchoo_delays.get(number)
             if info and info["minutes"] > best:
                 best = info["minutes"]
-                origin = "Carto Tchoo" + (f" · {info['cause']}" if info["cause"] else "")
+                origin = f"{SRC_NAME}" + (f" · {info['cause']}" if info["cause"] else "")
         return best, origin
 
     def _effective_delay(self, train, manual=0):
@@ -1831,7 +1975,7 @@ class App(tk.Tk):
 
     # -- Carto Tchoo -----------------------------------------------------------
     def _poll_tchoo(self):
-        """Interroge Carto Tchoo toutes les 60 s (même sans programme chargé)."""
+        ""f"Interroge {SRC_NAME} toutes les 60 s (même sans programme chargé)."""
         self.tchoo_timer = None
         if self.tchoo_enabled.get():
             self._request_tchoo()
@@ -1841,25 +1985,25 @@ class App(tk.Tk):
         if getattr(self, "_tchoo_busy", False):
             return
         self._tchoo_busy = True
-        self.tchoo_status.set("Carto Tchoo : interrogation en cours…")
+        self.tchoo_status.set(f"{SRC_NAME} : interrogation en cours…")
         uic = self.tchoo_uic
 
         def fetch():
-            board, status = fetch_tchoo_board(uic)
+            board, status = fetch_live_board(uic)
             self.after(0, self._apply_tchoo, board, status)
         threading.Thread(target=fetch, daemon=True).start()
 
     def _apply_tchoo(self, board, status):
         self._tchoo_busy = False
         if board is None:
-            self.tchoo_status.set(f"{status} · retards Carto Tchoo conservés du dernier relevé" if self.tchoo_board else status)
+            self.tchoo_status.set(f"{status} · retards {SRC_NAME} conservés du dernier relevé" if self.tchoo_board else status)
             self._set_pill(self.pill_tchoo, "error", "inaccessible")
             return
         self.tchoo_board = board
         self.tchoo_delays = board["delays"]
         self.tchoo_last_refresh = datetime.now()
         count = len(board["departures"]) + len(board["arrivals"])
-        self.tchoo_status.set(f"Carto Tchoo actualisé à {self.tchoo_last_refresh:%H:%M:%S} · {count} circulation(s) · {len(self.tchoo_delays)} retard(s)")
+        self.tchoo_status.set(f"{SRC_NAME} actualisé à {self.tchoo_last_refresh:%H:%M:%S} · {count} circulation(s) · {len(self.tchoo_delays)} retard(s)")
         self._set_pill(self.pill_tchoo, "warn" if self.tchoo_delays else "ok", f"{self.tchoo_last_refresh:%H:%M} · {len(self.tchoo_delays)} retard(s)")
         self.stat_cmp_delay.set(str(len(self.tchoo_delays)))
         if self.file_path:
@@ -1874,7 +2018,7 @@ class App(tk.Tk):
         if self.tchoo_enabled.get():
             self._request_tchoo()
         else:
-            self.tchoo_status.set("Retards Carto Tchoo désactivés (Options)")
+            self.tchoo_status.set(f"Retards {SRC_NAME} désactivés (Options)")
             self._set_pill(self.pill_tchoo, "idle", "désactivé")
         if self.file_path:
             self._refresh_departures()
@@ -1882,13 +2026,13 @@ class App(tk.Tk):
 
     def _edit_tchoo_uic(self):
         dlg = tk.Toplevel(self)
-        dlg.title("Gare Carto Tchoo")
+        dlg.title(f"Gare {SRC_NAME}")
         dlg.geometry("440x220")
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
         ttk.Label(dlg, text="Code UIC de la gare surveillée", font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
-        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur carto.tchoo.net.", wraplength=400, justify="left").pack(anchor="w", padx=20)
+        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). " + ("Le code UIC d'une gare figure sur les fiches gares de la SNCF." if SOURCE_KEY == "tt24" else f"Le code UIC d'une gare est indiqué sur {SRC_SITE}."), wraplength=400, justify="left").pack(anchor="w", padx=20)
         var = tk.StringVar(value=self.tchoo_uic)
         ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
 
@@ -1961,21 +2105,31 @@ class App(tk.Tk):
         if shown:
             self.compare_empty.place_forget()
         else:
-            message = "Aucun écart : le programme et Carto Tchoo concordent." if self.compare_rows else "Aucune circulation à comparer pour le moment."
+            message = f"Aucun écart : le programme et {SRC_NAME} concordent." if self.compare_rows else "Aucune circulation à comparer pour le moment."
             self.compare_empty.configure(text=message)
             self.compare_empty.place(relx=0.5, rely=0.5, anchor="center")
-        programme = "programme chargé" if self.file_path else "aucun programme chargé : les circulations Carto Tchoo sont listées pour information, sans comparaison"
+        programme = "programme chargé" if self.file_path else f"aucun programme chargé : les circulations {SRC_NAME} sont listées pour information, sans comparaison"
         outside = getattr(self, "compare_outside", 0)
         passed = getattr(self, "compare_passed", 0)
         self.compare_status.set(
             f"{shown} ligne(s) affichée(s) · {programme}"
             + (f" · {passed} train(s) passé(s) retiré(s)" if passed else "")
-            + (f" · {outside} train(s) du programme hors de la fenêtre Carto Tchoo (prochaines heures)" if outside else "")
+            + (f" · {outside} train(s) du programme hors de la fenêtre {SRC_NAME} (prochaines heures)" if outside else "")
         )
 
     def _open_tchoo_map(self):
-        """Ouvre carto.tchoo.net dans une fenêtre intégrée (pywebview / WebView2) ou, à défaut, dans le navigateur."""
-        url = TCHOO_MAP_URL if self.tchoo_uic == TCHOO_REIMS_UIC else f"https://carto.tchoo.net/station/{self.tchoo_uic[:7]}"
+        """Ouvre la page de la gare (Carto Tchoo ou TrainTracker24) dans une fenêtre
+        intégrée (pywebview / WebView2) ou, à défaut, dans le navigateur."""
+        self._open_live_page(live_map_url(self.tchoo_uic))
+
+    def _open_compare_selection(self):
+        """Double-clic dans la comparaison : page du train sur TrainTracker24,
+        carte de la gare sur Carto Tchoo."""
+        selection = self.compare_tree.selection()
+        number = self.compare_tree.set(selection[0], "train") if selection else ""
+        self._open_live_page(live_train_url(normalize_train(number)) or live_map_url(self.tchoo_uic))
+
+    def _open_live_page(self, url):
         if _webview_available():
             command = [sys.executable, "--carte", url] if getattr(sys, "frozen", False) else [sys.executable, str(Path(__file__).resolve()), "--carte", url]
             try:
@@ -2120,15 +2274,19 @@ def _webview_available():
 
 
 def run_map_window(url):
-    """Fenêtre « Carte Carto Tchoo » : lancée dans un processus séparé car
+    """Fenêtre « Carte » (Carto Tchoo ou TrainTracker24) : lancée dans un processus séparé car
     pywebview doit occuper le fil principal (incompatible avec Tkinter)."""
     import webview  # dépendance facultative : pip install pywebview
-    webview.create_window("Carto Tchoo — Logi Reims", url, width=1320, height=860, min_size=(800, 560))
+    webview.create_window(f"{SRC_NAME} — Logi Reims", url, width=1320, height=860, min_size=(800, 560))
     webview.start()
 
 
-if __name__ == "__main__":
+def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--carte":
         run_map_window(sys.argv[2])
     else:
         App().mainloop()
+
+
+if __name__ == "__main__":
+    main()
