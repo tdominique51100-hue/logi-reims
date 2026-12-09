@@ -51,6 +51,10 @@ class EtatAppli extends ChangeNotifier {
   bool retardsAuto = true;
   String uic = uicReims;
 
+  /// Faux après « Quitter (fin de service) » : plus aucune alarme ne sonne
+  /// jusqu'à « Reprendre le service ». Mémorisé d'un lancement à l'autre.
+  bool enService = true;
+
   // --- Saisies et alarmes
   Saisies saisies = Saisies();
   final Set<String> _declenchees = {};
@@ -227,6 +231,27 @@ class EtatAppli extends ChangeNotifier {
     alarmesActives = p.getBool('alarmes') ?? true;
     retardsAuto = p.getBool('retards_auto') ?? true;
     uic = p.getString('uic') ?? uicReims;
+    enService = p.getBool('en_service') ?? true;
+  }
+
+  /// Fin de service : annule toutes les alarmes (programmées et affichées).
+  Future<void> finDeService() async {
+    enService = false;
+    await _prefs?.setBool('en_service', false);
+    // Laisser finir une synchronisation déjà lancée, qui pourrait reprogrammer.
+    while (_synchroEnCours) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await alarmes.toutAnnuler();
+    alarmesEnCours = const [];
+    _recalculer();
+  }
+
+  /// Reprise du service : les alarmes du programme sont reprogrammées.
+  Future<void> reprendreService() async {
+    enService = true;
+    await _prefs?.setBool('en_service', true);
+    _recalculer();
   }
 
   void changerZone(String z) {
@@ -359,7 +384,7 @@ class EtatAppli extends ChangeNotifier {
       });
       _programmees.clear();
       final p = programme;
-      if (!alarmesActives || p == null || !programmeDuJour) {
+      if (!enService || !alarmesActives || p == null || !programmeDuJour) {
         await alarmes.programmer(const []);
         _enregistrerAlarmes();
         return;

@@ -12,9 +12,10 @@ INSTALLER L'APPLI (première fois)
 5. Ouvrez Logi Reims et AUTORISEZ LES NOTIFICATIONS (sinon aucune alarme).
 
 METTRE À JOUR
-Tant qu'aucune clé de signature fixe n'est configurée, chaque nouvel APK a une
-signature différente : désinstallez d'abord l'ancienne version (appui long sur
-l'icône → Désinstaller), puis installez la nouvelle et rechargez le programme.
+Ouvrez simplement le nouvel APK : il s'installe par-dessus l'ancien, en gardant
+le programme chargé et les réglages (l'appli est signée avec une clé fixe).
+Exception : si vous aviez une version d'avant la clé fixe, désinstallez-la une
+dernière fois (appui long sur l'icône → Désinstaller) avant d'installer la nouvelle.
 
 POUR DES ALARMES FIABLES (à faire une fois)
 - Paramètres Android → Applis → Logi Reims → Batterie : « Non restreinte »
@@ -35,6 +36,18 @@ CHAQUE JOUR
    - CONVERGENCE POTENTIELLE : 5 min avant l'arrivée concernée.
 4. Une alarme sonne et s'affiche en plein écran rouge : touchez ACQUITTER
    (dans l'appli ou sur la notification).
+
+QUITTER L'APPLI : GARDER ACTIF OU FIN DE SERVICE
+En touchant le bouton Retour d'Android, ou le bouton marche/arrêt (en haut à droite),
+Logi Reims demande :
+- « Garder actif » : l'appli se ferme mais les alarmes continuent de sonner ;
+- « Fin de service » : TOUTES les alarmes sont coupées (plus de sonnerie ni de
+  vibration), puis l'appli se ferme ;
+- « Annuler » : on reste dans l'appli.
+Après une fin de service, un bandeau gris « Hors service » s'affiche quand vous
+rouvrez l'appli : touchez « Reprendre le service » pour réactiver les alarmes.
+Attention : fermer l'appli en la balayant depuis la liste des applis récentes
+revient à « Garder actif » (les alarmes restent programmées).
 
 ÉCRANS
 - Départs : prochains départs, retard retenu (le plus grand entre TrainTracker24 et

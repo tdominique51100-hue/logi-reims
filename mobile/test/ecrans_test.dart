@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/traintracker.dart';
@@ -14,12 +15,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Faux service d'alarmes : retient ce qui a été acquitté.
 class AlarmesFausses extends ServiceAlarmes {
   final acquittees = <int>[];
+  int annulations = 0;
   @override
   bool get disponible => false;
   @override
   Future<void> initialiser({void Function()? auToucher}) async {}
   @override
   Future<void> acquitter(Iterable<int> ids) async => acquittees.addAll(ids);
+  @override
+  Future<void> toutAnnuler() async => annulations++;
 }
 
 void main() {
@@ -81,5 +85,61 @@ void main() {
     await tester.pump();
     expect(alarmes.acquittees, [42]);
     expect(find.text('ACQUITTER'), findsNothing);
+  });
+
+  testWidgets('retour : Fin de service coupe les alarmes, puis reprise', (
+    tester,
+  ) async {
+    final (etat, alarmes) = await preparer(tester);
+    final appels = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (appel) async {
+        appels.add(appel);
+        return null;
+      },
+    );
+    // Bouton retour d'Android : la fenêtre de choix s'ouvre.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Garder actif'), findsOneWidget);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(etat.enService, isTrue);
+
+    await tester.tap(find.byIcon(Icons.power_settings_new));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fin de service'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(etat.enService, isFalse);
+    expect(alarmes.annulations, 1);
+    expect(appels.any((a) => a.method == 'SystemNavigator.pop'), isTrue);
+    expect(
+      find.text('Hors service : aucune alarme ne sonnera'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Reprendre\nle service'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    expect(etat.enService, isTrue);
+    expect(find.text('Hors service : aucune alarme ne sonnera'), findsNothing);
+  });
+
+  testWidgets('Garder actif ferme l\'appli sans couper les alarmes', (
+    tester,
+  ) async {
+    final (etat, alarmes) = await preparer(tester);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
+    await tester.tap(find.byIcon(Icons.power_settings_new));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garder actif'));
+    await tester.pumpAndSettle();
+    expect(etat.enService, isTrue);
+    expect(alarmes.annulations, 0);
   });
 }
