@@ -10,7 +10,8 @@ plugins {
 
 android {
     namespace = "fr.logireims.logi_reims"
-    compileSdk = flutter.compileSdkVersion
+    // 37 : exigé par flutter_local_notifications et androidx.core récents.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
