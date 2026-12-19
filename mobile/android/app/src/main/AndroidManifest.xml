@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- TrainTracker24 (relevé des retards) et pages des trains. -->
+    <!-- Carto Tchoo (relevé des retards), mises à jour et pages web. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Alarmes : notification, vibration, heure exacte, reprogrammation après redémarrage. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -59,7 +59,7 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
-        <!-- Ouvrir les pages TrainTracker24 dans le navigateur. -->
+        <!-- Ouvrir les pages web (Carto Tchoo, GitHub) dans le navigateur. -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>

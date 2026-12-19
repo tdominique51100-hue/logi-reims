@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../etat.dart';
 import '../logique/mises_a_jour.dart';
-import '../logique/traintracker.dart';
+import '../logique/gare_en_direct.dart';
 import '../version.dart';
 import 'commun.dart';
 
@@ -52,9 +52,9 @@ class EcranReglages extends StatelessWidget {
                 'paramètres du téléphone.',
                 erreur: true,
               ),
-            const _Titre('TrainTracker24'),
+            const _Titre('Carto Tchoo'),
             SwitchListTile(
-              title: const Text('Retards automatiques TrainTracker24'),
+              title: const Text('Retards automatiques Carto Tchoo'),
               subtitle: const Text(
                 'Relevé toutes les 60 s quand l\'appli est ouverte ; retards appliqués aux départs.',
               ),
@@ -71,7 +71,7 @@ class EcranReglages extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.open_in_new),
-              title: const Text('Ouvrir la gare sur TrainTracker24'),
+              title: const Text('Ouvrir la gare sur Carto Tchoo'),
               onTap: () => ouvrirPage(context, urlGare(etat.uic)),
             ),
             const _Titre('Mises à jour'),
@@ -187,7 +187,7 @@ class _Aide extends StatelessWidget {
     ),
     (
       '2. Départs',
-      'Les prochains départs, avec le retard retenu (le plus grand entre TrainTracker24 et votre saisie). '
+      'Les prochains départs, avec le retard retenu (le plus grand entre Carto Tchoo et votre saisie), avec sa cause quand Carto Tchoo la donne. '
           'Rouge : départ dans 5 min ou moins ; orange : dans 15 min ou moins. Appuyez sur un départ pour saisir '
           'un retard, changer la voie, annuler ou rétablir le train. Les saisies sont effacées au changement de jour.',
     ),
@@ -205,8 +205,8 @@ class _Aide extends StatelessWidget {
     ),
     (
       '5. Comparaison',
-      'Chaque train du programme face au même train sur TrainTracker24 : heure, voie, terminus ou origine, '
-          'retard, suppression. Les trains passés sont retirés. Appuyez sur un train pour ouvrir sa page.',
+      'Chaque train du programme face au même train sur Carto Tchoo : heure, voie, terminus ou origine, '
+          'retard et sa cause. Les trains passés (ou dont l\'arrivée est signalée) sont retirés.',
     ),
     (
       '6. Alarmes et acquittement',
@@ -222,7 +222,7 @@ class _Aide extends StatelessWidget {
     ),
     (
       '8. Limites',
-      'TrainTracker24 est une source publique indicative et ne donne pas la cause des retards. L\'analyse des '
+      'Carto Tchoo est une source publique indicative ; elle ne signale pas les trains supprimés. L\'analyse des '
           'convergences repose sur le planning Excel : elle ne lit ni les itinéraires ni le PAI et ne remplace pas '
           'les consignes de sécurité.',
     ),

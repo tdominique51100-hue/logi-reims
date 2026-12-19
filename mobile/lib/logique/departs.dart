@@ -57,23 +57,28 @@ class LigneDepart {
   final DateTime prevu;
   final DateTime estime;
   final int retard;
-  final String origineRetard; // « TrainTracker24 », « Saisie manuelle » ou ''
+  final String
+  origineRetard; // « Carto Tchoo » (et cause), « Saisie manuelle » ou ''
   final String voie;
   final String terminus;
   final EtatDepart etat;
   final int minutesRestantes;
 }
 
-/// Retard retenu : le plus grand entre TrainTracker24 et la saisie manuelle.
+/// Retard retenu : le plus grand entre Carto Tchoo et la saisie manuelle.
+/// La cause publiée par Carto Tchoo suit le nom de la source.
 (int, String) retardRetenu(
   String train,
   Map<String, int> retardsSource,
-  int manuel,
-) {
+  int manuel, {
+  Map<String, String> causes = const {},
+}) {
   final numero = normalizeTrain(train);
   final auto = numero == null ? 0 : (retardsSource[numero] ?? 0);
   if (manuel > auto) return (manuel, 'Saisie manuelle');
-  return auto > 0 ? (auto, 'TrainTracker24') : (0, '');
+  if (auto <= 0) return (0, '');
+  final cause = causes[numero] ?? '';
+  return (auto, cause.isEmpty ? 'Carto Tchoo' : 'Carto Tchoo · $cause');
 }
 
 bool memeJour(DateTime a, DateTime b) =>
@@ -85,6 +90,7 @@ List<LigneDepart> calculerDeparts({
   required Programme programme,
   required String zone,
   required Map<String, int> retardsSource,
+  Map<String, String> causesSource = const {},
   required Saisies saisies,
   required DateTime maintenant,
 }) {
@@ -110,6 +116,7 @@ List<LigneDepart> calculerDeparts({
       train,
       retardsSource,
       saisies.retards[cle] ?? 0,
+      causes: causesSource,
     );
     final estime = prevu.add(Duration(minutes: retard));
     final annule = saisies.annules.contains(cle);

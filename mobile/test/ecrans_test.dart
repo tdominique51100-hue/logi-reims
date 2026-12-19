@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/etat.dart';
-import 'package:logi_reims/logique/traintracker.dart';
+import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/main.dart';
 import 'package:logi_reims/services/alarmes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,8 +29,7 @@ class AlarmesFausses extends ServiceAlarmes {
 void main() {
   final xlsx = File('test/donnees/programme_demo.xlsx').readAsBytesSync();
   final releve = jsonDecode(
-    File('test/donnees/traintracker24_reims_2026-12-02.json')
-        .readAsStringSync(),
+    File('test/donnees/carto_tchoo_demo_2026-12-02.json').readAsStringSync(),
   ) as Map<String, dynamic>;
 
   Future<(EtatAppli, AlarmesFausses)> preparer(WidgetTester tester) async {
@@ -45,7 +44,7 @@ void main() {
     final etat = EtatAppli(
       alarmes: alarmes,
       horloge: () => DateTime(2026, 12, 2, 8, 30),
-      source: (uic, now) async => lireTableau([releve], now),
+      source: (uic) async => lireTableau(releve),
       verifierMiseAJour: () async => null,
     );
     await tester.runAsync(etat.demarrer);
@@ -58,7 +57,7 @@ void main() {
   testWidgets('les trois onglets s\'affichent', (tester) async {
     await preparer(tester);
     expect(find.text('Paris Est'), findsWidgets);
-    expect(find.text('+5 min · TrainTracker24'), findsOneWidget);
+    expect(find.text('+5 min · Carto Tchoo'), findsOneWidget);
     await tester.tap(find.text('Convergences'));
     await tester.pump();
     expect(find.textContaining('Arrivée 839257'), findsOneWidget);
