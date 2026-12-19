@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../etat.dart';
 import '../logique/departs.dart';
-import '../logique/traintracker.dart';
+import '../logique/gare_en_direct.dart';
 import 'commun.dart';
 
 class EcranDeparts extends StatelessWidget {
@@ -193,9 +193,9 @@ class EcranDeparts extends StatelessWidget {
                 ),
               ),
               TextButton.icon(
-                onPressed: () => ouvrirPage(context, urlTrain(d.train)),
+                onPressed: () => ouvrirPage(context, urlGare(etat.uic)),
                 icon: const Icon(Icons.open_in_new),
-                label: const Text('Voir le train sur TrainTracker24'),
+                label: const Text('Voir la gare sur Carto Tchoo'),
               ),
             ],
           ),

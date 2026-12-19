@@ -56,9 +56,10 @@ Attention : fermer l'appli en la balayant depuis la liste des applis récentes
 revient à « Garder actif » (les alarmes restent programmées).
 
 ÉCRANS
-- Départs : prochains départs, retard retenu (le plus grand entre TrainTracker24 et
-  votre saisie), voie. Touchez un départ pour saisir un retard, changer la voie,
-  annuler ou rétablir le train, ou ouvrir sa page TrainTracker24.
+- Départs : prochains départs, retard retenu (le plus grand entre Carto Tchoo et
+  votre saisie, avec la cause quand Carto Tchoo la donne), voie. Touchez un départ
+  pour saisir un retard, changer la voie, annuler ou rétablir le train, ou ouvrir
+  la gare sur Carto Tchoo.
 - Convergences : paires arrivée / départ à examiner ; écart réglable avec − et +.
 - Voies : une ligne par voie (A à G), l'heure de gauche à droite. Chaque train qui a
   une arrivée et un départ occupe sa voie de l'une à l'autre (barre bleue) : durée
@@ -66,12 +67,15 @@ revient à « Garder actif » (les alarmes restent programmées).
   qu'un départ (origine Reims) est marqué par un trait à son heure. En rouge : deux
   trains prévus sur la même voie en même temps. Touchez un train pour son détail ;
   loupes − et + pour zoomer, « Maintenant » pour revenir à l'heure actuelle.
-- Comparaison : programme Excel face à TrainTracker24 (heure, voie, terminus, retard,
-  train supprimé). Touchez un train pour ouvrir sa page.
+- Comparaison : programme Excel face à Carto Tchoo (heure, voie, terminus ou origine,
+  retard et sa cause). Les trains passés, ou dont l'arrivée est signalée, sont retirés.
 
 LIMITES
-- Les retards TrainTracker24 sont relevés toutes les 60 s quand l'appli est ouverte.
-  Appli fermée, les alarmes gardent les derniers retards connus.
-- TrainTracker24 est une source publique indicative, sans cause des retards.
+- Les retards Carto Tchoo (carto.tchoo.net) sont relevés toutes les 60 s quand l'appli
+  est ouverte. Appli fermée, les alarmes gardent les derniers retards connus.
+- Carto Tchoo est une source publique indicative ; elle ne signale pas les trains
+  supprimés (à saisir à la main avec « Annuler le train »).
+- Depuis la version 1.1.1, l'appli lit Carto Tchoo au lieu de TrainTracker24 : ce site
+  a fermé son accès et interdit désormais la lecture automatique sans accord écrit.
 - L'analyse des convergences repose sur le planning Excel : elle ne lit ni les
   itinéraires ni le PAI et ne remplace pas les consignes de sécurité.

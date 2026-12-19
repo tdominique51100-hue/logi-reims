@@ -1,0 +1,613 @@
+{
+ "delayed": {
+  "2716": {
+   "numero": "2716",
+   "cause": "",
+   "min": "5"
+  }
+ },
+ "departures": [
+  {
+   "num": "2716",
+   "debut": "08:45:00",
+   "fin": "08:45:00",
+   "platform": "A",
+   "etapes": [
+    {
+     "localite": "Paris Est"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839914",
+   "debut": "08:49:00",
+   "fin": "08:49:00",
+   "platform": "E",
+   "etapes": [
+    {
+     "localite": "Épernay"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839714",
+   "debut": "09:06:00",
+   "fin": "09:06:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "2709",
+   "debut": "09:19:00",
+   "fin": "09:19:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Sedan"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839719",
+   "debut": "09:30:00",
+   "fin": "09:30:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Sedan"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839607",
+   "debut": "09:35:00",
+   "fin": "09:35:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Châlons-en-Champagne"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839716",
+   "debut": "09:36:00",
+   "fin": "09:36:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839918",
+   "debut": "09:49:00",
+   "fin": "09:49:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Épernay"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839654",
+   "debut": "10:06:00",
+   "fin": "10:06:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839721",
+   "debut": "10:30:00",
+   "fin": "10:30:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Sedan"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839609",
+   "debut": "10:35:00",
+   "fin": "10:35:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Châlons-en-Champagne"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839720",
+   "debut": "10:36:00",
+   "fin": "10:36:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839920",
+   "debut": "10:49:00",
+   "fin": "10:49:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Épernay"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839656",
+   "debut": "11:06:00",
+   "fin": "11:06:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839725",
+   "debut": "11:30:00",
+   "fin": "11:30:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Sedan"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839859",
+   "debut": "11:35:00",
+   "fin": "11:35:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Châlons-en-Champagne"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839724",
+   "debut": "11:36:00",
+   "fin": "11:36:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839924",
+   "debut": "11:49:00",
+   "fin": "11:49:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Épernay"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "2722",
+   "debut": "11:56:00",
+   "fin": "11:56:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Paris Est"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839729",
+   "debut": "12:00:00",
+   "fin": "12:00:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Charleville-Mézières"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839658",
+   "debut": "12:06:00",
+   "fin": "12:06:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839731",
+   "debut": "12:30:00",
+   "fin": "12:30:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Sedan"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839210",
+   "debut": "12:30:00",
+   "fin": "12:30:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Fismes"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839611",
+   "debut": "12:35:00",
+   "fin": "12:35:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Châlons-en-Champagne"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839726",
+   "debut": "12:36:00",
+   "fin": "12:36:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839260",
+   "debut": "12:41:00",
+   "fin": "12:41:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Laon"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839926",
+   "debut": "12:49:00",
+   "fin": "12:49:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Épernay"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839737",
+   "debut": "13:00:00",
+   "fin": "13:00:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Charleville-Mézières"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839728",
+   "debut": "13:06:00",
+   "fin": "13:06:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Champagne-Ardenne TGV"
+    }
+   ],
+   "has_arrived": false
+  },
+  {
+   "num": "839739",
+   "debut": "13:30:00",
+   "fin": "13:30:00",
+   "platform": "",
+   "etapes": [
+    {
+     "localite": "Sedan"
+    }
+   ],
+   "has_arrived": false
+  }
+ ],
+ "arrivals": [
+  {
+   "num": "839257",
+   "debut": "08:49:00",
+   "fin": "08:49:00",
+   "platform": "",
+   "localite": "Laon",
+   "has_arrived": false
+  },
+  {
+   "num": "839653",
+   "debut": "08:52:00",
+   "fin": "08:52:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839610",
+   "debut": "08:55:00",
+   "fin": "08:55:00",
+   "platform": "",
+   "localite": "Châlons-en-Champagne",
+   "has_arrived": false
+  },
+  {
+   "num": "839714",
+   "debut": "09:00:00",
+   "fin": "09:00:00",
+   "platform": "",
+   "localite": "Sedan",
+   "has_arrived": false
+  },
+  {
+   "num": "839913",
+   "debut": "09:06:00",
+   "fin": "09:06:00",
+   "platform": "",
+   "localite": "Épernay",
+   "has_arrived": false
+  },
+  {
+   "num": "2709",
+   "debut": "09:14:00",
+   "fin": "09:14:00",
+   "platform": "",
+   "localite": "Paris Est",
+   "has_arrived": false
+  },
+  {
+   "num": "839655",
+   "debut": "09:22:00",
+   "fin": "09:22:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839852",
+   "debut": "09:25:00",
+   "fin": "09:25:00",
+   "platform": "",
+   "localite": "Culmont - Chalindrey",
+   "has_arrived": false
+  },
+  {
+   "num": "839716",
+   "debut": "09:30:00",
+   "fin": "09:30:00",
+   "platform": "",
+   "localite": "Sedan",
+   "has_arrived": false
+  },
+  {
+   "num": "839211",
+   "debut": "09:32:00",
+   "fin": "09:32:00",
+   "platform": "",
+   "localite": "Fismes",
+   "has_arrived": false
+  },
+  {
+   "num": "839915",
+   "debut": "09:36:00",
+   "fin": "09:36:00",
+   "platform": "",
+   "localite": "Épernay",
+   "has_arrived": false
+  },
+  {
+   "num": "839657",
+   "debut": "09:52:00",
+   "fin": "09:52:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839721",
+   "debut": "10:22:00",
+   "fin": "10:22:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839612",
+   "debut": "10:24:00",
+   "fin": "10:24:00",
+   "platform": "",
+   "localite": "Châlons-en-Champagne",
+   "has_arrived": false
+  },
+  {
+   "num": "839720",
+   "debut": "10:30:00",
+   "fin": "10:30:00",
+   "platform": "",
+   "localite": "Sedan",
+   "has_arrived": false
+  },
+  {
+   "num": "839917",
+   "debut": "10:36:00",
+   "fin": "10:36:00",
+   "platform": "",
+   "localite": "Épernay",
+   "has_arrived": false
+  },
+  {
+   "num": "839659",
+   "debut": "10:52:00",
+   "fin": "10:52:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "2719",
+   "debut": "11:14:00",
+   "fin": "11:14:00",
+   "platform": "",
+   "localite": "Paris Est",
+   "has_arrived": false
+  },
+  {
+   "num": "839725",
+   "debut": "11:22:00",
+   "fin": "11:22:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839614",
+   "debut": "11:25:00",
+   "fin": "11:25:00",
+   "platform": "",
+   "localite": "Châlons-en-Champagne",
+   "has_arrived": false
+  },
+  {
+   "num": "839724",
+   "debut": "11:30:00",
+   "fin": "11:30:00",
+   "platform": "",
+   "localite": "Sedan",
+   "has_arrived": false
+  },
+  {
+   "num": "839919",
+   "debut": "11:36:00",
+   "fin": "11:36:00",
+   "platform": "",
+   "localite": "Épernay",
+   "has_arrived": false
+  },
+  {
+   "num": "839729",
+   "debut": "11:52:00",
+   "fin": "11:52:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839731",
+   "debut": "12:22:00",
+   "fin": "12:22:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839856",
+   "debut": "12:25:00",
+   "fin": "12:25:00",
+   "platform": "",
+   "localite": "Culmont - Chalindrey",
+   "has_arrived": false
+  },
+  {
+   "num": "839726",
+   "debut": "12:30:00",
+   "fin": "12:30:00",
+   "platform": "",
+   "localite": "Sedan",
+   "has_arrived": false
+  },
+  {
+   "num": "839921",
+   "debut": "12:36:00",
+   "fin": "12:36:00",
+   "platform": "",
+   "localite": "Épernay",
+   "has_arrived": false
+  },
+  {
+   "num": "839737",
+   "debut": "12:52:00",
+   "fin": "12:52:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  },
+  {
+   "num": "839728",
+   "debut": "13:00:00",
+   "fin": "13:00:00",
+   "platform": "",
+   "localite": "Charleville-Mézières",
+   "has_arrived": false
+  },
+  {
+   "num": "839739",
+   "debut": "13:22:00",
+   "fin": "13:22:00",
+   "platform": "",
+   "localite": "Champagne-Ardenne TGV",
+   "has_arrived": false
+  }
+ ]
+}

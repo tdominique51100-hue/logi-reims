@@ -1,8 +1,8 @@
-// Écran « Comparaison » : programme Excel ↔ TrainTracker24, train par train.
+// Écran « Comparaison » : programme Excel ↔ Carto Tchoo, train par train.
 import 'package:flutter/material.dart';
 
 import '../etat.dart';
-import '../logique/traintracker.dart';
+import '../logique/gare_en_direct.dart';
 import 'commun.dart';
 
 class EcranComparaison extends StatefulWidget {
@@ -90,20 +90,19 @@ class _EcranComparaisonState extends State<EcranComparaison> {
               if (r.passes > 0) '${r.passes} train(s) passé(s) retiré(s)',
               if (r.horsFenetre > 0)
                 '${r.horsFenetre} train(s) du programme au-delà des 5 prochaines heures',
-              'appui sur un train : sa page TrainTracker24',
             ].join(' · '),
           ),
         Expanded(
           child: !etat.retardsAuto
               ? const MessageVide(
                   icone: Icons.cloud_off,
-                  titre: 'TrainTracker24 désactivé',
-                  texte: 'Réactivez « Retards automatiques TrainTracker24 » dans les réglages.',
+                  titre: 'Carto Tchoo désactivé',
+                  texte: 'Réactivez « Retards automatiques Carto Tchoo » dans les réglages.',
                 )
               : r == null
               ? MessageVide(
                   icone: Icons.cloud_sync,
-                  titre: 'En attente de TrainTracker24',
+                  titre: 'En attente de Carto Tchoo',
                   texte: etat.etatSource,
                   action: OutlinedButton.icon(
                     onPressed: etat.actualiserSource,
@@ -115,12 +114,15 @@ class _EcranComparaisonState extends State<EcranComparaison> {
               ? const MessageVide(
                   icone: Icons.check_circle_outline,
                   titre: 'Aucun écart',
-                  texte: 'Le programme et TrainTracker24 concordent.',
+                  texte: 'Le programme et Carto Tchoo concordent.',
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 90),
                   itemCount: lignes.length,
-                  itemBuilder: (context, i) => _CarteComparaison(lignes[i]),
+                  itemBuilder: (context, i) => _CarteComparaison(
+                    lignes[i],
+                    cause: etat.tableau?.causes[lignes[i].train],
+                  ),
                 ),
         ),
       ],
@@ -129,8 +131,9 @@ class _EcranComparaisonState extends State<EcranComparaison> {
 }
 
 class _CarteComparaison extends StatelessWidget {
-  const _CarteComparaison(this.l);
+  const _CarteComparaison(this.l, {this.cause});
   final LigneComparaison l;
+  final String? cause; // cause du retard publiée par Carto Tchoo
 
   @override
   Widget build(BuildContext context) {
@@ -148,65 +151,68 @@ class _CarteComparaison extends StatelessWidget {
     return Card(
       color: fond,
       margin: const EdgeInsets.symmetric(vertical: 3),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => ouvrirPage(context, urlTrain(l.train)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    l.sens == 'Départ' ? Icons.north_east : Icons.south_west,
-                    size: 18,
-                    color: cGris,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  l.sens == 'Départ' ? Icons.north_east : Icons.south_west,
+                  size: 18,
+                  color: cGris,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '${l.sens} ${l.train}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${l.sens} ${l.train}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15.5,
+                ),
+                const Spacer(),
+                if (l.retard > 0) Pastille('+${l.retard} min', couleur: cRouge),
+              ],
+            ),
+            const SizedBox(height: 6),
+            _Cote(
+              'Programme',
+              p == null
+                  ? null
+                  : '${_hm(p.minutes)} · voie ${p.voie.isEmpty ? '—' : p.voie} · ${p.lieu}',
+            ),
+            _Cote(
+              nomSource,
+              t == null
+                  ? null
+                  : '${t.heure} · voie ${t.voie.isEmpty ? '—' : t.voie} · ${t.lieu}',
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(icone, size: 16, color: couleur),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.constat,
+                    style: TextStyle(
+                      color: couleur,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const Spacer(),
-                  if (l.retard > 0)
-                    Pastille('+${l.retard} min', couleur: cRouge),
-                ],
+                ),
+              ],
+            ),
+            if (l.retard > 0 && (cause ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  'Cause : $cause',
+                  style: const TextStyle(color: cGris, fontSize: 12.5),
+                ),
               ),
-              const SizedBox(height: 6),
-              _Cote(
-                'Programme',
-                p == null
-                    ? null
-                    : '${_hm(p.minutes)} · voie ${p.voie.isEmpty ? '—' : p.voie} · ${p.lieu}',
-              ),
-              _Cote(
-                'TrainTracker24',
-                t == null
-                    ? null
-                    : '${t.heure} · voie ${t.voie.isEmpty ? '—' : t.voie} · ${t.lieu}',
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(icone, size: 16, color: couleur),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l.constat,
-                      style: TextStyle(
-                        color: couleur,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );

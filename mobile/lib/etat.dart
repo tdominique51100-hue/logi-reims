@@ -1,4 +1,4 @@
-// État de l'appli : programme chargé, données TrainTracker24, saisies
+// État de l'appli : programme chargé, données Carto Tchoo, saisies
 // manuelles, réglages et alarmes. Les écrans l'observent (ChangeNotifier).
 import 'dart:async';
 import 'dart:convert';
@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'logique/departs.dart';
 import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
-import 'logique/traintracker.dart';
+import 'logique/gare_en_direct.dart';
 import 'logique/voies.dart';
 import 'services/alarmes.dart';
 import 'version.dart';
@@ -20,19 +20,16 @@ class EtatAppli extends ChangeNotifier {
   EtatAppli({
     ServiceAlarmes? alarmes,
     DateTime Function()? horloge,
-    Future<TableauGare> Function(String uic, DateTime maintenant)? source,
+    Future<TableauGare> Function(String uic)? source,
     Future<MiseAJour?> Function()? verifierMiseAJour,
   }) : _verifierMiseAJour = verifierMiseAJour ?? chercherMiseAJour,
        alarmes = alarmes ?? ServiceAlarmes(),
        horloge = horloge ?? DateTime.now,
-       _source =
-           source ??
-           ((uic, maintenant) =>
-               telechargerTableau(uic: uic, maintenant: maintenant));
+       _source = source ?? ((uic) => telechargerTableau(uic: uic));
 
   final ServiceAlarmes alarmes;
   final DateTime Function() horloge; // injectable pour les tests
-  final Future<TableauGare> Function(String, DateTime) _source; // idem
+  final Future<TableauGare> Function(String) _source; // idem
   final Future<MiseAJour?> Function() _verifierMiseAJour; // idem
 
   SharedPreferences? _prefs;
@@ -43,10 +40,10 @@ class EtatAppli extends ChangeNotifier {
   String? erreurProgramme;
   String? noteSaisies;
 
-  // --- TrainTracker24
+  // --- Carto Tchoo (retards et voies publiés)
   TableauGare? tableau;
   DateTime? derniereActualisation;
-  String etatSource = 'TrainTracker24 : connexion en attente';
+  String etatSource = '$nomSource : connexion en attente';
   bool sourceEnErreur = false;
   bool _enCours = false;
 
@@ -332,20 +329,20 @@ class EtatAppli extends ChangeNotifier {
   }
 
   // -------------------------------------------------------------------------
-  // TrainTracker24
+  // Carto Tchoo
   // -------------------------------------------------------------------------
   Future<void> actualiserSource() async {
     if (_enCours || !retardsAuto) return;
     _enCours = true;
-    etatSource = 'TrainTracker24 : interrogation en cours…';
+    etatSource = '$nomSource : interrogation en cours…';
     notifyListeners();
     try {
-      tableau = await _source(uic, horloge());
+      tableau = await _source(uic);
       derniereActualisation = horloge();
       sourceEnErreur = false;
       final h = derniereActualisation!;
       etatSource =
-          'TrainTracker24 actualisé à ${_hms(h)} · ${tableau!.nombre} circulation(s) · '
+          '$nomSource actualisé à ${_hms(h)} · ${tableau!.nombre} circulation(s) · '
           '${tableau!.retards.length} retard(s)';
     } catch (e) {
       sourceEnErreur = true;
@@ -371,6 +368,9 @@ class EtatAppli extends ChangeNotifier {
         programme: p,
         zone: zone,
         retardsSource: retards,
+        causesSource: retardsAuto
+            ? (tableau?.causes ?? const <String, String>{})
+            : const <String, String>{},
         saisies: saisies,
         maintenant: now,
       );
