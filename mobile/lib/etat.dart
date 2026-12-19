@@ -7,10 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'logique/departs.dart';
+import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
 import 'logique/traintracker.dart';
 import 'logique/voies.dart';
 import 'services/alarmes.dart';
+import 'version.dart';
 
 const zones = ['Toutes les zones', 'Zone 1', 'Zone 2'];
 
@@ -19,7 +21,9 @@ class EtatAppli extends ChangeNotifier {
     ServiceAlarmes? alarmes,
     DateTime Function()? horloge,
     Future<TableauGare> Function(String uic, DateTime maintenant)? source,
-  }) : alarmes = alarmes ?? ServiceAlarmes(),
+    Future<MiseAJour?> Function()? verifierMiseAJour,
+  }) : _verifierMiseAJour = verifierMiseAJour ?? chercherMiseAJour,
+       alarmes = alarmes ?? ServiceAlarmes(),
        horloge = horloge ?? DateTime.now,
        _source =
            source ??
@@ -29,6 +33,7 @@ class EtatAppli extends ChangeNotifier {
   final ServiceAlarmes alarmes;
   final DateTime Function() horloge; // injectable pour les tests
   final Future<TableauGare> Function(String, DateTime) _source; // idem
+  final Future<MiseAJour?> Function() _verifierMiseAJour; // idem
 
   SharedPreferences? _prefs;
 
@@ -55,6 +60,12 @@ class EtatAppli extends ChangeNotifier {
   /// Faux après « Quitter (fin de service) » : plus aucune alarme ne sonne
   /// jusqu'à « Reprendre le service ». Mémorisé d'un lancement à l'autre.
   bool enService = true;
+
+  // --- Mises à jour
+  bool verifMajDemarrage = true;
+  MiseAJour? miseAJour; // version plus récente trouvée sur GitHub
+  bool miseAJourMasquee =
+      false; // « Plus tard » : bandeau caché jusqu'au prochain lancement
 
   // --- Saisies et alarmes
   Saisies saisies = Saisies();
@@ -87,6 +98,7 @@ class EtatAppli extends ChangeNotifier {
     }
     _recalculer();
     unawaited(actualiserSource());
+    if (verifMajDemarrage) unawaited(verifierMiseAJour());
     _minuteurDeparts = Timer.periodic(
       const Duration(seconds: 10),
       (_) => _recalculer(),
@@ -235,6 +247,34 @@ class EtatAppli extends ChangeNotifier {
     retardsAuto = p.getBool('retards_auto') ?? true;
     uic = p.getString('uic') ?? uicReims;
     enService = p.getBool('en_service') ?? true;
+    verifMajDemarrage = p.getBool('verif_maj') ?? true;
+  }
+
+  void changerVerifMaj(bool v) {
+    verifMajDemarrage = v;
+    _prefs?.setBool('verif_maj', v);
+    notifyListeners();
+  }
+
+  /// Cherche une version plus récente sur GitHub. Renvoie un message pour
+  /// l'utilisateur (vérification manuelle) ; au démarrage, rien n'est
+  /// affiché si le réseau ne répond pas.
+  Future<String> verifierMiseAJour() async {
+    try {
+      miseAJour = await _verifierMiseAJour();
+      miseAJourMasquee = false;
+      notifyListeners();
+      return miseAJour != null
+          ? 'Logi Reims ${miseAJour!.version} est disponible.'
+          : 'Vous avez la dernière version de Logi Reims ($versionAppli).';
+    } catch (e) {
+      return 'Impossible de vérifier les mises à jour : ${'$e'.replaceFirst('Exception: ', '')}';
+    }
+  }
+
+  void masquerMiseAJour() {
+    miseAJourMasquee = true;
+    notifyListeners();
   }
 
   /// Fin de service : annule toutes les alarmes (programmées et affichées).

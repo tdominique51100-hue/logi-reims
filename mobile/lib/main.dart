@@ -268,6 +268,8 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
               ),
               body: Column(
                 children: [
+                  if (etat.miseAJour != null && !etat.miseAJourMasquee)
+                    BandeauMiseAJour(etat: etat),
                   if (!etat.enService) BandeauHorsService(etat: etat),
                   Expanded(
                     child: IndexedStack(
@@ -363,6 +365,52 @@ class _Voyant extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bandeau affiché quand une version plus récente est publiée sur GitHub.
+class BandeauMiseAJour extends StatelessWidget {
+  const BandeauMiseAJour({super.key, required this.etat});
+  final EtatAppli etat;
+
+  @override
+  Widget build(BuildContext context) {
+    final maj = etat.miseAJour!;
+    return Material(
+      color: const Color(0xFF1D4ED8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+        child: Row(
+          children: [
+            const Icon(Icons.system_update, color: Colors.white),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Version ${maj.version} disponible',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              onPressed: etat.masquerMiseAJour,
+              child: const Text('Plus tard'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF1D4ED8),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+              onPressed: () => ouvrirPage(context, maj.telechargement),
+              child: const Text('Télécharger'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
