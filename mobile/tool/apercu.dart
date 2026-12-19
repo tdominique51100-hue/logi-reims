@@ -31,8 +31,13 @@ Future<void> main() async {
     'saisies_jour': '2026-12-2',
     'saisies': jsonEncode({
       'retards': {'Programme:${params['ligne'] ?? '0'}:839719': 10},
-      'voies': <String, String>{},
-      'annules': <String>[],
+      // ?voie=Programme:28:839612=A&annule=Programme:29:839721 : saisies
+      // d'essai pour l'onglet Voies.
+      'voies': {
+        if (params['voie'] != null)
+          params['voie']!.split('=').first: params['voie']!.split('=').last,
+      },
+      'annules': [if (params['annule'] != null) params['annule']!],
     }),
   });
   final etat = EtatAppli(

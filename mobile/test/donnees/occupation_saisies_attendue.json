@@ -1,0 +1,595 @@
+{
+ "saisies": {
+  "voies": {
+   "Programme:28:839612": "a",
+   "Programme:8:2712": "voie 12",
+   "Programme:14:839703": "B",
+   "Programme:12:839257": "A"
+  },
+  "annules": [
+   "Programme:29:839721"
+  ]
+ },
+ "occupations": [
+  {
+   "key": "Programme:8:2712",
+   "train": "2712",
+   "track": "A",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 2712",
+   "text": "Train 2712 · voie A · départ à 07:56 (pas d'arrivée au programme) · Paris Est · voie saisie « voie 12 » hors voies A–G : dessiné sur la voie du programme"
+  },
+  {
+   "key": "Programme:12:839257",
+   "train": "839257",
+   "track": "A",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "⇄ 839257 ▸",
+   "text": "Train 839257 · voie A · arrivée à 08:49 (pas de départ au programme) · Laon · voie modifiée (programme : F)"
+  },
+  {
+   "key": "Programme:28:839612",
+   "train": "839612",
+   "track": "A",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "⇄ 839612 ▸",
+   "text": "Train 839612 · voie A · arrivée à 10:24 (pas de départ au programme) · Châlons-en-Champagne · voie modifiée (programme : D)"
+  },
+  {
+   "key": "Programme:9:2716",
+   "train": "2716",
+   "track": "B",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 2716",
+   "text": "Train 2716 · voie B · départ à 08:45 (pas d'arrivée au programme) · Paris Est"
+  },
+  {
+   "key": "Programme:13:839653",
+   "train": "839653",
+   "track": "B",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839653 ▸",
+   "text": "Train 839653 · voie B · arrivée à 08:52 (pas de départ au programme) · Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:14:839703",
+   "train": "839703",
+   "track": "B",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ ⇄ 839703",
+   "text": "Train 839703 · voie B · départ à 08:53 (pas d'arrivée au programme) · Sedan · voie modifiée (programme : A)"
+  },
+  {
+   "key": "Programme:35:2719",
+   "train": "2719",
+   "track": "B",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "2719 ▸",
+   "text": "Train 2719 · voie B · arrivée à 11:14 (pas de départ au programme) · Paris Est"
+  },
+  {
+   "key": "Programme:42:2722",
+   "train": "2722",
+   "track": "B",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 2722",
+   "text": "Train 2722 · voie B · départ à 11:56 (pas d'arrivée au programme) · Paris Est"
+  },
+  {
+   "key": "Programme:56:839863",
+   "train": "839863",
+   "track": "B",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839863",
+   "text": "Train 839863 · voie B · départ à 13:35 (pas d'arrivée au programme) · Dijon"
+  },
+  {
+   "key": "Programme:10:839262",
+   "train": "839262",
+   "track": "C",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839262",
+   "text": "Train 839262 · voie C · départ à 08:47 (pas d'arrivée au programme) · Laon"
+  },
+  {
+   "key": "Programme:15:839610",
+   "train": "839610",
+   "track": "C",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839610 ▸",
+   "text": "Train 839610 · voie C · arrivée à 08:55 (pas de départ au programme) · Châlons-en-Champagne"
+  },
+  {
+   "key": "Programme:20:839852",
+   "train": "839852",
+   "track": "C",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839852 ▸",
+   "text": "Train 839852 · voie C · arrivée à 09:25 (pas de départ au programme) · Culmont - Chalindrey"
+  },
+  {
+   "key": "Programme:43:839729",
+   "train": "839729",
+   "track": "C",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839729",
+   "text": "Train 839729 · voie C · 11:52 → 12:00 (8 min à quai) · Champagne-Ardenne TGV → Charleville-Mézières"
+  },
+  {
+   "key": "Programme:45:839856",
+   "train": "839856",
+   "track": "C",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839856 ▸",
+   "text": "Train 839856 · voie C · arrivée à 12:25 (pas de départ au programme) · Culmont - Chalindrey"
+  },
+  {
+   "key": "Programme:53:839737",
+   "train": "839737",
+   "track": "C",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839737",
+   "text": "Train 839737 · voie C · 12:52 → 13:00 (8 min à quai) · Champagne-Ardenne TGV → Charleville-Mézières"
+  },
+  {
+   "key": "Programme:6:839701",
+   "train": "839701",
+   "track": "D",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839701",
+   "text": "Train 839701 · voie D · départ à 07:30 (pas d'arrivée au programme) · Sedan"
+  },
+  {
+   "key": "Programme:18:2709",
+   "train": "2709",
+   "track": "D",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "2709",
+   "text": "Train 2709 · voie D · 09:14 → 09:19 (5 min à quai) · Paris Est → Sedan"
+  },
+  {
+   "key": "Programme:21:839719",
+   "train": "839719",
+   "track": "D",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839719",
+   "text": "Train 839719 · voie D · départ à 09:32 (pas d'arrivée au programme) · Sedan"
+  },
+  {
+   "key": "Programme:23:839607",
+   "train": "839607",
+   "track": "D",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839607",
+   "text": "Train 839607 · voie D · départ à 09:35 (pas d'arrivée au programme) · Châlons-en-Champagne"
+  },
+  {
+   "key": "Programme:29:839721",
+   "train": "839721",
+   "track": "D",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": true,
+   "label": "839721",
+   "text": "Train 839721 · voie D · 10:22 → 10:30 (8 min à quai) · Champagne-Ardenne TGV → Sedan · TRAIN ANNULÉ (voie libre)"
+  },
+  {
+   "key": "Programme:30:839609",
+   "train": "839609",
+   "track": "D",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839609",
+   "text": "Train 839609 · voie D · départ à 10:35 (pas d'arrivée au programme) · Châlons-en-Champagne"
+  },
+  {
+   "key": "Programme:37:839725",
+   "train": "839725",
+   "track": "D",
+   "kind": "sejour",
+   "conflict": true,
+   "conflicts_with": [
+    "839614"
+   ],
+   "cancelled": false,
+   "label": "839725",
+   "text": "Train 839725 · voie D · 11:22 → 11:30 (8 min à quai) · Champagne-Ardenne TGV → Sedan · ⚠ voie occupée en même temps par 839614"
+  },
+  {
+   "key": "Programme:36:839614",
+   "train": "839614",
+   "track": "D",
+   "kind": "arrivee",
+   "conflict": true,
+   "conflicts_with": [
+    "839725"
+   ],
+   "cancelled": false,
+   "label": "839614 ▸",
+   "text": "Train 839614 · voie D · arrivée à 11:25 (pas de départ au programme) · Châlons-en-Champagne · ⚠ voie occupée en même temps par 839725"
+  },
+  {
+   "key": "Programme:38:839859",
+   "train": "839859",
+   "track": "D",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839859",
+   "text": "Train 839859 · voie D · départ à 11:35 (pas d'arrivée au programme) · Châlons-en-Champagne"
+  },
+  {
+   "key": "Programme:46:839731",
+   "train": "839731",
+   "track": "D",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839731",
+   "text": "Train 839731 · voie D · 12:22 → 12:30 (8 min à quai) · Champagne-Ardenne TGV → Sedan"
+  },
+  {
+   "key": "Programme:48:839611",
+   "train": "839611",
+   "track": "D",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839611",
+   "text": "Train 839611 · voie D · départ à 12:35 (pas d'arrivée au programme) · Châlons-en-Champagne"
+  },
+  {
+   "key": "Programme:55:839739",
+   "train": "839739",
+   "track": "D",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839739",
+   "text": "Train 839739 · voie D · 13:22 → 13:30 (8 min à quai) · Champagne-Ardenne TGV → Sedan"
+  },
+  {
+   "key": "Programme:5:839908",
+   "train": "839908",
+   "track": "E",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839908",
+   "text": "Train 839908 · voie E · 06:36 → 06:49 (13 min à quai) · Épernay → Épernay"
+  },
+  {
+   "key": "Programme:11:839914",
+   "train": "839914",
+   "track": "E",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839914",
+   "text": "Train 839914 · voie E · départ à 08:49 (pas d'arrivée au programme) · Épernay"
+  },
+  {
+   "key": "Programme:17:839913",
+   "train": "839913",
+   "track": "E",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839913 ▸",
+   "text": "Train 839913 · voie E · arrivée à 09:06 (pas de départ au programme) · Épernay"
+  },
+  {
+   "key": "Programme:25:839915",
+   "train": "839915",
+   "track": "E",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839915 ▸",
+   "text": "Train 839915 · voie E · arrivée à 09:36 (pas de départ au programme) · Épernay"
+  },
+  {
+   "key": "Programme:26:839918",
+   "train": "839918",
+   "track": "E",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839918",
+   "text": "Train 839918 · voie E · départ à 09:49 (pas d'arrivée au programme) · Épernay"
+  },
+  {
+   "key": "Programme:32:839917",
+   "train": "839917",
+   "track": "E",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839917 ▸",
+   "text": "Train 839917 · voie E · arrivée à 10:36 (pas de départ au programme) · Épernay"
+  },
+  {
+   "key": "Programme:33:839920",
+   "train": "839920",
+   "track": "E",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839920",
+   "text": "Train 839920 · voie E · départ à 10:49 (pas d'arrivée au programme) · Épernay"
+  },
+  {
+   "key": "Programme:40:839919",
+   "train": "839919",
+   "track": "E",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839919 ▸",
+   "text": "Train 839919 · voie E · arrivée à 11:36 (pas de départ au programme) · Épernay"
+  },
+  {
+   "key": "Programme:41:839924",
+   "train": "839924",
+   "track": "E",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839924",
+   "text": "Train 839924 · voie E · départ à 11:49 (pas d'arrivée au programme) · Épernay"
+  },
+  {
+   "key": "Programme:50:839921",
+   "train": "839921",
+   "track": "E",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839921 ▸",
+   "text": "Train 839921 · voie E · arrivée à 12:36 (pas de départ au programme) · Épernay"
+  },
+  {
+   "key": "Programme:52:839926",
+   "train": "839926",
+   "track": "E",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839926",
+   "text": "Train 839926 · voie E · départ à 12:49 (pas d'arrivée au programme) · Épernay"
+  },
+  {
+   "key": "Programme:7:839251",
+   "train": "839251",
+   "track": "F",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839251 ▸",
+   "text": "Train 839251 · voie F · arrivée à 07:49 (pas de départ au programme) · Laon"
+  },
+  {
+   "key": "Programme:51:839260",
+   "train": "839260",
+   "track": "F",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839260",
+   "text": "Train 839260 · voie F · départ à 12:41 (pas d'arrivée au programme) · Laon"
+  },
+  {
+   "key": "Programme:16:839714",
+   "train": "839714",
+   "track": "G",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839714",
+   "text": "Train 839714 · voie G · 09:00 → 09:06 (6 min à quai) · Sedan → Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:19:839655",
+   "train": "839655",
+   "track": "G",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839655 ▸",
+   "text": "Train 839655 · voie G · arrivée à 09:22 (pas de départ au programme) · Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:24:839716",
+   "train": "839716",
+   "track": "G",
+   "kind": "sejour",
+   "conflict": true,
+   "conflicts_with": [
+    "839211"
+   ],
+   "cancelled": false,
+   "label": "839716",
+   "text": "Train 839716 · voie G · 09:30 → 09:36 (6 min à quai) · Sedan → Champagne-Ardenne TGV · ⚠ voie occupée en même temps par 839211"
+  },
+  {
+   "key": "Programme:22:839211",
+   "train": "839211",
+   "track": "G",
+   "kind": "arrivee",
+   "conflict": true,
+   "conflicts_with": [
+    "839716"
+   ],
+   "cancelled": false,
+   "label": "839211 ▸",
+   "text": "Train 839211 · voie G · arrivée à 09:32 (pas de départ au programme) · Fismes · ⚠ voie occupée en même temps par 839716"
+  },
+  {
+   "key": "Programme:27:839657",
+   "train": "839657",
+   "track": "G",
+   "kind": "arrivee",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839657 ▸",
+   "text": "Train 839657 · voie G · arrivée à 09:52 (pas de départ au programme) · Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:31:839720",
+   "train": "839720",
+   "track": "G",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839720",
+   "text": "Train 839720 · voie G · 10:30 → 10:36 (6 min à quai) · Sedan → Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:34:839656",
+   "train": "839656",
+   "track": "G",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839656",
+   "text": "Train 839656 · voie G · départ à 11:06 (pas d'arrivée au programme) · Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:39:839724",
+   "train": "839724",
+   "track": "G",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839724",
+   "text": "Train 839724 · voie G · 11:30 → 11:36 (6 min à quai) · Sedan → Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:44:839658",
+   "train": "839658",
+   "track": "G",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839658",
+   "text": "Train 839658 · voie G · départ à 12:06 (pas d'arrivée au programme) · Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:47:839210",
+   "train": "839210",
+   "track": "G",
+   "kind": "depart",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "▸ 839210",
+   "text": "Train 839210 · voie G · départ à 12:30 (pas d'arrivée au programme) · Fismes"
+  },
+  {
+   "key": "Programme:49:839726",
+   "train": "839726",
+   "track": "G",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839726",
+   "text": "Train 839726 · voie G · 12:30 → 12:36 (6 min à quai) · Sedan → Champagne-Ardenne TGV"
+  },
+  {
+   "key": "Programme:54:839728",
+   "train": "839728",
+   "track": "G",
+   "kind": "sejour",
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839728",
+   "text": "Train 839728 · voie G · 13:00 → 13:06 (6 min à quai) · Charleville-Mézières → Champagne-Ardenne TGV"
+  }
+ ]
+}

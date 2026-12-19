@@ -241,13 +241,45 @@ class LigneVoie {
     this.depart,
     this.origine = '',
     this.terminus = '',
-  });
+    this.cle = '',
+    String? voieProgramme,
+    this.annule = false,
+    this.voieDemandee,
+  }) : voieProgramme = voieProgramme ?? voie;
   final String train;
-  final String voie;
+  final String voie; // voie retenue (celle du programme ou celle saisie)
   final double? arrivee; // minutes depuis minuit
   final double? depart;
   final String origine;
   final String terminus;
+
+  /// Clé des saisies manuelles (feuille:ligne:train), la même que l'onglet
+  /// Départs : une voie modifiée ou une annulation vaut des deux côtés.
+  final String cle;
+  final String voieProgramme; // voie écrite dans le programme Excel
+  final bool annule; // train annulé à la main : il libère sa voie
+  /// Voie saisie qui n'est pas une des voies A à G (le train reste alors
+  /// dessiné sur sa voie du programme).
+  final String? voieDemandee;
+
+  bool get voieModifiee => voie != voieProgramme;
+
+  LigneVoie copier({
+    required String voie,
+    required bool annule,
+    String? voieDemandee,
+  }) => LigneVoie(
+    train: train,
+    voie: voie,
+    arrivee: arrivee,
+    depart: depart,
+    origine: origine,
+    terminus: terminus,
+    cle: cle,
+    voieProgramme: voieProgramme,
+    annule: annule,
+    voieDemandee: voieDemandee,
+  );
 }
 
 class ErreurProgramme implements Exception {
@@ -354,6 +386,7 @@ Programme lireProgramme(Uint8List octets) {
             depart: hDep,
             origine: texteCellule(v('origine')).trim(),
             terminus: texteCellule(v('terminus')).trim(),
+            cle: '${f.nom}:${l + 1}:${train.$1}',
           ),
         );
       }
