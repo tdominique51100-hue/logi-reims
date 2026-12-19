@@ -1,7 +1,7 @@
 // Tests de la logique de l'appli. Les résultats attendus (attendu_windows.json)
 // ont été produits par le logiciel Windows sur le même programme de
 // démonstration : l'appli doit trouver exactement la même chose.
-// À lancer avec TZ=Europe/Paris (heures du relevé TrainTracker24 de Reims).
+// À lancer avec TZ=Europe/Paris.
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,16 +10,20 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logi_reims/logique/departs.dart';
 import 'package:logi_reims/logique/programme.dart';
-import 'package:logi_reims/logique/traintracker.dart';
+import 'package:logi_reims/logique/gare_en_direct.dart';
 
 void main() {
   final octets = File('test/donnees/programme_demo.xlsx').readAsBytesSync();
   final attendu = jsonDecode(
     File('test/donnees/attendu_windows.json').readAsStringSync(),
   ) as Map<String, dynamic>;
+  // Relevé Carto Tchoo de démonstration (même journée que le programme) et
+  // vraie réponse de api.tchoo.net pour Reims (testée aussi sur Windows).
   final releve = jsonDecode(
-    File('test/donnees/traintracker24_reims_2026-12-02.json')
-        .readAsStringSync(),
+    File('test/donnees/carto_tchoo_demo_2026-12-02.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+  final releveReel = jsonDecode(
+    File('test/donnees/carto_tchoo_reims.json').readAsStringSync(),
   ) as Map<String, dynamic>;
   final programme = lireProgramme(octets);
   final maintenant = DateTime(2026, 12, 2, 8, 30);
@@ -40,34 +44,78 @@ void main() {
     ], attendu['convergences']);
   });
 
-  test('comparaison TrainTracker24 identique au logiciel Windows', () {
-    final tableau = lireTableau([releve], maintenant);
-    expect(tableau.retards, {'2716': 5});
-    final prog = <TrainProgramme>[
-      for (final d in programme.listeDeparts)
-        if (parseClock(d.heure) != null && normalizeTrain(d.train) != null)
-          TrainProgramme(
-            'Départ',
-            texteCellule(d.train),
-            parseClock(d.heure)!,
-            texteCellule(d.voie),
-            texteCellule(d.terminus),
-          ),
-      for (final a in programme.arrivees)
-        TrainProgramme('Arrivée', a.train, a.minutes, a.voie, a.lieu),
-    ];
-    final r = comparer(prog, tableau, 8 * 60 + 30);
-    const niveaux = {
-      Niveau.ok: 'ok',
-      Niveau.info: 'info',
-      Niveau.avertissement: 'warn',
-      Niveau.alerte: 'alert',
-    };
+  final prog = <TrainProgramme>[
+    for (final d in programme.listeDeparts)
+      if (parseClock(d.heure) != null && normalizeTrain(d.train) != null)
+        TrainProgramme(
+          'Départ',
+          texteCellule(d.train),
+          parseClock(d.heure)!,
+          texteCellule(d.voie),
+          texteCellule(d.terminus),
+        ),
+    for (final a in programme.arrivees)
+      TrainProgramme('Arrivée', a.train, a.minutes, a.voie, a.lieu),
+  ];
+  const niveaux = {
+    Niveau.ok: 'ok',
+    Niveau.info: 'info',
+    Niveau.avertissement: 'warn',
+    Niveau.alerte: 'alert',
+  };
+  void memesLignes(ResultatComparaison r, Map<String, dynamic> attendus) {
     expect([
       for (final l in r.lignes) [l.sens, l.train, l.constat, niveaux[l.niveau]],
-    ], attendu['comparaison']);
-    expect(r.horsFenetre, attendu['hors']);
-    expect(r.passes, attendu['passes']);
+    ], attendus['lignes']);
+    expect(r.horsFenetre, attendus['hors']);
+    expect(r.passes, attendus['passes']);
+  }
+
+  test('comparaison Carto Tchoo identique au logiciel Windows', () {
+    final tableau = lireTableau(releve);
+    expect(tableau.retards, attendu['retards']);
+    memesLignes(comparer(prog, tableau, 8 * 60 + 30), {
+      'lignes': attendu['comparaison'],
+      'hors': attendu['hors'],
+      'passes': attendu['passes'],
+    });
+  });
+
+  test('vraie réponse Carto Tchoo lue comme sur Windows', () {
+    final reel = attendu['carto_tchoo_reel'] as Map<String, dynamic>;
+    final tableau = lireTableau(releveReel);
+    expect(tableau.retards, reel['retards']);
+    expect(tableau.causes, reel['causes']);
+    expect(tableau.causes['839210'], "Réutilisation d'un train");
+    expect({
+      for (final e in tableau.departs.entries)
+        e.key: [e.value.heure, e.value.voie, e.value.lieu],
+    }, reel['departs']);
+    expect({
+      for (final e in tableau.arrivees.entries)
+        e.key: [e.value.heure, e.value.voie, e.value.lieu, e.value.arrive],
+    }, reel['arrivees']);
+    // Train de passage : arrivée 12:30, départ 12:36 → on retient le départ.
+    expect(tableau.departs['839726']!.heure, '12:36');
+    memesLignes(
+      comparer(prog, tableau, 12 * 60 + 25),
+      reel['a_12h25'] as Map<String, dynamic>,
+    );
+    memesLignes(
+      comparer(const [], tableau, 12 * 60 + 25, programmeCharge: false),
+      reel['sans_programme_12h25'] as Map<String, dynamic>,
+    );
+  });
+
+  test('Carto Tchoo : réponse vide ou invalide', () {
+    expect(lireTableau(null).nombre, 0);
+    final t = lireTableau({
+      'delayed': <Object>[],
+      'departures': [
+        {'num': 'x'},
+      ],
+    });
+    expect((t.nombre, t.retards.isEmpty), (0, true));
   });
 
   test(
@@ -82,7 +130,19 @@ void main() {
       );
       final d2716 = departs.firstWhere((d) => d.train == '2716');
       expect(d2716.retard, 5);
-      expect(d2716.origineRetard, 'TrainTracker24');
+      expect(d2716.origineRetard, 'Carto Tchoo');
+      final avecCause = calculerDeparts(
+        programme: programme,
+        zone: 'Toutes les zones',
+        retardsSource: {'2716': 5},
+        causesSource: {'2716': 'Travaux en cours'},
+        saisies: Saisies(),
+        maintenant: maintenant,
+      );
+      expect(
+        avecCause.firstWhere((d) => d.train == '2716').origineRetard,
+        'Carto Tchoo · Travaux en cours',
+      );
       expect(d2716.estime, DateTime(2026, 12, 2, 8, 50));
       expect(departs.every((d) => !d.estime.isBefore(maintenant)), isTrue);
 
@@ -174,73 +234,68 @@ void main() {
     );
   });
 
-  test(
-    'TrainTracker24 : téléchargement du lendemain le soir et fenêtre horaire',
-    () async {
-      final dates = <String>[];
-      final faux = clientFaux((url) {
-        dates.add(url.queryParameters['date']!);
-        expect(url.path, '/api/stations/StopArea%3AOCE87171009/board');
-        return '{"departures": [], "arrivals": []}';
-      });
-      await telechargerTableau(
-        maintenant: DateTime(2026, 12, 8, 21, 0),
-        client: faux,
-      );
-      expect(dates, ['20261208', '20261209']);
-      dates.clear();
-      await telechargerTableau(
-        maintenant: DateTime(2026, 12, 8, 9, 0),
-        client: faux,
-      );
-      expect(dates, ['20261208']);
-
-      final erreur = clientFaux((_) => throw Exception('HTTP 403'));
-      expect(
-        () => telechargerTableau(
-          maintenant: DateTime(2026, 12, 8, 9, 0),
-          client: erreur,
-        ),
-        throwsA(
-          predicate(
-            (e) => '$e'.contains('TrainTracker24 inaccessible (HTTP 403)'),
-          ),
-        ),
-      );
-    },
-  );
-
-  test('suppression signalée dans la comparaison', () {
-    final t = DateTime(2026, 12, 8, 8, 20).millisecondsSinceEpoch ~/ 1000;
-    final tableau = lireTableau([
-      {
-        'departures': [
-          {
-            'trainNumber': '839268',
-            'scheduled': t,
-            'status': 'cancelled',
-            'delaySec': 0,
-            'destination': 'Laon',
-          },
-        ],
-      },
-    ], DateTime(2026, 12, 8, 8, 0));
-    expect(tableau.retards, isEmpty);
-    final r = comparer(
-      [TrainProgramme('Départ', '839268', 500, 'F', 'Laon')],
-      tableau,
-      480,
+  test('Carto Tchoo : adresse interrogée et message en cas d\'échec', () async {
+    final adresses = <Uri>[];
+    final faux = clientFaux((url) {
+      adresses.add(url);
+      return jsonEncode(releveReel);
+    });
+    final tableau = await telechargerTableau(client: faux);
+    expect(tableau.retards['839210'], 15);
+    expect(
+      adresses.single.toString(),
+      'https://api.tchoo.net/api/carto.php?action=deparr&uic=87171009',
     );
-    expect(r.lignes.single.constat, startsWith('Supprimé'));
-    expect(r.lignes.single.niveau, Niveau.alerte);
+
+    final erreur = clientFaux((_) => throw Exception('HTTP 403'));
+    expect(
+      () => telechargerTableau(client: erreur),
+      throwsA(
+        predicate((e) => '$e'.contains('Carto Tchoo inaccessible (HTTP 403)')),
+      ),
+    );
+    final illisible = clientFaux((_) => '<html>page de blocage</html>');
+    expect(
+      () => telechargerTableau(client: illisible),
+      throwsA(predicate((e) => '$e'.contains('Réponse Carto Tchoo illisible'))),
+    );
   });
 
-  test('liens TrainTracker24', () {
-    expect(
-      urlTrain('839277'),
-      'https://www.traintracker24.com/?train=839277&op=sncf',
+  test('arrivée signalée par Carto Tchoo : train retiré de la comparaison', () {
+    final tableau = lireTableau({
+      'arrivals': [
+        {
+          'num': '839921',
+          'debut': '12:36:00',
+          'localite': 'Épernay',
+          'platform': 'B',
+          'has_arrived': true,
+        },
+        {
+          'num': '839923',
+          'debut': '12:50:00',
+          'localite': 'Épernay',
+          'platform': 'B',
+          'has_arrived': false,
+        },
+      ],
+    });
+    final r = comparer(
+      [
+        TrainProgramme('Arrivée', '839921', 756, 'B', 'Épernay'),
+        TrainProgramme('Arrivée', '839923', 770, 'B', 'Épernay'),
+      ],
+      tableau,
+      12 * 60 + 30,
     );
-    expect(urlGare(uicReims), endsWith('/fr/data/stations/reims'));
+    expect(r.passes, 1);
+    expect(r.lignes.single.train, '839923');
+    expect(r.lignes.single.constat, 'Concordant');
+  });
+
+  test('lien vers la gare sur Carto Tchoo', () {
+    expect(urlGare(uicReims), 'https://carto.tchoo.net/station/Reims');
+    expect(urlGare('87171926'), 'https://carto.tchoo.net/station/8717192');
   });
 
   test('saisies : enregistrement et relecture', () {
@@ -255,5 +310,8 @@ void main() {
 }
 
 /// Faux client HTTP : renvoie le texte donné pour chaque adresse.
-MockClient clientFaux(String Function(Uri) reponse) =>
-    MockClient((requete) async => http.Response(reponse(requete.url), 200));
+/// Faux serveur : réponse encodée en UTF-8 (accents des noms de gares).
+MockClient clientFaux(String Function(Uri) reponse) => MockClient(
+  (requete) async =>
+      http.Response.bytes(utf8.encode(reponse(requete.url)), 200),
+);

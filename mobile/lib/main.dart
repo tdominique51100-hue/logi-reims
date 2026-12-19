@@ -1,5 +1,5 @@
 // Logi Reims pour Android : départs en direct, convergences, comparaison
-// avec TrainTracker24 et alarmes à acquitter.
+// avec Carto Tchoo et alarmes à acquitter.
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
@@ -13,7 +13,7 @@ import 'ecrans/departs.dart';
 import 'ecrans/reglages.dart';
 import 'ecrans/voies.dart';
 import 'etat.dart';
-import 'logique/traintracker.dart';
+import 'logique/gare_en_direct.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -198,7 +198,7 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                     icon: const Icon(Icons.upload_file),
                   ),
                   IconButton(
-                    tooltip: 'Actualiser TrainTracker24',
+                    tooltip: 'Actualiser Carto Tchoo',
                     onPressed: etat.actualiserSource,
                     icon: const Icon(Icons.refresh),
                   ),
@@ -229,7 +229,7 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                         Flexible(
                           flex: 3,
                           child: _Voyant(
-                            'TrainTracker24',
+                            nomSource,
                             !etat.retardsAuto
                                 ? 'désactivé'
                                 : etat.sourceEnErreur

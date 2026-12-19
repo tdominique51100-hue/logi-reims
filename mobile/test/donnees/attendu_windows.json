@@ -34,7 +34,7 @@
   [
    "Départ",
    "839262",
-   "Absent de TrainTracker24",
+   "Absent de Carto Tchoo",
    "warn"
   ],
   [
@@ -58,7 +58,7 @@
   [
    "Départ",
    "839703",
-   "Absent de TrainTracker24",
+   "Absent de Carto Tchoo",
    "warn"
   ],
   [
@@ -402,5 +402,1130 @@
  "passes": 5,
  "retards": {
   "2716": 5
+ },
+ "carto_tchoo_reel": {
+  "retards": {
+   "839856": 15,
+   "839210": 15,
+   "839611": 10,
+   "839260": 5
+  },
+  "causes": {
+   "839856": "Travaux en cours sur le réseau ferré",
+   "839210": "Réutilisation d'un train",
+   "839611": "Réutilisation d'un train",
+   "839260": "Incident lors de la préparation du train"
+  },
+  "departs": {
+   "839210": [
+    "12:30",
+    "G",
+    "Fismes"
+   ],
+   "839611": [
+    "12:35",
+    "G",
+    "Châlons-en-Champagne"
+   ],
+   "839726": [
+    "12:36",
+    "A",
+    "Champagne-Ardenne TGV"
+   ],
+   "839260": [
+    "12:41",
+    "F",
+    "Laon"
+   ],
+   "839926": [
+    "12:49",
+    "D",
+    "Épernay"
+   ],
+   "839737": [
+    "13:00",
+    "",
+    "Charleville-Mézières"
+   ],
+   "839728": [
+    "13:06",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "839739": [
+    "13:30",
+    "",
+    "Sedan"
+   ],
+   "839863": [
+    "13:35",
+    "",
+    "Dijon"
+   ],
+   "839730": [
+    "13:36",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "839930": [
+    "13:49",
+    "",
+    "Épernay"
+   ],
+   "839732": [
+    "14:06",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "2730": [
+    "14:15",
+    "",
+    "Paris Est"
+   ],
+   "12170": [
+    "14:15",
+    "",
+    "Paris Est"
+   ],
+   "839932": [
+    "14:19",
+    "",
+    "Épernay"
+   ],
+   "839743": [
+    "14:30",
+    "",
+    "Sedan"
+   ],
+   "839734": [
+    "14:36",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "839615": [
+    "14:37",
+    "",
+    "Châlons-en-Champagne"
+   ],
+   "839262": [
+    "14:41",
+    "",
+    "Laon"
+   ],
+   "839749": [
+    "15:30",
+    "",
+    "Sedan"
+   ],
+   "839867": [
+    "15:35",
+    "",
+    "Chaumont"
+   ],
+   "839738": [
+    "15:36",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "839936": [
+    "15:49",
+    "",
+    "Épernay"
+   ],
+   "839617": [
+    "16:05",
+    "",
+    "Châlons-en-Champagne"
+   ],
+   "839662": [
+    "16:06",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "839938": [
+    "16:19",
+    "",
+    "Épernay"
+   ],
+   "839212": [
+    "16:25",
+    "",
+    "Fismes"
+   ],
+   "839751": [
+    "16:30",
+    "",
+    "Sedan"
+   ],
+   "839869": [
+    "16:35",
+    "",
+    "Chaumont"
+   ],
+   "839742": [
+    "16:36",
+    "",
+    "Champagne-Ardenne TGV"
+   ],
+   "839266": [
+    "16:41",
+    "",
+    "Laon"
+   ],
+   "839940": [
+    "16:49",
+    "",
+    "Épernay"
+   ],
+   "2752": [
+    "16:59",
+    "",
+    "Paris Est"
+   ]
+  },
+  "arrivees": {
+   "839726": [
+    "12:30",
+    "",
+    "Sedan",
+    true
+   ],
+   "839921": [
+    "12:36",
+    "",
+    "Épernay",
+    false
+   ],
+   "839737": [
+    "12:52",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839728": [
+    "13:00",
+    "",
+    "Charleville-Mézières",
+    false
+   ],
+   "839739": [
+    "13:22",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839618": [
+    "13:25",
+    "",
+    "Châlons-en-Champagne",
+    false
+   ],
+   "839730": [
+    "13:30",
+    "",
+    "Sedan",
+    false
+   ],
+   "839925": [
+    "13:36",
+    "",
+    "Épernay",
+    false
+   ],
+   "839215": [
+    "13:40",
+    "",
+    "Fismes",
+    false
+   ],
+   "2733": [
+    "13:44",
+    "",
+    "Paris Est",
+    false
+   ],
+   "839663": [
+    "13:52",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839732": [
+    "14:00",
+    "",
+    "Charleville-Mézières",
+    false
+   ],
+   "2730": [
+    "14:08",
+    "",
+    "Sedan",
+    false
+   ],
+   "839263": [
+    "14:21",
+    "",
+    "Laon",
+    false
+   ],
+   "839743": [
+    "14:22",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839858": [
+    "14:25",
+    "",
+    "Châlons-en-Champagne",
+    false
+   ],
+   "839734": [
+    "14:30",
+    "",
+    "Sedan",
+    false
+   ],
+   "839929": [
+    "14:36",
+    "",
+    "Épernay",
+    false
+   ],
+   "839665": [
+    "14:52",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839931": [
+    "15:06",
+    "",
+    "Épernay",
+    false
+   ],
+   "839620": [
+    "15:25",
+    "",
+    "Châlons-en-Champagne",
+    false
+   ],
+   "839749": [
+    "15:26",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839738": [
+    "15:30",
+    "",
+    "Sedan",
+    false
+   ],
+   "839751": [
+    "16:22",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839862": [
+    "16:25",
+    "",
+    "Châlons-en-Champagne",
+    false
+   ],
+   "2743": [
+    "16:28",
+    "",
+    "Paris Est",
+    false
+   ],
+   "839742": [
+    "16:30",
+    "",
+    "Sedan",
+    false
+   ],
+   "839933": [
+    "16:36",
+    "",
+    "Épernay",
+    false
+   ],
+   "839753": [
+    "16:52",
+    "",
+    "Champagne-Ardenne TGV",
+    false
+   ],
+   "839624": [
+    "16:55",
+    "",
+    "Châlons-en-Champagne",
+    false
+   ]
+  },
+  "a_12h25": {
+   "lignes": [
+    [
+     "Départ",
+     "839262",
+     "Horaire différent (+354 min)",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839731",
+     "Absent de Carto Tchoo",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839210",
+     "Retard +15 min",
+     "alert"
+    ],
+    [
+     "Départ",
+     "839611",
+     "Retard +10 min · Voie différente (D → G)",
+     "alert"
+    ],
+    [
+     "Arrivée",
+     "839921",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Départ",
+     "839726",
+     "Voie différente (G → A)",
+     "alert"
+    ],
+    [
+     "Départ",
+     "839260",
+     "Retard +5 min",
+     "alert"
+    ],
+    [
+     "Départ",
+     "839926",
+     "Voie différente (E → D)",
+     "alert"
+    ],
+    [
+     "Arrivée",
+     "839737",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Arrivée",
+     "839728",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Départ",
+     "839737",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Départ",
+     "839728",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Arrivée",
+     "839739",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Arrivée",
+     "839618",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839730",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839739",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Départ",
+     "839863",
+     "Concordant",
+     "ok"
+    ],
+    [
+     "Arrivée",
+     "839925",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839730",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839215",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "2733",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839930",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839663",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839732",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839732",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "2730",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "2730",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "12170",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839932",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839263",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839743",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839858",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839734",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839743",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839929",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839734",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839615",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839665",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839931",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839620",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839749",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839738",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839749",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839867",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839738",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839936",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839617",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839662",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839938",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839751",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839862",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839212",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "2743",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839742",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839751",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839869",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839933",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839742",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839266",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "839940",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839753",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Arrivée",
+     "839624",
+     "Absent du programme Excel",
+     "warn"
+    ],
+    [
+     "Départ",
+     "2752",
+     "Absent du programme Excel",
+     "warn"
+    ]
+   ],
+   "hors": 1,
+   "passes": 47
+  },
+  "sans_programme_12h25": {
+   "lignes": [
+    [
+     "Départ",
+     "839210",
+     "Retard +15 min · Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839611",
+     "Retard +10 min · Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839921",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839726",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839260",
+     "Retard +5 min · Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839926",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839737",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839728",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839737",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839728",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839739",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839618",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839730",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839739",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839863",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839925",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839730",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839215",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "2733",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839930",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839663",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839732",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839732",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "2730",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "2730",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "12170",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839932",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839263",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839743",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839858",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839734",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839743",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839929",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839734",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839615",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839262",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839665",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839931",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839620",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839749",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839738",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839749",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839867",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839738",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839936",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839617",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839662",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839938",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839751",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839862",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839212",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "2743",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839742",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839751",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839869",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839933",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839742",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839266",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "839940",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839753",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Arrivée",
+     "839624",
+     "Publié sur Carto Tchoo",
+     "info"
+    ],
+    [
+     "Départ",
+     "2752",
+     "Publié sur Carto Tchoo",
+     "info"
+    ]
+   ],
+   "hors": 0,
+   "passes": 1
+  }
  }
 }

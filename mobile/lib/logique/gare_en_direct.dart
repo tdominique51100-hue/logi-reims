@@ -1,143 +1,153 @@
-// TrainTracker24 (www.traintracker24.com) : tableau des départs et arrivées
-// de la gare, retards, voies, trains supprimés ; comparaison avec le
-// programme. Mêmes règles que la version Windows « TrainTracker24 ».
+// Carto Tchoo (carto.tchoo.net) : tableau des départs et arrivées de la gare
+// pour les prochaines heures, retards (minutes et cause), voies ; comparaison
+// avec le programme. Mêmes règles que la version Windows « Complet ».
+//
+// Jusqu'à la version 1.1.0, l'appli lisait TrainTracker24 : ce site a fermé
+// son interface et interdit désormais l'accès automatisé sans accord écrit.
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 import 'programme.dart';
 
-const tt24Base = 'https://www.traintracker24.com';
+const nomSource = 'Carto Tchoo';
+const tchooApi = 'https://api.tchoo.net/api/carto.php';
+const tchooCarteReims = 'https://carto.tchoo.net/station/Reims';
 const uicReims = '87171009';
-const fenetreAvant = 180; // minutes gardées avant l'heure actuelle
-const fenetreApres = 300; // minutes gardées après (~5 h)
 
-/// Circulation publiée par TrainTracker24.
+/// Circulation publiée par Carto Tchoo.
 class TrainPublie {
   TrainPublie({
     required this.train,
     required this.minutes,
     required this.voie,
     required this.lieu,
-    required this.supprime,
+    this.supprime = false,
+    this.arrive = false,
   });
   final String train;
   final int minutes; // heure prévue, minutes depuis minuit
   final String voie;
   final String lieu; // terminus (départ) ou origine (arrivée)
-  final bool supprime;
+  final bool supprime; // Carto Tchoo ne signale pas les suppressions
+  final bool arrive; // arrivée déjà signalée en gare
   String get heure => clockText(minutes.toDouble());
 }
 
-/// Tableau de la gare : retards (minutes) et circulations par sens.
+/// Tableau de la gare : retards (minutes), causes et circulations par sens.
 class TableauGare {
   TableauGare({
     required this.retards,
     required this.departs,
     required this.arrivees,
+    this.causes = const {},
   });
   final Map<String, int> retards;
+  final Map<String, String> causes; // cause du retard, quand elle est donnée
   final Map<String, TrainPublie> departs;
   final Map<String, TrainPublie> arrivees;
   int get nombre => departs.length + arrivees.length;
 }
 
-/// Transforme les réponses JSON (jour courant, et lendemain le soir).
-TableauGare lireTableau(List<Map<String, dynamic>> pages, DateTime maintenant) {
-  final meilleur =
-      <(String, String), (double, Map<String, dynamic>, DateTime)>{};
-  for (final page in pages) {
-    for (final sens in const ['departures', 'arrivals']) {
-      final liste = page[sens];
-      if (liste is! List) continue;
-      for (final element in liste) {
-        if (element is! Map<String, dynamic>) continue;
-        final numero = normalizeTrain(element['trainNumber']);
-        final prevu = element['scheduled'];
-        if (numero == null || prevu is! num) continue;
-        final quand = DateTime.fromMillisecondsSinceEpoch(prevu.toInt() * 1000);
-        final ecart = quand.difference(maintenant).inSeconds / 60;
-        if (ecart < -fenetreAvant || ecart > fenetreApres) continue;
-        final cle = (sens, numero);
-        final deja = meilleur[cle];
-        if (deja != null && deja.$1.abs() <= ecart.abs()) continue;
-        meilleur[cle] = (ecart, element, quand);
-      }
+/// Transforme la réponse « deparr » de Carto Tchoo (même lecture que
+/// `parse_tchoo_board` du logiciel Windows).
+TableauGare lireTableau(Object? donnees) {
+  final retards = <String, int>{}, causes = <String, String>{};
+  final departs = <String, TrainPublie>{}, arrivees = <String, TrainPublie>{};
+  if (donnees is! Map) {
+    return TableauGare(retards: retards, departs: departs, arrivees: arrivees);
+  }
+  var enRetard = donnees['delayed'];
+  if (enRetard is Map) enRetard = enRetard.values.toList();
+  for (final e in enRetard is List ? enRetard : const []) {
+    if (e is! Map) continue;
+    final numero = normalizeTrain(e['numero']);
+    final minutes = (double.tryParse('${e['min'] ?? 0}') ?? 0).truncate();
+    if (numero != null && minutes > 0) {
+      retards[numero] = minutes;
+      final cause = '${e['cause'] ?? ''}'.trim();
+      if (cause.isNotEmpty) causes[numero] = cause;
     }
   }
-  final retards = <String, int>{};
-  final departs = <String, TrainPublie>{}, arrivees = <String, TrainPublie>{};
-  meilleur.forEach((cle, valeur) {
-    final (sens, numero) = cle;
-    final (_, e, quand) = valeur;
-    final supprime = '${e['status'] ?? ''}'.toLowerCase() == 'cancelled';
-    final lieu = sens == 'departures' ? e['destination'] : e['origin'];
-    final train = TrainPublie(
-      train: numero,
-      minutes: quand.hour * 60 + quand.minute,
-      voie: '${e['platform'] ?? ''}'.trim().toUpperCase(),
-      lieu: '${lieu ?? ''}'.trim(),
-      supprime: supprime,
-    );
-    (sens == 'departures' ? departs : arrivees)[numero] = train;
-    final retardSec = e['delaySec'];
-    final retard = retardSec is num ? (retardSec / 60).round() : 0;
-    if (retard > 0 && !supprime && retard > (retards[numero] ?? 0)) {
-      retards[numero] = retard;
+  for (final (sens, cible) in [
+    ('departures', departs),
+    ('arrivals', arrivees),
+  ]) {
+    final liste = donnees[sens];
+    if (liste is! List) continue;
+    for (final e in liste) {
+      if (e is! Map) continue;
+      final numero = normalizeTrain(e['num']);
+      if (numero == null) continue;
+      final double? minutes;
+      final Object? lieu;
+      if (sens == 'departures') {
+        // « fin » = heure de départ de Reims ; terminus = dernière étape.
+        minutes = parseClock(_texteOuNull(e['fin']) ?? e['debut']);
+        final etapes = e['etapes'];
+        lieu = etapes is List && etapes.isNotEmpty && etapes.last is Map
+            ? (etapes.last as Map)['localite']
+            : '';
+      } else {
+        // « debut » = heure d'arrivée à Reims ; « localite » = origine.
+        minutes = parseClock(_texteOuNull(e['debut']) ?? e['fin']);
+        lieu = e['localite'];
+      }
+      if (minutes == null) continue;
+      cible[numero] = TrainPublie(
+        train: numero,
+        minutes: minutes.round(),
+        voie: '${e['platform'] ?? ''}'.trim().toUpperCase(),
+        lieu: '${lieu ?? ''}'.trim(),
+        arrive: sens == 'arrivals' && e['has_arrived'] == true,
+      );
     }
-  });
-  return TableauGare(retards: retards, departs: departs, arrivees: arrivees);
+  }
+  return TableauGare(
+    retards: retards,
+    causes: causes,
+    departs: departs,
+    arrivees: arrivees,
+  );
 }
 
-String _date(DateTime d) =>
-    '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
+/// Valeur non vide, sinon null (équivalent du « a or b » de Python).
+Object? _texteOuNull(Object? v) =>
+    v == null || (v is String && v.isEmpty) ? null : v;
 
 /// Télécharge le tableau de la gare. Lève une exception avec un message
 /// compréhensible en cas d'échec.
 Future<TableauGare> telechargerTableau({
   String uic = uicReims,
-  DateTime? maintenant,
   http.Client? client,
 }) async {
-  final now = maintenant ?? DateTime.now();
-  final jours = [now];
-  if (now.hour * 60 + now.minute + fenetreApres >= 1440) {
-    jours.add(DateTime(now.year, now.month, now.day + 1));
-  }
   final c = client ?? http.Client();
-  final pages = <Map<String, dynamic>>[];
   try {
-    for (final jour in jours) {
-      final url = Uri.parse(
-        '$tt24Base/api/stations/${Uri.encodeComponent('StopArea:OCE$uic')}/board',
-      ).replace(queryParameters: {'date': _date(jour)});
-      try {
-        final r = await c
-            .get(
-              url,
-              headers: {
-                'Accept': 'application/json',
-                'User-Agent': 'LogiReims-Android/1.0',
-              },
-            )
-            .timeout(const Duration(seconds: 15));
-        if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
-        final donnees = jsonDecode(utf8.decode(r.bodyBytes));
-        if (donnees is! Map<String, dynamic>) {
-          throw Exception('réponse illisible');
-        }
-        pages.add(donnees);
-      } catch (e) {
-        if (pages.isNotEmpty) {
-          break; // le lendemain manque : on garde aujourd'hui
-        }
-        throw Exception('TrainTracker24 inaccessible (${_cause(e)})');
-      }
+    final url = Uri.parse(tchooApi)
+        .replace(queryParameters: {'action': 'deparr', 'uic': uic});
+    final Object? donnees;
+    try {
+      final r = await c
+          .get(
+            url,
+            headers: {
+              'Accept': 'application/json',
+              'User-Agent': 'LogiReims-Android/1.1',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+      donnees = jsonDecode(utf8.decode(r.bodyBytes));
+    } on FormatException {
+      throw Exception('Réponse Carto Tchoo illisible');
+    } catch (e) {
+      throw Exception('Carto Tchoo inaccessible (${_cause(e)})');
     }
+    if (donnees is! Map) throw Exception('Réponse Carto Tchoo illisible');
+    return lireTableau(donnees);
   } finally {
     if (client == null) c.close();
   }
-  return lireTableau(pages, now);
 }
 
 String _cause(Object e) {
@@ -149,13 +159,12 @@ String _cause(Object e) {
   return t.replaceFirst('Exception: ', '');
 }
 
-String urlTrain(String numero) => '$tt24Base/?train=$numero&op=sncf';
+/// Page de la gare sur Carto Tchoo (carte des trains autour de la gare).
 String urlGare(String uic) => uic == uicReims
-    ? '$tt24Base/fr/data/stations/reims'
-    : '$tt24Base/fr/carte-trains-temps-reel';
-
+    ? tchooCarteReims
+    : 'https://carto.tchoo.net/station/${uic.length > 7 ? uic.substring(0, 7) : uic}';
 // ---------------------------------------------------------------------------
-// Comparaison programme ↔ TrainTracker24
+// Comparaison programme ↔ Carto Tchoo
 // ---------------------------------------------------------------------------
 
 /// Train du programme à comparer.
@@ -219,13 +228,15 @@ bool memeLieu(String a, String b) {
       (wa.startsWith(wb) || wb.startsWith(wa));
 }
 
-/// Vrai si le train est déjà passé (heure + retard dépassée).
+/// Vrai si le train est déjà passé : heure (celle de Carto Tchoo, sinon celle
+/// du programme) + retard dépassée, ou arrivée signalée en gare.
 bool trainPasse(
   TrainProgramme? prog,
   TrainPublie? publie,
   int retard,
   double maintenant,
 ) {
+  if (publie?.arrive ?? false) return true;
   final reference = publie?.minutes.toDouble() ?? prog?.minutes;
   if (reference == null) return false;
   return minutesDiff(reference + retard, maintenant) < 0;
@@ -283,7 +294,7 @@ ResultatComparaison comparer(
               programme: p,
               publie: null,
               retard: retard,
-              constat: 'Absent de TrainTracker24',
+              constat: 'Absent de $nomSource',
               niveau: Niveau.avertissement,
               relatif: rel,
             ),
@@ -360,7 +371,7 @@ ResultatComparaison comparer(
             programme: null,
             publie: publie,
             retard: retard,
-            constat: [...debut, 'Publié sur TrainTracker24'].join(' · '),
+            constat: [...debut, 'Publié sur $nomSource'].join(' · '),
             niveau: Niveau.info,
             relatif: rel,
           ),

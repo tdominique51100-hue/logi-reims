@@ -1,15 +1,15 @@
 // Aperçu web des écrans (contrôle visuel pendant le développement, jamais
 // inclus dans l'APK) : horloge figée au 2 décembre 2026 à 8 h 30, programme
-// et relevé TrainTracker24 de démonstration servis à côté de la page.
+// et relevé Carto Tchoo de démonstration servis à côté de la page.
 // flutter build web -t tool/apercu.dart, puis copier programme_demo.xlsx et
-// traintracker24.json dans build/web.
+// carto_tchoo.json (test/donnees/carto_tchoo_demo_2026-12-02.json) dans build/web.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/mises_a_jour.dart';
-import 'package:logi_reims/logique/traintracker.dart';
+import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +21,7 @@ Future<void> main() async {
   DateTime horloge() => depart.add(DateTime.now().difference(lancement));
   final xlsx = await http.readBytes(Uri.base.resolve('programme_demo.xlsx'));
   final releve = jsonDecode(
-    await http.read(Uri.base.resolve('traintracker24.json')),
+    await http.read(Uri.base.resolve('carto_tchoo.json')),
   ) as Map<String, dynamic>;
   // Préférences en mémoire : l'aperçu ne touche pas au stockage du navigateur.
   // ignore: invalid_use_of_visible_for_testing_member
@@ -37,7 +37,7 @@ Future<void> main() async {
   });
   final etat = EtatAppli(
     horloge: horloge,
-    source: (uic, now) async => lireTableau([releve], now),
+    source: (uic) async => lireTableau(releve),
     // ?maj=1.2.0 simule une version plus récente publiée sur GitHub.
     verifierMiseAJour: () async => params['maj'] == null
         ? null
