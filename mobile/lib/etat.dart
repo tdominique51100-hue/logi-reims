@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'logique/departs.dart';
 import 'logique/programme.dart';
 import 'logique/traintracker.dart';
+import 'logique/voies.dart';
 import 'services/alarmes.dart';
 
 const zones = ['Toutes les zones', 'Zone 1', 'Zone 2'];
@@ -66,6 +67,7 @@ class EtatAppli extends ChangeNotifier {
   // --- Résultats calculés
   List<LigneDepart> departs = const [];
   List<Convergence> convergences = const [];
+  List<Occupation> occupations = const []; // onglet « Voies »
   ResultatComparaison? comparaison;
 
   bool get programmeDuJour =>
@@ -121,6 +123,7 @@ class EtatAppli extends ChangeNotifier {
     try {
       final p = lireProgramme(octets);
       programme = p;
+      occupations = occupationsVoies(p.lignesVoies);
       nomFichier = nom;
       erreurProgramme = null;
       if (enregistrer) {

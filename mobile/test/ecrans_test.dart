@@ -69,6 +69,15 @@ void main() {
     );
   });
 
+  testWidgets('onglet Voies : graphique et détail d\'un train', (tester) async {
+    await preparer(tester);
+    await tester.tap(find.text('Voies'));
+    await tester.pump();
+    expect(find.text('52 trains · 6 ⚠ voie occupée'), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('alarme en plein écran et bouton ACQUITTER', (tester) async {
     final (etat, alarmes) = await preparer(tester);
     etat.alarmesEnCours = [

@@ -199,7 +199,8 @@ Object? _valeur(XmlElement c, List<String> textes, Set<int> stylesDate) {
   if (style != null && stylesDate.contains(style) && nombre >= 1) {
     // Date Excel : nombre de jours depuis le 30/12/1899.
     final jour = DateTime.utc(1899, 12, 30).add(Duration(days: nombre.floor()));
-    final minutes = (nombre - nombre.floor()) * 24 * 60;
+    // Arrondi à la seconde (comme Excel et openpyxl).
+    final minutes = ((nombre - nombre.floor()) * 86400).round() / 60;
     return DateExcel(jour.year, jour.month, jour.day, minutes);
   }
   return nombre;

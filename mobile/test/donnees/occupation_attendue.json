@@ -1,0 +1,482 @@
+[
+ {
+  "train": "2712",
+  "track": "A",
+  "start": 476.0,
+  "end": 476.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839703",
+  "track": "A",
+  "start": 533.0,
+  "end": 533.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "2716",
+  "track": "B",
+  "start": 525.0,
+  "end": 525.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839653",
+  "track": "B",
+  "start": 532.0,
+  "end": 532.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "2719",
+  "track": "B",
+  "start": 674.0,
+  "end": 674.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "2722",
+  "track": "B",
+  "start": 716.0,
+  "end": 716.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839863",
+  "track": "B",
+  "start": 815.0,
+  "end": 815.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839262",
+  "track": "C",
+  "start": 527.0,
+  "end": 527.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839610",
+  "track": "C",
+  "start": 535.0,
+  "end": 535.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839852",
+  "track": "C",
+  "start": 565.0,
+  "end": 565.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839729",
+  "track": "C",
+  "start": 712.0,
+  "end": 720.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839856",
+  "track": "C",
+  "start": 745.0,
+  "end": 745.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839737",
+  "track": "C",
+  "start": 772.0,
+  "end": 780.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839701",
+  "track": "D",
+  "start": 450.0,
+  "end": 450.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "2709",
+  "track": "D",
+  "start": 554.0,
+  "end": 559.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839719",
+  "track": "D",
+  "start": 572.0,
+  "end": 572.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839607",
+  "track": "D",
+  "start": 575.0,
+  "end": 575.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839721",
+  "track": "D",
+  "start": 622.0,
+  "end": 630.0,
+  "kind": "sejour",
+  "conflict": true,
+  "conflicts_with": [
+   "839612"
+  ]
+ },
+ {
+  "train": "839612",
+  "track": "D",
+  "start": 624.0,
+  "end": 624.0,
+  "kind": "arrivee",
+  "conflict": true,
+  "conflicts_with": [
+   "839721"
+  ]
+ },
+ {
+  "train": "839609",
+  "track": "D",
+  "start": 635.0,
+  "end": 635.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839725",
+  "track": "D",
+  "start": 682.0,
+  "end": 690.0,
+  "kind": "sejour",
+  "conflict": true,
+  "conflicts_with": [
+   "839614"
+  ]
+ },
+ {
+  "train": "839614",
+  "track": "D",
+  "start": 685.0,
+  "end": 685.0,
+  "kind": "arrivee",
+  "conflict": true,
+  "conflicts_with": [
+   "839725"
+  ]
+ },
+ {
+  "train": "839859",
+  "track": "D",
+  "start": 695.0,
+  "end": 695.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839731",
+  "track": "D",
+  "start": 742.0,
+  "end": 750.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839611",
+  "track": "D",
+  "start": 755.0,
+  "end": 755.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839739",
+  "track": "D",
+  "start": 802.0,
+  "end": 810.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839908",
+  "track": "E",
+  "start": 396.0,
+  "end": 409.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839914",
+  "track": "E",
+  "start": 529.0,
+  "end": 529.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839913",
+  "track": "E",
+  "start": 546.0,
+  "end": 546.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839915",
+  "track": "E",
+  "start": 576.0,
+  "end": 576.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839918",
+  "track": "E",
+  "start": 589.0,
+  "end": 589.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839917",
+  "track": "E",
+  "start": 636.0,
+  "end": 636.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839920",
+  "track": "E",
+  "start": 649.0,
+  "end": 649.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839919",
+  "track": "E",
+  "start": 696.0,
+  "end": 696.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839924",
+  "track": "E",
+  "start": 709.0,
+  "end": 709.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839921",
+  "track": "E",
+  "start": 756.0,
+  "end": 756.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839926",
+  "track": "E",
+  "start": 769.0,
+  "end": 769.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839251",
+  "track": "F",
+  "start": 469.0,
+  "end": 469.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839257",
+  "track": "F",
+  "start": 529.0,
+  "end": 529.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839260",
+  "track": "F",
+  "start": 761.0,
+  "end": 761.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839714",
+  "track": "G",
+  "start": 540.0,
+  "end": 546.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839655",
+  "track": "G",
+  "start": 562.0,
+  "end": 562.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839716",
+  "track": "G",
+  "start": 570.0,
+  "end": 576.0,
+  "kind": "sejour",
+  "conflict": true,
+  "conflicts_with": [
+   "839211"
+  ]
+ },
+ {
+  "train": "839211",
+  "track": "G",
+  "start": 572.0,
+  "end": 572.0,
+  "kind": "arrivee",
+  "conflict": true,
+  "conflicts_with": [
+   "839716"
+  ]
+ },
+ {
+  "train": "839657",
+  "track": "G",
+  "start": 592.0,
+  "end": 592.0,
+  "kind": "arrivee",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839720",
+  "track": "G",
+  "start": 630.0,
+  "end": 636.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839656",
+  "track": "G",
+  "start": 666.0,
+  "end": 666.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839724",
+  "track": "G",
+  "start": 690.0,
+  "end": 696.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839658",
+  "track": "G",
+  "start": 726.0,
+  "end": 726.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839210",
+  "track": "G",
+  "start": 750.0,
+  "end": 750.0,
+  "kind": "depart",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839726",
+  "track": "G",
+  "start": 750.0,
+  "end": 756.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ },
+ {
+  "train": "839728",
+  "track": "G",
+  "start": 780.0,
+  "end": 786.0,
+  "kind": "sejour",
+  "conflict": false,
+  "conflicts_with": []
+ }
+]
