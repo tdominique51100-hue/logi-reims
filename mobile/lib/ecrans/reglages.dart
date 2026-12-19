@@ -201,7 +201,11 @@ class _Aide extends StatelessWidget {
       'Une ligne par voie (A à G), l\'heure de gauche à droite. Un train qui a une arrivée et un départ occupe '
           'sa voie de l\'une à l\'autre (barre bleue) : c\'est l\'occupation théorique du programme. Un train qui n\'a '
           'qu\'une arrivée ou qu\'un départ est marqué par un trait à son heure. En rouge : deux trains sur la même '
-          'voie en même temps. Touchez un train pour son détail ; loupes pour zoomer, « Maintenant » pour l\'heure actuelle.',
+          'voie en même temps. Touchez un train pour son détail ; loupes pour zoomer, « Maintenant » pour l\'heure actuelle. '
+          'Depuis la fiche d\'un train, choisissez une autre voie (A à G) ou annulez le train : le changement vaut pour '
+          'son arrivée et son départ, le train est redessiné sur sa nouvelle voie (repère ⇄) et les chevauchements sont '
+          'recalculés. Un train annulé reste visible, barré en gris, et libère la voie. Ce sont les mêmes saisies que '
+          'dans l\'onglet Départs (dans les deux sens), effacées au changement de jour.',
     ),
     (
       '5. Comparaison',

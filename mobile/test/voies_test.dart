@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logi_reims/logique/departs.dart';
 import 'package:logi_reims/logique/programme.dart';
 import 'package:logi_reims/logique/voies.dart';
 
@@ -42,6 +43,97 @@ void main() {
         reason: 'occupation n° $i',
       );
     }
+  });
+
+  final programmeDemo = lireProgramme(
+    File('test/donnees/programme_demo.xlsx').readAsBytesSync(),
+  );
+
+  test('même clé que l\'onglet Départs (feuille:ligne:train)', () {
+    final avecDepart = {
+      for (final l in programmeDemo.lignesVoies)
+        if (l.depart != null) l.cle,
+    };
+    final departs = {
+      for (final d in programmeDemo.listeDeparts)
+        if (parseTrainNumber(d.train) != null && parseClock(d.heure) != null)
+          d.cle,
+    };
+    expect(avecDepart, isNotEmpty);
+    expect(avecDepart, departs);
+  });
+
+  test('voies modifiées et trains annulés identiques au logiciel Windows', () {
+    final attendu = jsonDecode(
+      File('test/donnees/occupation_saisies_attendue.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final s = attendu['saisies'] as Map<String, dynamic>;
+    final saisies = Saisies(
+      voies: {
+        for (final e in (s['voies'] as Map<String, dynamic>).entries)
+          e.key: e.value as String,
+      },
+      annules: {for (final c in s['annules'] as List) c as String},
+    );
+    final occ = occupationsVoies(
+      appliquerSaisies(programmeDemo.lignesVoies, saisies),
+    );
+    final liste = attendu['occupations'] as List;
+    expect(occ.length, liste.length);
+    for (var i = 0; i < occ.length; i++) {
+      final a = liste[i] as Map<String, dynamic>;
+      final o = occ[i];
+      expect(
+        [
+          o.ligne.cle,
+          o.train,
+          o.voie,
+          o.type.name,
+          o.conflit,
+          o.conflitsAvec,
+          o.annule,
+          etiquette(o),
+          o.detail,
+        ],
+        [
+          a['key'],
+          a['train'],
+          a['track'],
+          a['kind'],
+          a['conflict'],
+          a['conflicts_with'],
+          a['cancelled'],
+          a['label'],
+          a['text'],
+        ],
+        reason: 'occupation n° $i',
+      );
+    }
+  });
+
+  test('saisies : retour à la voie du programme et lignes d\'origine', () {
+    const ligne = LigneVoie(
+      train: '1',
+      voie: 'B',
+      arrivee: 600,
+      depart: 610,
+      cle: 'P:5:1',
+    );
+    final deplace = appliquerSaisies(const [
+      ligne,
+    ], Saisies(voies: {'P:5:1': 'd'})).single;
+    expect(
+      (deplace.voie, deplace.voieProgramme, deplace.voieModifiee),
+      ('D', 'B', true),
+    );
+    // Repartir d'une ligne déjà modifiée : sans saisie, voie du programme.
+    final remis = appliquerSaisies([deplace], Saisies()).single;
+    expect((remis.voie, remis.voieModifiee, remis.annule), ('B', false, false));
+    final meme = appliquerSaisies(const [
+      ligne,
+    ], Saisies(voies: {'P:5:1': 'B'})).single;
+    expect((meme.voieModifiee, meme.voieDemandee), (false, null));
+    expect(ligne.voie, 'B'); // la ligne d'origine n'est pas modifiée
   });
 
   test('séjour, repères, minuit et chevauchements', () {

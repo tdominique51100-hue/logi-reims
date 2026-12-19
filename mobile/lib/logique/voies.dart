@@ -1,5 +1,6 @@
 // Occupation théorique des voies : un train occupe sa voie de son arrivée à
 // son départ (même calcul que l'onglet « Occupation des voies » sur Windows).
+import 'departs.dart';
 import 'programme.dart';
 
 enum TypeOccupation {
@@ -24,6 +25,7 @@ class Occupation {
 
   String get train => ligne.train;
   String get voie => ligne.voie;
+  bool get annule => ligne.annule;
   double get duree => fin - debut;
 
   /// Phrase de détail (même texte que sur Windows).
@@ -49,6 +51,16 @@ class Occupation {
       ligne.terminus,
     ].where((t) => t.isNotEmpty).join(' → ');
     if (trajet.isNotEmpty) buffer.write(' · $trajet');
+    if (ligne.voieModifiee) {
+      buffer.write(' · voie modifiée (programme : ${ligne.voieProgramme})');
+    }
+    if (ligne.voieDemandee != null) {
+      buffer.write(
+        ' · voie saisie « ${ligne.voieDemandee} » hors voies A–G : '
+        'dessiné sur la voie du programme',
+      );
+    }
+    if (ligne.annule) buffer.write(' · TRAIN ANNULÉ (voie libre)');
     if (conflit) {
       buffer.write(
         ' · ⚠ voie occupée en même temps par ${conflitsAvec.join(', ')}',
@@ -57,6 +69,25 @@ class Occupation {
     return buffer.toString();
   }
 }
+
+/// Applique aux lignes du programme les saisies manuelles du jour (les mêmes
+/// que l'onglet Départs) : voie modifiée et train annulé. Même règle que
+/// `apply_track_entries` du logiciel Windows : une voie saisie hors A–G est
+/// signalée mais le train reste sur sa voie du programme.
+List<LigneVoie> appliquerSaisies(List<LigneVoie> lignes, Saisies saisies) => [
+  for (final l in lignes)
+    () {
+      final prevue = l.voieProgramme;
+      final voulue = (saisies.voies[l.cle] ?? '').trim();
+      final annule = saisies.annules.contains(l.cle);
+      if (voulue.isEmpty) return l.copier(voie: prevue, annule: annule);
+      final voie = parseTrack(voulue);
+      if (voie == null || !voies.contains(voie)) {
+        return l.copier(voie: prevue, annule: annule, voieDemandee: voulue);
+      }
+      return l.copier(voie: voie, annule: annule);
+    }(),
+];
 
 /// Calcule les occupations, triées par voie puis par heure de début, et
 /// marque les chevauchements sur une même voie (un repère compte s'il tombe
@@ -94,6 +125,7 @@ List<Occupation> occupationsVoies(List<LigneVoie> lignes) {
     for (var j = i + 1; j < resultat.length; j++) {
       final b = resultat[j];
       if (b.voie != a.voie) break;
+      if (a.annule || b.annule) continue; // un train annulé libère la voie
       if (a.debut < b.fin && b.debut < a.fin) {
         a.conflit = b.conflit = true;
         a.conflitsAvec.add(b.train);
@@ -116,12 +148,16 @@ class Placement {
   int couloir = 0;
 }
 
-/// Texte affiché à côté d'un repère ou d'une barre.
-String etiquette(Occupation o) => switch (o.type) {
-  TypeOccupation.arrivee => '${o.train} ▸',
-  TypeOccupation.depart => '▸ ${o.train}',
-  TypeOccupation.sejour => o.train,
-};
+/// Texte affiché à côté d'un repère ou dans une barre (« ⇄ » : voie
+/// modifiée à la main).
+String etiquette(Occupation o) {
+  final train = o.ligne.voieModifiee ? '⇄ ${o.train}' : o.train;
+  return switch (o.type) {
+    TypeOccupation.arrivee => '$train ▸',
+    TypeOccupation.depart => '▸ $train',
+    TypeOccupation.sejour => train,
+  };
+}
 
 /// Met en page les occupations d'une voie : deux éléments dont les étendues
 /// (numéros compris) se toucheraient vont dans des couloirs différents, pour

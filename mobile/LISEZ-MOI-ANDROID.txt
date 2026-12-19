@@ -67,6 +67,12 @@ revient à « Garder actif » (les alarmes restent programmées).
   qu'un départ (origine Reims) est marqué par un trait à son heure. En rouge : deux
   trains prévus sur la même voie en même temps. Touchez un train pour son détail ;
   loupes − et + pour zoomer, « Maintenant » pour revenir à l'heure actuelle.
+  Dans la fiche du train : choisissez une autre voie (A à G) ou « Annuler le train ».
+  Le changement vaut pour l'arrivée et le départ du train : il est redessiné sur sa
+  nouvelle voie avec le repère ⇄ et les chevauchements sont recalculés ; un train
+  annulé reste visible, barré en gris, et libère la voie. Ce sont les mêmes saisies
+  que dans Départs (une voie changée là-bas apparaît ici, et inversement) ; elles
+  sont effacées au changement de jour.
 - Comparaison : programme Excel face à Carto Tchoo (heure, voie, terminus ou origine,
   retard et sa cause). Les trains passés, ou dont l'arrivée est signalée, sont retirés.
 

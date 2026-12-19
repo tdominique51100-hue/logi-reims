@@ -132,7 +132,6 @@ class EtatAppli extends ChangeNotifier {
     try {
       final p = lireProgramme(octets);
       programme = p;
-      occupations = occupationsVoies(p.lignesVoies);
       nomFichier = nom;
       erreurProgramme = null;
       if (enregistrer) {
@@ -224,6 +223,11 @@ class EtatAppli extends ChangeNotifier {
     _enregistrerSaisies();
     _recalculer();
   }
+
+  /// Change la voie d'un train depuis l'onglet Voies (vaut pour son arrivée
+  /// et son départ). Revenir à la voie du programme efface la saisie.
+  void changerVoieTrain(LigneVoie ligne, String voie) =>
+      modifierDepart(ligne.cle, voie: voie == ligne.voieProgramme ? '' : voie);
 
   void basculerAnnulation(String cle) {
     if (!saisies.annules.remove(cle)) saisies.annules.add(cle);
@@ -375,9 +379,11 @@ class EtatAppli extends ChangeNotifier {
         maintenant: now,
       );
       convergences = trouverConvergences(p.arrivees, p.departs, ecartMax);
+      occupations = occupationsVoies(appliquerSaisies(p.lignesVoies, saisies));
     } else {
       departs = const [];
       convergences = const [];
+      occupations = const [];
     }
     if (tableau != null && retardsAuto) {
       comparaison = comparer(

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
+import 'package:logi_reims/logique/voies.dart';
 import 'package:logi_reims/main.dart';
 import 'package:logi_reims/services/alarmes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,6 +76,34 @@ void main() {
     await tester.pump();
     expect(find.text('52 trains · 6 ⚠ voie occupée'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('onglet Voies : changement de voie partagé avec Départs', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    Occupation occ(String train) =>
+        etat.occupations.firstWhere((o) => o.train == train);
+    // 839612 arrive sur D pendant le séjour du 839721 : on le déplace sur A.
+    expect(occ('839721').conflit, isTrue);
+    etat.changerVoieTrain(occ('839612').ligne, 'A');
+    expect(occ('839612').voie, 'A');
+    expect(occ('839721').conflit, isFalse);
+    // Le séjour du 839721 déplacé sur E se retrouve dans l'onglet Départs.
+    etat.changerVoieTrain(occ('839721').ligne, 'E');
+    expect(etat.departs.firstWhere((d) => d.train == '839721').voie, 'E');
+    expect(etat.saisies.voies[occ('839721').ligne.cle], 'E');
+    // Retour à la voie du programme : la saisie est effacée.
+    etat.changerVoieTrain(occ('839721').ligne, 'D');
+    expect(etat.saisies.voies.containsKey(occ('839721').ligne.cle), isFalse);
+    // Annulation depuis l'onglet Voies : le train libère sa voie.
+    etat.basculerAnnulation(occ('839721').ligne.cle);
+    expect(occ('839721').annule, isTrue);
+    await tester.tap(find.text('Voies'));
+    await tester.pump();
+    // Restent 839211, 839614, 839716 et 839725 (6 au programme).
+    expect(find.text('52 trains · 4 ⚠ voie occupée'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

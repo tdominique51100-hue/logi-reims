@@ -41,7 +41,7 @@ TRACKS = set("ABCDEFG")
 
 # Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
 # vérifié par les tests). À augmenter avant chaque publication.
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.2.0"
 # Les versions sont publiées sur la page « Releases » du dépôt GitHub (public).
 RELEASES_API = "https://api.github.com/repos/tdominique51100-hue/logi-reims/releases/latest"
 RELEASES_PAGE = "https://github.com/tdominique51100-hue/logi-reims/releases/latest"
@@ -300,6 +300,9 @@ def workbook_schedule_full(path, config=None):
                     "origin": "" if origin_raw is None else str(origin_raw).strip(),
                     "destination": "" if destination_raw is None else str(destination_raw).strip(),
                     "sheet": sheet.title, "row": row_num,
+                    # Même clé que l'onglet Départs : un changement de voie ou une
+                    # annulation saisi d'un côté vaut aussi de l'autre.
+                    "key": f"{sheet.title}:{row_num}:{train_text}",
                 })
             for raw_time, bucket in ((arrival_raw, arrivals), (departure_raw, departures)):
                 minutes = parse_clock(raw_time)
@@ -385,14 +388,49 @@ def track_occupation_text(o):
     route = " → ".join(p for p in (o.get("origin"), o.get("destination")) if p)
     if route:
         text += f" · {route}"
+    if o.get("track_changed"):
+        text += f" · voie modifiée (programme : {o['planned_track']})"
+    if o.get("requested_track"):
+        text += f" · voie saisie « {o['requested_track']} » hors voies A–G : dessiné sur la voie du programme"
+    if o.get("cancelled"):
+        text += " · TRAIN ANNULÉ (voie libre)"
     if o["conflict"]:
         text += f" · ⚠ voie occupée en même temps par {', '.join(o['conflicts_with'])}"
     return text
 
 
+def apply_track_entries(rows, track_changes, cancelled):
+    """Applique aux lignes d'occupation les saisies manuelles du jour, les mêmes
+    que l'onglet Départs : voie modifiée (« track_changes », clé → voie) et
+    trains annulés (« cancelled », ensemble de clés).
+
+    Chaque ligne garde sa voie du programme (« planned_track ») et reçoit
+    « track_changed », « cancelled » et, si la voie saisie n'est pas une des
+    voies A à G, « requested_track » (le train reste alors sur sa voie du
+    programme). Les lignes d'origine ne sont pas modifiées.
+    """
+    result = []
+    for row in rows:
+        key = row.get("key")
+        planned = row.get("planned_track", row["track"])
+        new = {**row, "track": planned, "planned_track": planned, "track_changed": False,
+               "requested_track": None, "cancelled": key in cancelled}
+        wanted = str(track_changes.get(key) or "").strip()
+        if wanted:
+            track = parse_track(wanted)
+            if track is None or track not in TRACKS:
+                new["requested_track"] = wanted
+            elif track != planned:
+                new["track"], new["track_changed"] = track, True
+        result.append(new)
+    return result
+
+
 def track_label(o):
-    """Texte écrit à côté d'un repère ou d'une barre de séjour."""
-    return f"{o['train']} ▸" if o["kind"] == "arrivee" else f"▸ {o['train']}" if o["kind"] == "depart" else o["train"]
+    """Texte écrit à côté d'un repère ou d'une barre de séjour (« ⇄ » : voie
+    modifiée à la main)."""
+    train = f"⇄ {o['train']}" if o.get("track_changed") else o["train"]
+    return f"{train} ▸" if o["kind"] == "arrivee" else f"▸ {train}" if o["kind"] == "depart" else train
 
 
 def layout_track(items, first, zoom, measure):
@@ -436,7 +474,8 @@ def track_occupations(rows):
     (« sejour »). Un train qui n'a qu'une arrivée (« arrivee ») ou qu'un départ
     (« depart ») n'a pas de durée connue : il est repéré à son heure seulement.
     Deux occupations d'une même voie qui se chevauchent sont marquées
-    « conflict » (un repère compte s'il tombe strictement pendant un séjour).
+    « conflict » (un repère compte s'il tombe strictement pendant un séjour) ;
+    un train annulé (« cancelled », voir apply_track_entries) libère sa voie.
     Renvoie une liste triée par voie puis par heure de début.
     """
     result = []
@@ -449,12 +488,15 @@ def track_occupations(rows):
         if end < start:  # départ après minuit
             end += 1440
         kind = "sejour" if arrival is not None and departure is not None else "arrivee" if departure is None else "depart"
-        result.append({**row, "start": start, "end": end, "duration": end - start, "kind": kind, "conflict": False, "conflicts_with": []})
+        result.append({**row, "start": start, "end": end, "duration": end - start, "kind": kind,
+                       "cancelled": bool(row.get("cancelled")), "conflict": False, "conflicts_with": []})
     result.sort(key=lambda o: (o["track"], o["start"], o["end"], o["train"]))
     for i, a in enumerate(result):
         for b in result[i + 1:]:
             if b["track"] != a["track"]:
                 break
+            if a["cancelled"] or b["cancelled"]:
+                continue
             if a["start"] < b["end"] and b["start"] < a["end"]:
                 a["conflict"] = b["conflict"] = True
                 a["conflicts_with"].append(b["train"])
@@ -1180,6 +1222,7 @@ class App(tk.Tk):
         self.departures = []
         self.conflicts = []
         self.occupations = []
+        self.occupation_rows = []  # lignes du programme, avant les saisies du jour
         self.track_zoom = 6  # pixels par minute dans l'onglet Occupation des voies
         self.alerted = set()
         self.departure_alerted = set()
@@ -1518,11 +1561,13 @@ class App(tk.Tk):
             ("#FEE2E2", C_DANGER, "Voie déjà occupée (chevauchement)"),
             ("#0F766E", "#0F766E", "Arrivée seule (terminus)"),
             ("#7C3AED", "#7C3AED", "Départ seul (origine Reims)"),
+            ("#F8FAFC", C_GREY, "Train annulé (barré)"),
         ):
             swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
             swatch.create_rectangle(1, 1, 17, 11, fill=color, outline=outline)
             swatch.pack(side="left", padx=(0, 4))
             tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
+        tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9, "bold")).pack(side="left")
 
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
@@ -1596,6 +1641,7 @@ class App(tk.Tk):
         # Mise en page : les trains qui se toucheraient (numéros compris) sont
         # dessinés l'un sous l'autre ; une voie très chargée s'agrandit.
         label_font = tkfont.Font(family="Segoe UI", size=9, weight="bold")
+        cancelled_font = tkfont.Font(family="Segoe UI", size=9, weight="bold", overstrike=1)
         self.track_items = {}
         layouts, y = [], top
         for track in tracks:
@@ -1635,24 +1681,33 @@ class App(tk.Tk):
                 xa = x(o["start"])
                 tag = f"occ{id(o)}"
                 self.track_items[tag] = o
+                font = cancelled_font if o["cancelled"] else label_font
                 if o["kind"] == "sejour":
                     xb = max(xa + 3, x(o["end"]))
-                    fill, outline = ("#FEE2E2", C_DANGER) if o["conflict"] else ("#DBEAFE", C_ACCENT)
-                    color = C_DANGER if o["conflict"] else C_ACCENT_DARK
-                    canvas.create_rectangle(xa, ya, xb, yb, fill=fill, outline=outline, width=1.5, tags=(tag,))
-                    if p["inside"]:
-                        canvas.create_text((xa + xb) / 2, ym, text=o["train"], fill=color, font=label_font, tags=(tag,))
+                    if o["cancelled"]:  # train annulé : la voie est libre
+                        fill, outline, color = "#F8FAFC", C_GREY, C_GREY
+                    elif o["conflict"]:
+                        fill, outline, color = "#FEE2E2", C_DANGER, C_DANGER
                     else:
-                        canvas.create_text(xb + 3, ym, anchor="w", text=o["train"], fill=color, font=label_font, tags=(tag,))
+                        fill, outline, color = "#DBEAFE", C_ACCENT, C_ACCENT_DARK
+                    canvas.create_rectangle(xa, ya, xb, yb, fill=fill, outline=outline, width=1.5,
+                                            dash=(4, 2) if o["cancelled"] else None, tags=(tag,))
+                    if p["inside"]:
+                        canvas.create_text((xa + xb) / 2, ym, text=track_label(o), fill=color, font=font, tags=(tag,))
+                    else:
+                        canvas.create_text(xb + 3, ym, anchor="w", text=track_label(o), fill=color, font=font, tags=(tag,))
                 else:
-                    color = C_DANGER if o["conflict"] else "#0F766E" if o["kind"] == "arrivee" else "#7C3AED"
+                    color = (C_GREY if o["cancelled"] else C_DANGER if o["conflict"]
+                             else "#0F766E" if o["kind"] == "arrivee" else "#7C3AED")
                     canvas.create_rectangle(xa - 2, ya, xa + 2, yb, fill=color, outline=color, tags=(tag,))
                     if o["kind"] == "arrivee":
-                        canvas.create_text(xa + 5, ym, anchor="w", text=track_label(o), fill=color, font=label_font, tags=(tag,))
+                        canvas.create_text(xa + 5, ym, anchor="w", text=track_label(o), fill=color, font=font, tags=(tag,))
                     else:
-                        canvas.create_text(xa - 5, ym, anchor="e", text=track_label(o), fill=color, font=label_font, tags=(tag,))
+                        canvas.create_text(xa - 5, ym, anchor="e", text=track_label(o), fill=color, font=font, tags=(tag,))
                 canvas.tag_bind(tag, "<Enter>", lambda _e, t=tag: self._show_track_item(t))
                 canvas.tag_bind(tag, "<Button-1>", lambda _e, t=tag: self._show_track_item(t))
+                canvas.tag_bind(tag, "<Button-3>", lambda e, t=tag: self._track_menu(t, e))
+                canvas.tag_bind(tag, "<Double-Button-1>", lambda e, t=tag: self._track_menu(t, e))
 
         self._track_geometry = (first, last, height)
         self._draw_track_now()
@@ -1660,7 +1715,7 @@ class App(tk.Tk):
         self.track_info.set(
             f"{len(self.occupations)} train(s) sur {len(tracks)} voies · "
             + (f"{overlaps} occupation(s) en chevauchement (en rouge)" if overlaps else "aucun chevauchement")
-            + " · survolez un train pour le détail · molette : défiler, Ctrl + molette : zoom")
+            + " · survolez un train pour le détail · clic droit : changer la voie ou annuler · Ctrl + molette : zoom")
         if scroll_to_now:
             self.after(50, self._scroll_tracks_to_now)
 
@@ -1683,6 +1738,76 @@ class App(tk.Tk):
             xn = (minute - first) * zoom
             canvas.create_line(xn, top - 10, xn, height, fill=C_DANGER, width=2, dash=(6, 3), tags=("now",))
             canvas.create_text(xn + 4, top - 6, anchor="w", text="maintenant", fill=C_DANGER, font=("Segoe UI", 8, "bold"), tags=("now",))
+
+    def _compute_occupations(self):
+        """Occupation des voies avec les saisies du jour (voies modifiées,
+        trains annulés), les mêmes que l'onglet Départs."""
+        return track_occupations(apply_track_entries(self.occupation_rows, self.track_changes, self.cancelled))
+
+    def _tracks_changed(self, message=None):
+        """Après un changement de voie ou une annulation : recalcule et redessine."""
+        self.occupations = self._compute_occupations()
+        view = self.track_canvas.xview()[0]
+        self._render_tracks()
+        self.track_canvas.xview_moveto(view)
+        if message:
+            self.track_info.set(message)
+
+    def _track_menu(self, tag, event):
+        """Menu d'un train de l'occupation des voies : changer sa voie ou l'annuler."""
+        o = self.track_items.get(tag)
+        if not o:
+            return
+        self._show_track_item(tag)
+        menu = tk.Menu(self, tearoff=0)
+        menu.add_command(label=f"Train {o['train']} · voie {o['track']} (programme : {o['planned_track']})", state="disabled")
+        menu.add_separator()
+        move = tk.Menu(menu, tearoff=0)
+        self._track_menu_var = tk.StringVar(value=o["track"])  # gardée : coche de la voie actuelle
+        for track in sorted(TRACKS):
+            label = f"Voie {track}" + ("  (programme)" if track == o["planned_track"] else "")
+            move.add_radiobutton(label=label, value=track, variable=self._track_menu_var,
+                                 command=lambda t=track: self._set_train_track(o, t))
+        menu.add_cascade(label="Déplacer sur la voie", menu=move)
+        if o.get("track_changed") or o.get("requested_track"):
+            menu.add_command(label=f"Revenir à la voie du programme ({o['planned_track']})",
+                             command=lambda: self._set_train_track(o, o["planned_track"]))
+        menu.add_separator()
+        menu.add_command(label="Rétablir le train" if o["cancelled"] else "Annuler le train (libère la voie)",
+                         command=lambda: self._toggle_train_cancelled(o))
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    def _set_train_track(self, o, track):
+        """Voie modifiée à la main, partagée avec l'onglet Départs."""
+        key = o.get("key")
+        if not key:
+            return
+        if track == o["planned_track"]:
+            self.track_changes.pop(key, None)
+            message = f"Train {o['train']} remis sur sa voie du programme ({track})."
+        else:
+            self.track_changes[key] = track
+            message = f"Train {o['train']} déplacé sur la voie {track} (programme : {o['planned_track']})."
+        self._save_departure_settings()
+        self._refresh_departures()
+        self._tracks_changed(message)
+
+    def _toggle_train_cancelled(self, o):
+        key = o.get("key")
+        if not key:
+            return
+        if key in self.cancelled:
+            self.cancelled.discard(key)
+            message = f"Train {o['train']} rétabli."
+        else:
+            self.cancelled.add(key)
+            message = f"Train {o['train']} annulé : sa voie est libérée."
+        self._save_departure_settings()
+        self._refresh_departures()
+        self._tracks_changed(message)
 
     def _show_track_item(self, tag):
         o = self.track_items.get(tag)
@@ -1716,7 +1841,7 @@ class App(tk.Tk):
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
-            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Les retards ne sont pas pris en compte : c’est le programme théorique."),
+            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
             ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
@@ -2056,7 +2181,7 @@ class App(tk.Tk):
             self.convergence_error = None
         except Exception as exc:
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
-            self.occupations = []
+            self.occupations, self.occupation_rows = [], []
             self.convergence_error = str(exc)
         self.alerted.clear()
         self._analyze(skipped)
@@ -2116,6 +2241,7 @@ class App(tk.Tk):
             self._save_departure_settings()
             dlg.destroy()
             self._refresh_departures()
+            self._tracks_changed()
         buttons = ttk.Frame(dlg, padding=12)
         buttons.pack(fill="x")
         ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=5)
@@ -2132,6 +2258,7 @@ class App(tk.Tk):
             self.cancelled.add(key)
         self._save_departure_settings()
         self._refresh_departures()
+        self._tracks_changed()
 
     def _test_departure_alert(self):
         self._show_alert("TEST D’ALERTE DÉPART", "Train 12345 · Voie B · Terminus Paris Est · départ dans 5 min", "departure")
@@ -2589,7 +2716,7 @@ class App(tk.Tk):
                 messagebox.showerror("Lecture du classeur impossible", str(exc))
                 return
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
-            self.occupations = []
+            self.occupations, self.occupation_rows = [], []
             self.convergence_error = str(exc)
         else:
             self.convergence_error = None
@@ -2600,6 +2727,7 @@ class App(tk.Tk):
         self.manual_delays = self.departure_settings["delays"]
         self.track_changes = self.departure_settings["tracks"]
         self.cancelled = set(self.departure_settings["cancelled"])
+        self.occupations = self._compute_occupations()  # saisies du jour (ou effacées)
         self._save_departure_settings()
         self.file_path = Path(path)
         self.file_label.configure(text=self.file_path.name)
@@ -2627,7 +2755,8 @@ class App(tk.Tk):
         nombre de lignes ignorées."""
         data = workbook_schedule_full(path, self.departure_settings["columns"])
         self.schedule_date, self.arrivals, self.departures = data["date"], data["arrivals"], data["departures"]
-        self.occupations = track_occupations(data["occupations"])
+        self.occupation_rows = data["occupations"]
+        self.occupations = self._compute_occupations()
         return data["skipped"]
 
     def reanalyze(self):

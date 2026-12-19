@@ -14,6 +14,7 @@ const _largeurEtiquettes = 46.0;
 const cSejour = Color(0xFFDBEAFE);
 const cArriveeSeule = Color(0xFF0F766E);
 const cDepartSeul = Color(0xFF7C3AED);
+const cAnnule = Color(0xFFF8FAFC);
 
 class EcranVoies extends StatefulWidget {
   const EcranVoies({super.key, required this.etat});
@@ -97,12 +98,27 @@ class _EcranVoiesState extends State<EcranVoies> {
       }
     }
     if (choisi == null) return;
-    final o = choisi;
+    _fiche(choisi);
+  }
+
+  /// Fiche d'un train : détail, changement de voie et annulation. Le
+  /// changement vaut pour tout le train (arrivée et départ) et se retrouve
+  /// dans l'onglet Départs (mêmes saisies).
+  void _fiche(Occupation o) {
+    final l = o.ligne;
+    void fait(String message) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -121,8 +137,88 @@ class _EcranVoiesState extends State<EcranVoies> {
                 style: TextStyle(
                   fontSize: 16,
                   height: 1.5,
-                  color: o.conflit ? cRouge : cTexte,
+                  color: o.conflit
+                      ? cRouge
+                      : o.annule
+                      ? cGris
+                      : cTexte,
                 ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Déplacer sur la voie (programme : ${l.voieProgramme})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: cGris,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final v in _voies)
+                    ChoiceChip(
+                      label: Text(
+                        v,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      selected: v == o.voie,
+                      avatar: v == l.voieProgramme && v != o.voie
+                          ? const Icon(Icons.undo, size: 16)
+                          : null,
+                      onSelected: (_) {
+                        if (v == o.voie) return; // voie actuelle
+                        etat.changerVoieTrain(l, v);
+                        fait(
+                          v == l.voieProgramme
+                              ? 'Train ${o.train} remis sur sa voie du programme ($v)'
+                              : 'Train ${o.train} déplacé sur la voie $v',
+                        );
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  if (l.voieModifiee || l.voieDemandee != null)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        etat.changerVoieTrain(l, l.voieProgramme);
+                        fait(
+                          'Train ${o.train} remis sur sa voie du programme (${l.voieProgramme})',
+                        );
+                      },
+                      icon: const Icon(Icons.undo),
+                      label: Text('Voie du programme (${l.voieProgramme})'),
+                    ),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      etat.basculerAnnulation(l.cle);
+                      fait(
+                        o.annule
+                            ? 'Train ${o.train} rétabli'
+                            : 'Train ${o.train} annulé : sa voie est libérée',
+                      );
+                    },
+                    icon: Icon(o.annule ? Icons.restore : Icons.block),
+                    label: Text(
+                      o.annule ? 'Rétablir le train' : 'Annuler le train',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Le changement vaut pour l\'arrivée et le départ du train, et se '
+                'retrouve dans l\'onglet Départs. Effacé au changement de jour.',
+                style: TextStyle(fontSize: 12.5, color: cGris),
               ),
             ],
           ),
@@ -293,6 +389,11 @@ class _EcranVoiesState extends State<EcranVoies> {
               _Legende(Color(0xFFFEE2E2), cRouge, 'Voie déjà occupée'),
               _Legende(cArriveeSeule, cArriveeSeule, 'Arrivée seule'),
               _Legende(cDepartSeul, cDepartSeul, 'Départ seul'),
+              _Legende(cAnnule, cGris, 'Train annulé (barré)'),
+              Text(
+                '⇄ voie modifiée · touchez un train pour changer sa voie',
+                style: TextStyle(fontSize: 12, color: cGris),
+              ),
             ],
           ),
         ),
@@ -375,6 +476,14 @@ class DessinVoies extends CustomPainter {
 
   double _x(double minutes) => (minutes - debut) * zoom;
 
+  /// Style du numéro : gris et barré pour un train annulé.
+  TextStyle _style(Occupation o, Color couleur) => o.annule
+      ? _styleEtiquette.copyWith(
+          color: cGris,
+          decoration: TextDecoration.lineThrough,
+        )
+      : _styleEtiquette.copyWith(color: couleur);
+
   void _texte(
     Canvas canvas,
     String texte,
@@ -438,31 +547,40 @@ class DessinVoies extends CustomPainter {
           );
           canvas.drawRRect(
             barre,
-            Paint()..color = o.conflit ? const Color(0xFFFEE2E2) : cSejour,
+            Paint()
+              ..color = o.annule
+                  ? cAnnule
+                  : o.conflit
+                  ? const Color(0xFFFEE2E2)
+                  : cSejour,
           );
           canvas.drawRRect(
             barre,
             Paint()
-              ..color = o.conflit ? cRouge : cBleu
+              ..color = o.annule
+                  ? cGris
+                  : o.conflit
+                  ? cRouge
+                  : cBleu
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.5,
+              ..strokeWidth = o.annule ? 1 : 1.5,
           );
-          final style = _styleEtiquette.copyWith(
-            color: o.conflit ? cRouge : const Color(0xFF1D4ED8),
-          );
+          final style = _style(o, o.conflit ? cRouge : const Color(0xFF1D4ED8));
           if (p.texteDedans) {
             _texte(
               canvas,
-              o.train,
+              etiquette(o),
               Offset((xa + xb) / 2, ym),
               style,
               alignement: 0.5,
             );
           } else {
-            _texte(canvas, o.train, Offset(xb + 3, ym), style);
+            _texte(canvas, etiquette(o), Offset(xb + 3, ym), style);
           }
         } else {
-          final couleur = o.conflit
+          final couleur = o.annule
+              ? cGris
+              : o.conflit
               ? cRouge
               : o.type == TypeOccupation.arrivee
               ? cArriveeSeule
@@ -475,7 +593,7 @@ class DessinVoies extends CustomPainter {
             ),
             Paint()..color = couleur,
           );
-          final style = _styleEtiquette.copyWith(color: couleur);
+          final style = _style(o, couleur);
           if (o.type == TypeOccupation.arrivee) {
             _texte(canvas, etiquette(o), Offset(x + 5, ym), style);
           } else {
