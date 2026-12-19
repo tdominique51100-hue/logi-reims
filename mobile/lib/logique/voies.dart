@@ -1,0 +1,165 @@
+// Occupation théorique des voies : un train occupe sa voie de son arrivée à
+// son départ (même calcul que l'onglet « Occupation des voies » sur Windows).
+import 'programme.dart';
+
+enum TypeOccupation {
+  sejour, // arrivée et départ : la voie est occupée entre les deux
+  arrivee, // arrivée seule (terminus) : durée inconnue, repère à l'heure
+  depart, // départ seul (origine Reims) : durée inconnue, repère à l'heure
+}
+
+class Occupation {
+  Occupation({
+    required this.ligne,
+    required this.debut,
+    required this.fin,
+    required this.type,
+  });
+  final LigneVoie ligne;
+  final double debut; // minutes depuis minuit
+  final double fin; // peut dépasser 1440 (départ après minuit)
+  final TypeOccupation type;
+  bool conflit = false;
+  final List<String> conflitsAvec = [];
+
+  String get train => ligne.train;
+  String get voie => ligne.voie;
+  double get duree => fin - debut;
+
+  /// Phrase de détail (même texte que sur Windows).
+  String get detail {
+    final buffer = StringBuffer('Train $train · voie $voie · ');
+    switch (type) {
+      case TypeOccupation.sejour:
+        buffer.write(
+          '${clockText(debut)} → ${clockText(fin % 1440)} '
+          '(${duree.round()} min à quai)',
+        );
+      case TypeOccupation.arrivee:
+        buffer.write(
+          'arrivée à ${clockText(debut)} (pas de départ au programme)',
+        );
+      case TypeOccupation.depart:
+        buffer.write(
+          'départ à ${clockText(debut)} (pas d\'arrivée au programme)',
+        );
+    }
+    final trajet = [
+      ligne.origine,
+      ligne.terminus,
+    ].where((t) => t.isNotEmpty).join(' → ');
+    if (trajet.isNotEmpty) buffer.write(' · $trajet');
+    if (conflit) {
+      buffer.write(
+        ' · ⚠ voie occupée en même temps par ${conflitsAvec.join(', ')}',
+      );
+    }
+    return buffer.toString();
+  }
+}
+
+/// Calcule les occupations, triées par voie puis par heure de début, et
+/// marque les chevauchements sur une même voie (un repère compte s'il tombe
+/// strictement pendant le séjour d'un autre train).
+List<Occupation> occupationsVoies(List<LigneVoie> lignes) {
+  final resultat = <Occupation>[];
+  for (final l in lignes) {
+    final a = l.arrivee, d = l.depart;
+    if (a == null && d == null) continue;
+    final debut = a ?? d!;
+    var fin = d ?? a!;
+    if (fin < debut) fin += 1440; // départ après minuit
+    resultat.add(
+      Occupation(
+        ligne: l,
+        debut: debut,
+        fin: fin,
+        type: a != null && d != null
+            ? TypeOccupation.sejour
+            : d == null
+            ? TypeOccupation.arrivee
+            : TypeOccupation.depart,
+      ),
+    );
+  }
+  resultat.sort((x, y) {
+    var c = x.voie.compareTo(y.voie);
+    if (c == 0) c = x.debut.compareTo(y.debut);
+    if (c == 0) c = x.fin.compareTo(y.fin);
+    if (c == 0) c = x.train.compareTo(y.train);
+    return c;
+  });
+  for (var i = 0; i < resultat.length; i++) {
+    final a = resultat[i];
+    for (var j = i + 1; j < resultat.length; j++) {
+      final b = resultat[j];
+      if (b.voie != a.voie) break;
+      if (a.debut < b.fin && b.debut < a.fin) {
+        a.conflit = b.conflit = true;
+        a.conflitsAvec.add(b.train);
+        b.conflitsAvec.add(a.train);
+      }
+    }
+  }
+  return resultat;
+}
+
+/// Place d'une occupation dans le dessin : étendue horizontale en points
+/// (barre ou repère, numéro du train compris, plus 4 points de marge) et
+/// couloir dans sa voie.
+class Placement {
+  Placement(this.occupation, this.gauche, this.droite, this.texteDedans);
+  final Occupation occupation;
+  final double gauche;
+  final double droite;
+  final bool texteDedans; // numéro écrit dans la barre (sinon à côté)
+  int couloir = 0;
+}
+
+/// Texte affiché à côté d'un repère ou d'une barre.
+String etiquette(Occupation o) => switch (o.type) {
+  TypeOccupation.arrivee => '${o.train} ▸',
+  TypeOccupation.depart => '▸ ${o.train}',
+  TypeOccupation.sejour => o.train,
+};
+
+/// Met en page les occupations d'une voie : deux éléments dont les étendues
+/// (numéros compris) se toucheraient vont dans des couloirs différents, pour
+/// que rien ne se superpose, quel que soit le zoom. Renvoie les placements et
+/// le nombre de couloirs.
+(List<Placement>, int) disposer(
+  List<Occupation> voie, {
+  required double debut,
+  required double zoom,
+  required double Function(String texte) largeurTexte,
+}) {
+  double x(double m) => (m - debut) * zoom;
+  final places = <Placement>[];
+  for (final o in voie) {
+    final xa = x(o.debut);
+    final w = largeurTexte(etiquette(o));
+    switch (o.type) {
+      case TypeOccupation.sejour:
+        final xb = x(o.fin) < xa + 3 ? xa + 3 : x(o.fin);
+        final dedans = w + 6 <= xb - xa;
+        places.add(Placement(o, xa, dedans ? xb : xb + 7 + w, dedans));
+      case TypeOccupation.arrivee:
+        places.add(Placement(o, xa - 2, xa + 9 + w, false));
+      case TypeOccupation.depart:
+        places.add(Placement(o, xa - 9 - w, xa + 2, false));
+    }
+  }
+  places.sort((a, b) => a.gauche.compareTo(b.gauche));
+  final finsCouloirs = <double>[];
+  for (final p in places) {
+    var n = finsCouloirs.indexWhere((f) => f <= p.gauche);
+    if (n < 0) {
+      finsCouloirs.add(p.droite);
+      n = finsCouloirs.length - 1;
+    } else {
+      finsCouloirs[n] = p.droite;
+    }
+    p.couloir = n;
+  }
+  return (places, finsCouloirs.isEmpty ? 1 : finsCouloirs.length);
+}

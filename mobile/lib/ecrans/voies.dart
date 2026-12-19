@@ -1,0 +1,518 @@
+// Écran « Voies » : une ligne par voie (A à G) et, pour chaque train, une
+// barre de son arrivée à son départ (occupation théorique du programme).
+import 'package:flutter/material.dart';
+
+import '../etat.dart';
+import '../logique/programme.dart';
+import '../logique/voies.dart';
+import 'commun.dart';
+
+const _voies = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+const _zooms = [2.0, 3.0, 4.0, 6.0, 8.0]; // points par minute
+const _hauteurAxe = 26.0;
+const _largeurEtiquettes = 46.0;
+const cSejour = Color(0xFFDBEAFE);
+const cArriveeSeule = Color(0xFF0F766E);
+const cDepartSeul = Color(0xFF7C3AED);
+
+class EcranVoies extends StatefulWidget {
+  const EcranVoies({super.key, required this.etat});
+  final EtatAppli etat;
+
+  @override
+  State<EcranVoies> createState() => _EcranVoiesState();
+}
+
+class _EcranVoiesState extends State<EcranVoies> {
+  final _defilement = ScrollController();
+  double _zoom = 6;
+  String? _dernierFichier;
+
+  EtatAppli get etat => widget.etat;
+
+  @override
+  void dispose() {
+    _defilement.dispose();
+    super.dispose();
+  }
+
+  (double, double) _plage(List<Occupation> occ) {
+    var debut = occ.first.debut, fin = occ.first.fin;
+    for (final o in occ) {
+      if (o.debut < debut) debut = o.debut;
+      if (o.fin > fin) fin = o.fin;
+    }
+    final d = (debut / 60).floorToDouble() * 60;
+    final f = (fin / 60).ceilToDouble() * 60;
+    return (d, f > d ? f : d + 60);
+  }
+
+  double? _minuteMaintenant(double debut, double fin) {
+    final p = etat.programme;
+    final now = etat.horloge();
+    if (p == null || !etat.programmeDuJour) return null;
+    var m = now.hour * 60 + now.minute + now.second / 60;
+    if (m < debut && m + 1440 <= fin) m += 1440;
+    return m >= debut && m <= fin ? m : null;
+  }
+
+  void _allerMaintenant({bool anime = true}) {
+    final occ = etat.occupations;
+    if (occ.isEmpty || !_defilement.hasClients) return;
+    final (debut, fin) = _plage(occ);
+    final m = _minuteMaintenant(debut, fin) ?? debut;
+    final pos = _defilement.position;
+    final cible = ((m - debut) * _zoom - pos.viewportDimension / 3).clamp(
+      0.0,
+      pos.maxScrollExtent,
+    );
+    if (anime) {
+      _defilement.animateTo(
+        cible,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } else {
+      _defilement.jumpTo(cible);
+    }
+  }
+
+  void _changerZoom(int pas) {
+    final i = _zooms.indexOf(_zoom);
+    final n = (i + pas).clamp(0, _zooms.length - 1);
+    if (n == i) return;
+    setState(() => _zoom = _zooms[n]);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _allerMaintenant(anime: false),
+    );
+  }
+
+  void _toucher(Offset pos, List<VoieDessinee> voies) {
+    Occupation? choisi;
+    for (final v in voies) {
+      if (pos.dy < v.haut || pos.dy > v.haut + v.hauteur) continue;
+      for (final p in v.places) {
+        final r = v.rectangle(p).inflate(6);
+        if (r.contains(pos)) choisi = p.occupation;
+      }
+    }
+    if (choisi == null) return;
+    final o = choisi;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Train ${o.train} · voie ${o.voie}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                o.detail.split(' · ').skip(2).join('\n'),
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.5,
+                  color: o.conflit ? cRouge : cTexte,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (etat.programme == null) {
+      return const MessageVide(
+        icone: Icons.view_timeline_outlined,
+        titre: 'Aucun programme chargé',
+        texte:
+            'L\'occupation des voies est calculée à partir du programme Excel.',
+      );
+    }
+    final occ = etat.occupations;
+    if (occ.isEmpty) {
+      return const MessageVide(
+        icone: Icons.view_timeline_outlined,
+        titre: 'Aucune occupation de voie',
+        texte:
+            'Le programme ne contient aucun train avec une voie et une heure.',
+      );
+    }
+    if (_dernierFichier != etat.nomFichier) {
+      _dernierFichier = etat.nomFichier;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _allerMaintenant(anime: false),
+      );
+    }
+    final (debut, fin) = _plage(occ);
+    final chevauchements = occ.where((o) => o.conflit).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  chevauchements == 0
+                      ? '${occ.length} trains · aucun chevauchement'
+                      : '${occ.length} trains · $chevauchements ⚠ voie occupée',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: chevauchements > 0 ? cRouge : cTexte,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Dézoomer',
+                onPressed: () => _changerZoom(-1),
+                icon: const Icon(Icons.zoom_out),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Zoomer',
+                onPressed: () => _changerZoom(1),
+                icon: const Icon(Icons.zoom_in),
+              ),
+              TextButton.icon(
+                onPressed: _allerMaintenant,
+                icon: const Icon(Icons.my_location, size: 18),
+                label: const Text('Maintenant'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Card(
+            margin: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            child: LayoutBuilder(
+              builder: (context, contraintes) {
+                final base =
+                    ((contraintes.maxHeight - _hauteurAxe) / _voies.length)
+                        .clamp(44.0, 90.0);
+                final voies = <VoieDessinee>[];
+                var haut = _hauteurAxe;
+                for (final v in _voies) {
+                  final (places, nb) = disposer(
+                    occ.where((o) => o.voie == v).toList(),
+                    debut: debut,
+                    zoom: _zoom,
+                    largeurTexte: largeurEtiquette,
+                  );
+                  // Une voie très chargée s'agrandit (20 points par couloir).
+                  final h = nb * 20.0 + 12 > base ? nb * 20.0 + 12 : base;
+                  voies.add(VoieDessinee(v, haut, h, places, nb));
+                  haut += h;
+                }
+                return SingleChildScrollView(
+                  child: SizedBox(
+                    height: haut,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: _largeurEtiquettes,
+                          child: Column(
+                            children: [
+                              const SizedBox(height: _hauteurAxe),
+                              for (final v in voies)
+                                Container(
+                                  height: v.hauteur,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFF1F5F9),
+                                    border: Border(
+                                      top: BorderSide(color: Color(0xFFDCE3EC)),
+                                      right: BorderSide(
+                                        color: Color(0xFFDCE3EC),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    v.voie,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      color: cTexte,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            controller: _defilement,
+                            scrollDirection: Axis.horizontal,
+                            child: GestureDetector(
+                              onTapUp: (d) => _toucher(d.localPosition, voies),
+                              child: CustomPaint(
+                                size: Size((fin - debut) * _zoom + 60, haut),
+                                painter: DessinVoies(
+                                  voies: voies,
+                                  debut: debut,
+                                  fin: fin,
+                                  zoom: _zoom,
+                                  maintenant: _minuteMaintenant(debut, fin),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(14, 2, 14, 8),
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              _Legende(cSejour, cBleu, 'Séjour à quai'),
+              _Legende(Color(0xFFFEE2E2), cRouge, 'Voie déjà occupée'),
+              _Legende(cArriveeSeule, cArriveeSeule, 'Arrivée seule'),
+              _Legende(cDepartSeul, cDepartSeul, 'Départ seul'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Legende extends StatelessWidget {
+  const _Legende(this.fond, this.bord, this.texte);
+  final Color fond;
+  final Color bord;
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 16,
+          height: 10,
+          decoration: BoxDecoration(
+            color: fond,
+            border: Border.all(color: bord, width: 1.5),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(texte, style: const TextStyle(fontSize: 12, color: cGris)),
+      ],
+    );
+  }
+}
+
+const _styleEtiquette = TextStyle(fontSize: 11, fontWeight: FontWeight.w800);
+
+/// Largeur d'un numéro de train dessiné (sert à la mise en page).
+double largeurEtiquette(String texte) {
+  final tp = TextPainter(
+    text: TextSpan(text: texte, style: _styleEtiquette),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+  )..layout();
+  return tp.width;
+}
+
+/// Une voie mise en page : position verticale, couloirs et placements.
+class VoieDessinee {
+  VoieDessinee(this.voie, this.haut, this.hauteur, this.places, this.couloirs);
+  final String voie;
+  final double haut;
+  final double hauteur;
+  final List<Placement> places;
+  final int couloirs;
+
+  double get _hauteurCouloir => (hauteur - 12) / couloirs;
+
+  /// Rectangle occupé par un placement (barre ou repère, numéro compris).
+  Rect rectangle(Placement p) {
+    final ya = haut + 6 + p.couloir * _hauteurCouloir + 1;
+    return Rect.fromLTRB(p.gauche, ya, p.droite, ya + _hauteurCouloir - 2);
+  }
+}
+
+/// Dessin de la grille horaire, des barres de séjour et des repères.
+class DessinVoies extends CustomPainter {
+  DessinVoies({
+    required this.voies,
+    required this.debut,
+    required this.fin,
+    required this.zoom,
+    this.maintenant,
+  });
+  final List<VoieDessinee> voies;
+  final double debut;
+  final double fin;
+  final double zoom;
+  final double? maintenant;
+
+  double _x(double minutes) => (minutes - debut) * zoom;
+
+  void _texte(
+    Canvas canvas,
+    String texte,
+    Offset position,
+    TextStyle style, {
+    double alignement = 0, // 0 : à gauche, 0.5 : centré, 1 : à droite
+  }) {
+    final tp = TextPainter(
+      text: TextSpan(text: texte, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    tp.paint(canvas, position - Offset(tp.width * alignement, tp.height / 2));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final largeur = size.width;
+    final bas = voies.isEmpty
+        ? size.height
+        : voies.last.haut + voies.last.hauteur;
+    final trait = Paint()..color = const Color(0xFFDCE3EC);
+    for (final v in voies) {
+      canvas.drawLine(Offset(0, v.haut), Offset(largeur, v.haut), trait);
+    }
+    canvas.drawLine(Offset(0, bas), Offset(largeur, bas), trait);
+    final pas = zoom >= 4 ? 15 : 30;
+    for (var m = debut; m <= fin; m += pas) {
+      final majeur = m % 60 == 0;
+      canvas.drawLine(
+        Offset(_x(m), majeur ? _hauteurAxe - 8 : _hauteurAxe - 3),
+        Offset(_x(m), bas),
+        Paint()
+          ..color = majeur ? const Color(0xFFCBD5E1) : const Color(0xFFEEF2F7),
+      );
+      if (majeur || zoom >= 6) {
+        _texte(
+          canvas,
+          clockText(m),
+          Offset(_x(m) + 3, 10),
+          TextStyle(
+            fontSize: 11,
+            color: majeur ? cTexte : cGris,
+            fontWeight: majeur ? FontWeight.w700 : FontWeight.w400,
+          ),
+        );
+      }
+    }
+
+    for (final v in voies) {
+      for (final p in v.places) {
+        final o = p.occupation;
+        final r = v.rectangle(p);
+        final ym = r.center.dy;
+        if (o.type == TypeOccupation.sejour) {
+          final xa = _x(o.debut);
+          final xb = _x(o.fin) < xa + 3 ? xa + 3 : _x(o.fin);
+          final barre = RRect.fromRectAndRadius(
+            Rect.fromLTRB(xa, r.top, xb, r.bottom),
+            const Radius.circular(4),
+          );
+          canvas.drawRRect(
+            barre,
+            Paint()..color = o.conflit ? const Color(0xFFFEE2E2) : cSejour,
+          );
+          canvas.drawRRect(
+            barre,
+            Paint()
+              ..color = o.conflit ? cRouge : cBleu
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5,
+          );
+          final style = _styleEtiquette.copyWith(
+            color: o.conflit ? cRouge : const Color(0xFF1D4ED8),
+          );
+          if (p.texteDedans) {
+            _texte(
+              canvas,
+              o.train,
+              Offset((xa + xb) / 2, ym),
+              style,
+              alignement: 0.5,
+            );
+          } else {
+            _texte(canvas, o.train, Offset(xb + 3, ym), style);
+          }
+        } else {
+          final couleur = o.conflit
+              ? cRouge
+              : o.type == TypeOccupation.arrivee
+              ? cArriveeSeule
+              : cDepartSeul;
+          final x = _x(o.debut);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTRB(x - 2, r.top, x + 2, r.bottom),
+              const Radius.circular(2),
+            ),
+            Paint()..color = couleur,
+          );
+          final style = _styleEtiquette.copyWith(color: couleur);
+          if (o.type == TypeOccupation.arrivee) {
+            _texte(canvas, etiquette(o), Offset(x + 5, ym), style);
+          } else {
+            _texte(
+              canvas,
+              etiquette(o),
+              Offset(x - 5, ym),
+              style,
+              alignement: 1,
+            );
+          }
+        }
+      }
+    }
+
+    final m = maintenant;
+    if (m != null) {
+      final x = _x(m);
+      final rouge = Paint()
+        ..color = cRouge
+        ..strokeWidth = 2;
+      for (var y = _hauteurAxe - 6; y < bas; y += 9) {
+        canvas.drawLine(Offset(x, y), Offset(x, y + 5), rouge);
+      }
+      _texte(
+        canvas,
+        'maintenant',
+        Offset(x + 4, _hauteurAxe - 4),
+        const TextStyle(
+          fontSize: 10,
+          color: cRouge,
+          fontWeight: FontWeight.w800,
+        ),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(DessinVoies ancien) => true;
+}

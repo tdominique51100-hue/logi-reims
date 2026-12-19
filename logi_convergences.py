@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from tkinter import font as tkfont
 
 from openpyxl import load_workbook
 try:
@@ -205,6 +206,15 @@ def classify_zone(value):
 
 
 def workbook_schedule(path, config=None):
+    """Date, arrivées, départs et lignes ignorées (analyse des convergences)."""
+    data = workbook_schedule_full(path, config)
+    return data["date"], data["arrivals"], data["departures"], data["skipped"]
+
+
+def workbook_schedule_full(path, config=None):
+    """Comme workbook_schedule, avec en plus les lignes « occupations » : une
+    par train et par voie, avec ses heures d'arrivée et de départ (l'une des
+    deux peut manquer), sans filtre de zone."""
     # Load normally and scan rows in sequence. Random cell access on an
     # openpyxl ReadOnlyWorksheet reparses the XML from the beginning each time.
     config = config or {"col_train": "A", "col_arrival": "B", "col_departure": "D", "col_track": "F", "col_origin": "G", "col_destination": "H", "first_row": 5}
@@ -226,6 +236,8 @@ def workbook_schedule(path, config=None):
 
     arrivals = []
     departures = []
+    occupations = []
+    seen_occupations = set()
     skipped = 0
     for sheet in wb.worksheets:
         header_row = None
@@ -271,6 +283,17 @@ def workbook_schedule(path, config=None):
                     skipped += 1
                 continue
             parity = "P" if train_value % 2 == 0 else "I"
+            arrival_min, departure_min = parse_clock(arrival_raw), parse_clock(departure_raw)
+            occupation_key = (train_text, track, arrival_min, departure_min)
+            if (arrival_min is not None or departure_min is not None) and occupation_key not in seen_occupations:
+                seen_occupations.add(occupation_key)
+                occupations.append({
+                    "train": train_text, "track": track,
+                    "arrival": arrival_min, "departure": departure_min,
+                    "origin": "" if origin_raw is None else str(origin_raw).strip(),
+                    "destination": "" if destination_raw is None else str(destination_raw).strip(),
+                    "sheet": sheet.title, "row": row_num,
+                })
             for raw_time, bucket in ((arrival_raw, arrivals), (departure_raw, departures)):
                 minutes = parse_clock(raw_time)
                 if minutes is None:
@@ -301,7 +324,96 @@ def workbook_schedule(path, config=None):
     wb.close()
     if not arrivals and not departures:
         raise ValueError("Aucune circulation exploitable trouvée. Le fichier doit contenir les colonnes Marche, Arrivée, Départ, Voie, Origine et Terminus, avec des destinations classées en zone 1 ou zone 2.")
-    return schedule_date, arrivals, departures, skipped
+    return {"date": schedule_date, "arrivals": arrivals, "departures": departures, "skipped": skipped, "occupations": occupations}
+
+
+def track_occupation_text(o):
+    """Phrase de détail d'une occupation de voie (affichée au survol)."""
+    if o["kind"] == "sejour":
+        text = (f"Train {o['train']} · voie {o['track']} · {clock_text(o['start'])} → {clock_text(o['end'])} "
+                f"({o['duration']:.0f} min à quai)")
+    elif o["kind"] == "arrivee":
+        text = f"Train {o['train']} · voie {o['track']} · arrivée à {clock_text(o['start'])} (pas de départ au programme)"
+    else:
+        text = f"Train {o['train']} · voie {o['track']} · départ à {clock_text(o['start'])} (pas d'arrivée au programme)"
+    route = " → ".join(p for p in (o.get("origin"), o.get("destination")) if p)
+    if route:
+        text += f" · {route}"
+    if o["conflict"]:
+        text += f" · ⚠ voie occupée en même temps par {', '.join(o['conflicts_with'])}"
+    return text
+
+
+def track_label(o):
+    """Texte écrit à côté d'un repère ou d'une barre de séjour."""
+    return f"{o['train']} ▸" if o["kind"] == "arrivee" else f"▸ {o['train']}" if o["kind"] == "depart" else o["train"]
+
+
+def layout_track(items, first, zoom, measure):
+    """Met en page les occupations d'une voie (même règle que l'appli Android).
+
+    Chaque élément reçoit son étendue horizontale en pixels, numéro du train
+    compris avec une marge de 4 px (« left », « right »), « inside » (numéro écrit dans la barre) et
+    un couloir (« lane ») : deux éléments qui se toucheraient vont dans des
+    couloirs différents, pour que rien ne se superpose quel que soit le zoom.
+    Renvoie (placements, nombre de couloirs).
+    """
+    placed = []
+    for o in items:
+        xa = (o["start"] - first) * zoom
+        width = measure(track_label(o))
+        if o["kind"] == "sejour":
+            xb = max(xa + 3, (o["end"] - first) * zoom)
+            inside = width + 6 <= xb - xa
+            placed.append({"item": o, "left": xa, "right": xb if inside else xb + 7 + width, "inside": inside})
+        elif o["kind"] == "arrivee":
+            placed.append({"item": o, "left": xa - 2, "right": xa + 9 + width, "inside": False})
+        else:
+            placed.append({"item": o, "left": xa - 9 - width, "right": xa + 2, "inside": False})
+    placed.sort(key=lambda p: p["left"])
+    lane_ends = []
+    for p in placed:
+        lane = next((n for n, end in enumerate(lane_ends) if end <= p["left"]), None)
+        if lane is None:
+            lane_ends.append(p["right"])
+            lane = len(lane_ends) - 1
+        else:
+            lane_ends[lane] = p["right"]
+        p["lane"] = lane
+    return placed, max(1, len(lane_ends))
+
+
+def track_occupations(rows):
+    """Occupation théorique des voies, à partir des lignes du programme.
+
+    Un train qui a une arrivée et un départ occupe sa voie de l'une à l'autre
+    (« sejour »). Un train qui n'a qu'une arrivée (« arrivee ») ou qu'un départ
+    (« depart ») n'a pas de durée connue : il est repéré à son heure seulement.
+    Deux occupations d'une même voie qui se chevauchent sont marquées
+    « conflict » (un repère compte s'il tombe strictement pendant un séjour).
+    Renvoie une liste triée par voie puis par heure de début.
+    """
+    result = []
+    for row in rows:
+        arrival, departure = row.get("arrival"), row.get("departure")
+        if arrival is None and departure is None:
+            continue
+        start = arrival if arrival is not None else departure
+        end = departure if departure is not None else arrival
+        if end < start:  # départ après minuit
+            end += 1440
+        kind = "sejour" if arrival is not None and departure is not None else "arrivee" if departure is None else "depart"
+        result.append({**row, "start": start, "end": end, "duration": end - start, "kind": kind, "conflict": False, "conflicts_with": []})
+    result.sort(key=lambda o: (o["track"], o["start"], o["end"], o["train"]))
+    for i, a in enumerate(result):
+        for b in result[i + 1:]:
+            if b["track"] != a["track"]:
+                break
+            if a["start"] < b["end"] and b["start"] < a["end"]:
+                a["conflict"] = b["conflict"] = True
+                a["conflicts_with"].append(b["train"])
+                b["conflicts_with"].append(a["train"])
+    return result
 
 
 def find_conflicts(arrivals, departures, max_gap):
@@ -1021,6 +1133,8 @@ class App(tk.Tk):
         self.arrivals = []
         self.departures = []
         self.conflicts = []
+        self.occupations = []
+        self.track_zoom = 6  # pixels par minute dans l'onglet Occupation des voies
         self.alerted = set()
         self.departure_alerted = set()
         self.live_timer = None
@@ -1188,11 +1302,14 @@ class App(tk.Tk):
         convergence_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
+        tracks_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         notebook.add(departure_tab, text="  🚆  Départs en direct  ")
         notebook.add(convergence_tab, text="  ⇄  Convergences  ")
+        notebook.add(tracks_tab, text="  🛤  Occupation des voies  ")
         notebook.add(compare_tab, text=f"  🗺  Comparaison {SRC_NAME}  ")
         self._build_convergence_tab(convergence_tab)
         self._build_departures_tab(departure_tab)
+        self._build_tracks_tab(tracks_tab)
         self._build_compare_tab(compare_tab)
         self._set_pill(self.pill_excel, "idle", "aucun fichier")
         self._set_pill(self.pill_sncf, "idle", "en attente")
@@ -1270,6 +1387,201 @@ class App(tk.Tk):
         ttk.Label(footer, textvariable=self.status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
         ttk.Label(footer, text="Alerte T−5 min sur horaires planifiés · « Écart estimé » tient compte des retards connus", style="BgMuted.TLabel").pack(side="right")
 
+    # -- Onglet Occupation des voies ----------------------------------------
+    TRACK_ROW_H = 58
+    TRACK_AXIS_H = 30
+    TRACK_ZOOMS = (2, 3, 4, 6, 8, 12)
+
+    def _build_tracks_tab(self, content):
+        bar = ttk.Frame(content, style="Card.TFrame", padding=(14, 9))
+        bar.pack(fill="x", pady=(0, 10))
+        ttk.Label(bar, text="Occupation théorique des voies", style="Section.TLabel").pack(side="left")
+        ttk.Label(bar, text="  de l’arrivée au départ, d’après le programme Excel", style="Muted.TLabel").pack(side="left")
+        ttk.Button(bar, text="Maintenant", style="Secondary.TButton", command=self._scroll_tracks_to_now).pack(side="right")
+        ttk.Button(bar, text="＋", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(1)).pack(side="right", padx=(4, 10))
+        ttk.Button(bar, text="－", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(-1)).pack(side="right")
+        ttk.Label(bar, text="Zoom", style="Muted.TLabel").pack(side="right", padx=(0, 6))
+
+        card = ttk.Frame(content, style="Card.TFrame", padding=(10, 10, 10, 6))
+        card.pack(fill="both", expand=True)
+        legend = tk.Frame(card, bg=C_CARD)
+        legend.pack(fill="x", pady=(0, 6))
+        for color, outline, text in (
+            ("#DBEAFE", C_ACCENT, "Séjour à quai (arrivée → départ)"),
+            ("#FEE2E2", C_DANGER, "Voie déjà occupée (chevauchement)"),
+            ("#0F766E", "#0F766E", "Arrivée seule (terminus)"),
+            ("#7C3AED", "#7C3AED", "Départ seul (origine Reims)"),
+        ):
+            swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
+            swatch.create_rectangle(1, 1, 17, 11, fill=color, outline=outline)
+            swatch.pack(side="left", padx=(0, 4))
+            tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
+
+        area = tk.Frame(card, bg=C_CARD)
+        area.pack(fill="both", expand=True)
+        height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(TRACKS) + 2
+        self.track_labels = tk.Canvas(area, width=64, height=height, bg=C_CARD, highlightthickness=0)
+        self.track_labels.pack(side="left", fill="y")
+        self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
+        self.track_canvas.pack(side="top", fill="both", expand=True)
+        scroll = ttk.Scrollbar(card, orient="horizontal", command=self.track_canvas.xview)
+        scroll.pack(fill="x")
+        self.track_canvas.configure(xscrollcommand=scroll.set)
+        self.track_canvas.bind("<MouseWheel>", self._tracks_wheel)
+        self.track_canvas.bind("<Shift-MouseWheel>", self._tracks_wheel)
+        self.track_canvas.bind("<Control-MouseWheel>", lambda e: self._zoom_tracks(1 if e.delta > 0 else -1))
+        self.track_info = tk.StringVar(value="Chargez un programme Excel pour afficher l’occupation des voies.")
+        ttk.Label(card, textvariable=self.track_info, style="Muted.TLabel").pack(fill="x", pady=(6, 0))
+        self._render_tracks()
+
+    def _tracks_wheel(self, event):
+        self.track_canvas.xview_scroll(-1 if event.delta > 0 else 1, "units")
+
+    def _zoom_tracks(self, step):
+        zooms = self.TRACK_ZOOMS
+        index = zooms.index(self.track_zoom) if self.track_zoom in zooms else 3
+        new = zooms[max(0, min(len(zooms) - 1, index + step))]
+        if new != self.track_zoom:
+            self.track_zoom = new
+            self._render_tracks(scroll_to_now=True)
+
+    def _track_range(self):
+        starts = [o["start"] for o in self.occupations]
+        ends = [o["end"] for o in self.occupations]
+        first = int(min(starts) // 60) * 60
+        last = int(-(-max(ends) // 60)) * 60
+        return first, max(last, first + 60)
+
+    def _scroll_tracks_to_now(self):
+        if not self.occupations:
+            return
+        first, last = self._track_range()
+        now = datetime.now()
+        minute = now.hour * 60 + now.minute
+        if minute < first and minute + 1440 <= last:
+            minute += 1440
+        width = max(1, (last - first) * self.track_zoom)
+        visible = max(1, self.track_canvas.winfo_width())
+        target = (minute - first) * self.track_zoom - visible / 3
+        self.track_canvas.xview_moveto(max(0.0, min(1.0, target / width)))
+
+    def _render_tracks(self, scroll_to_now=False):
+        labels, canvas = self.track_labels, self.track_canvas
+        labels.delete("all")
+        canvas.delete("all")
+        tracks = sorted(TRACKS)
+        top, row_h, zoom = self.TRACK_AXIS_H, self.TRACK_ROW_H, self.track_zoom
+        for i, track in enumerate(tracks):
+            y = top + i * row_h
+            labels.create_rectangle(0, y + 4, 58, y + row_h - 4, fill="#F1F5F9", outline=C_BORDER)
+            labels.create_text(29, y + row_h / 2, text=f"Voie {track}", fill=C_TEXT, font=("Segoe UI", 10, "bold"))
+        if not self.occupations:
+            canvas.configure(scrollregion=(0, 0, 1, 1))
+            canvas.create_text(20, top + row_h * 2, anchor="w", fill=C_MUTED, font=("Segoe UI", 10),
+                               text="Aucune occupation de voie : chargez un programme Excel.")
+            return
+        first, last = self._track_range()
+        width = (last - first) * zoom
+
+        def x(minutes):
+            return (minutes - first) * zoom
+
+        # Mise en page : les trains qui se toucheraient (numéros compris) sont
+        # dessinés l'un sous l'autre ; une voie très chargée s'agrandit.
+        label_font = tkfont.Font(family="Segoe UI", size=9, weight="bold")
+        self.track_items = {}
+        layouts, y = [], top
+        for track in tracks:
+            items = [o for o in self.occupations if o["track"] == track]
+            placed, count = layout_track(items, first, zoom, label_font.measure)
+            h = max(row_h, count * 22 + 12)
+            layouts.append((track, y, h, placed, count))
+            y += h
+        height = y
+        canvas.configure(scrollregion=(0, 0, width + 60, height + 2))
+        labels.delete("all")
+        labels.configure(height=height + 2)
+        canvas.configure(height=height + 2)
+        for track, ty, h, _placed, _count in layouts:
+            labels.create_rectangle(0, ty + 4, 58, ty + h - 4, fill="#F1F5F9", outline=C_BORDER)
+            labels.create_text(29, ty + h / 2, text=f"Voie {track}", fill=C_TEXT, font=("Segoe UI", 10, "bold"))
+            canvas.create_line(0, ty, width + 60, ty, fill=C_BORDER)
+        canvas.create_line(0, height, width + 60, height, fill=C_BORDER)
+        # Lignes de voie et graduations (toutes les heures, et 15 min si la place le permet).
+        step = 15 if zoom >= 4 else 30
+        for minute in range(first, last + 1, step):
+            major = minute % 60 == 0
+            canvas.create_line(x(minute), top - (8 if major else 4), x(minute), height,
+                               fill="#CBD5E1" if major else "#EEF2F7")
+            if major or zoom >= 6:
+                canvas.create_text(x(minute) + 3, 12, anchor="w", text=clock_text(minute),
+                                   fill=C_TEXT if major else C_MUTED,
+                                   font=("Segoe UI", 9, "bold" if major else "normal"))
+
+        for track, ty, h, placed, count in layouts:
+            lane_h = (h - 12) / count
+            for p in placed:
+                o = p["item"]
+                ya = ty + 6 + p["lane"] * lane_h + 1
+                yb = ya + lane_h - 2
+                ym = (ya + yb) / 2
+                xa = x(o["start"])
+                tag = f"occ{id(o)}"
+                self.track_items[tag] = o
+                if o["kind"] == "sejour":
+                    xb = max(xa + 3, x(o["end"]))
+                    fill, outline = ("#FEE2E2", C_DANGER) if o["conflict"] else ("#DBEAFE", C_ACCENT)
+                    color = C_DANGER if o["conflict"] else C_ACCENT_DARK
+                    canvas.create_rectangle(xa, ya, xb, yb, fill=fill, outline=outline, width=1.5, tags=(tag,))
+                    if p["inside"]:
+                        canvas.create_text((xa + xb) / 2, ym, text=o["train"], fill=color, font=label_font, tags=(tag,))
+                    else:
+                        canvas.create_text(xb + 3, ym, anchor="w", text=o["train"], fill=color, font=label_font, tags=(tag,))
+                else:
+                    color = C_DANGER if o["conflict"] else "#0F766E" if o["kind"] == "arrivee" else "#7C3AED"
+                    canvas.create_rectangle(xa - 2, ya, xa + 2, yb, fill=color, outline=color, tags=(tag,))
+                    if o["kind"] == "arrivee":
+                        canvas.create_text(xa + 5, ym, anchor="w", text=track_label(o), fill=color, font=label_font, tags=(tag,))
+                    else:
+                        canvas.create_text(xa - 5, ym, anchor="e", text=track_label(o), fill=color, font=label_font, tags=(tag,))
+                canvas.tag_bind(tag, "<Enter>", lambda _e, t=tag: self._show_track_item(t))
+                canvas.tag_bind(tag, "<Button-1>", lambda _e, t=tag: self._show_track_item(t))
+
+        self._track_geometry = (first, last, height)
+        self._draw_track_now()
+        overlaps = sum(1 for o in self.occupations if o["conflict"])
+        self.track_info.set(
+            f"{len(self.occupations)} train(s) sur {len(tracks)} voies · "
+            + (f"{overlaps} occupation(s) en chevauchement (en rouge)" if overlaps else "aucun chevauchement")
+            + " · survolez un train pour le détail · molette : défiler, Ctrl + molette : zoom")
+        if scroll_to_now:
+            self.after(50, self._scroll_tracks_to_now)
+
+    def _draw_track_now(self):
+        """Trait rouge « maintenant » (redessiné seul, toutes les 10 s)."""
+        canvas = getattr(self, "track_canvas", None)
+        geometry = getattr(self, "_track_geometry", None)
+        if canvas is None or not geometry or not self.occupations:
+            return
+        canvas.delete("now")
+        if self.schedule_date != date.today():
+            return
+        first, last, height = geometry
+        top, zoom = self.TRACK_AXIS_H, self.track_zoom
+        now = datetime.now()
+        minute = now.hour * 60 + now.minute + now.second / 60
+        if minute < first and minute + 1440 <= last:
+            minute += 1440
+        if first <= minute <= last:
+            xn = (minute - first) * zoom
+            canvas.create_line(xn, top - 10, xn, height, fill=C_DANGER, width=2, dash=(6, 3), tags=("now",))
+            canvas.create_text(xn + 4, top - 6, anchor="w", text="maintenant", fill=C_DANGER, font=("Segoe UI", 8, "bold"), tags=("now",))
+
+    def _show_track_item(self, tag):
+        o = self.track_items.get(tag)
+        if o:
+            self.track_info.set(track_occupation_text(o))
+
     def _open_user_manual(self):
         dlg = tk.Toplevel(self)
         dlg.title("Mode d’emploi — Logi Reims")
@@ -1294,16 +1606,17 @@ class App(tk.Tk):
         manual.tag_configure("body", font=("Segoe UI", 10), foreground="#24364B", lmargin1=4, lmargin2=4, spacing3=5)
 
         sections = [
-            ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct et Convergences. Le programme de départs est relu automatiquement toutes les 10 secondes."),
+            ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
-            ("4. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
-            ("5. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
-            ("6. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
-            (f"7. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
-            (f"8. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Supprimé » (train annoncé supprimé), « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
-            (f"9. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (avec TrainTracker24, un double-clic dans la comparaison ouvre la page du train) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
-            ("10. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
+            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Les retards ne sont pas pris en compte : c’est le programme théorique."),
+            ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
+            ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
+            ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
+            (f"8. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
+            (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Supprimé » (train annoncé supprimé), « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
+            (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (avec TrainTracker24, un double-clic dans la comparaison ouvre la page du train) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
+            ("11. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
         ]
         for title, body in sections:
             manual.insert("end", title + "\n", "title")
@@ -1631,14 +1944,16 @@ class App(tk.Tk):
 
     def _reload_workbook(self):
         try:
-            self.schedule_date, self.arrivals, self.departures, skipped = workbook_schedule(self.file_path, self.departure_settings["columns"])
+            skipped = self._load_schedule(self.file_path)
             self.convergence_error = None
         except Exception as exc:
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
+            self.occupations = []
             self.convergence_error = str(exc)
         self.alerted.clear()
         self._analyze(skipped)
         self._refresh_departures()
+        self._render_tracks()
 
     def _departure_context(self, event):
         row = self.departure_tree.identify_row(event.y)
@@ -1918,6 +2233,7 @@ class App(tk.Tk):
         self.departure_refresh_timer = None
         if self.file_path:
             self._refresh_departures()
+            self._draw_track_now()
             self.departure_refresh_timer = self.after(10000, self._poll_departures)
 
     def _poll_live_data(self):
@@ -2159,12 +2475,13 @@ class App(tk.Tk):
         if not path:
             return
         try:
-            self.schedule_date, self.arrivals, self.departures, skipped = workbook_schedule(path, self.departure_settings["columns"])
+            skipped = self._load_schedule(path)
         except Exception as exc:
             if Path(path).suffix.lower() not in (".xlsx", ".xlsm"):
                 messagebox.showerror("Lecture du classeur impossible", str(exc))
                 return
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
+            self.occupations = []
             self.convergence_error = str(exc)
         else:
             self.convergence_error = None
@@ -2182,6 +2499,7 @@ class App(tk.Tk):
         self.departure_alerted.clear()
         self._analyze(skipped)
         self._refresh_departures()
+        self._render_tracks(scroll_to_now=True)
         if self.departure_refresh_timer:
             try:
                 self.after_cancel(self.departure_refresh_timer)
@@ -2195,6 +2513,14 @@ class App(tk.Tk):
                 pass
         self.live_timer = None
         self._poll_live_data()
+
+    def _load_schedule(self, path):
+        """Lit le programme (convergences + occupation des voies) ; renvoie le
+        nombre de lignes ignorées."""
+        data = workbook_schedule_full(path, self.departure_settings["columns"])
+        self.schedule_date, self.arrivals, self.departures = data["date"], data["arrivals"], data["departures"]
+        self.occupations = track_occupations(data["occupations"])
+        return data["skipped"]
 
     def reanalyze(self):
         if self.arrivals or self.departures:

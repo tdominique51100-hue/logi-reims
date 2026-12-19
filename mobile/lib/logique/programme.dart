@@ -124,7 +124,8 @@ String texteCellule(Object? valeur) {
 /// Heure en minutes depuis minuit (fraction de jour Excel, date-heure ou « 8:45 »).
 double? parseClock(Object? valeur) {
   if (valeur is DateExcel) return valeur.minutes;
-  if (valeur is double) return (valeur % 1) * 24 * 60;
+  // Arrondi à la seconde, comme Excel et openpyxl (évite 475,9999… pour 7:56).
+  if (valeur is double) return ((valeur % 1) * 86400).round() / 60;
   if (valeur is int) return 0;
   final m = RegExp(r'^(\d{1,2})[:hH](\d{2})(?::(\d{2}))?$')
       .firstMatch(texteCellule(valeur));
@@ -217,12 +218,36 @@ class Programme {
     required this.departs,
     required this.lignesIgnorees,
     required this.listeDeparts,
+    this.lignesVoies = const [],
   });
   final DateTime? date;
   final List<Circulation> arrivees;
   final List<Circulation> departs;
   final int lignesIgnorees;
   final List<DepartProgramme> listeDeparts;
+
+  /// Une ligne par train et par voie (heures d'arrivée et de départ), sans
+  /// filtre de zone : sert à l'onglet « Voies ».
+  final List<LigneVoie> lignesVoies;
+}
+
+/// Train sur une voie, tel qu'écrit dans le programme (une des deux heures
+/// peut manquer).
+class LigneVoie {
+  const LigneVoie({
+    required this.train,
+    required this.voie,
+    this.arrivee,
+    this.depart,
+    this.origine = '',
+    this.terminus = '',
+  });
+  final String train;
+  final String voie;
+  final double? arrivee; // minutes depuis minuit
+  final double? depart;
+  final String origine;
+  final String terminus;
 }
 
 class ErreurProgramme implements Exception {
@@ -270,6 +295,8 @@ Programme lireProgramme(Uint8List octets) {
 
   final arrivees = <Circulation>[], departs = <Circulation>[];
   final liste = <DepartProgramme>[];
+  final lignesVoies = <LigneVoie>[];
+  final vusVoies = <String>{};
   var ignorees = 0;
   const entetes = {
     'marche',
@@ -316,6 +343,20 @@ Programme lireProgramme(Uint8List octets) {
         continue;
       }
       final parite = train.$2 % 2 == 0 ? 'P' : 'I';
+      final hArr = parseClock(v('arrivee')), hDep = parseClock(v('depart'));
+      if ((hArr != null || hDep != null) &&
+          vusVoies.add('${train.$1}|$voie|$hArr|$hDep')) {
+        lignesVoies.add(
+          LigneVoie(
+            train: train.$1,
+            voie: voie,
+            arrivee: hArr,
+            depart: hDep,
+            origine: texteCellule(v('origine')).trim(),
+            terminus: texteCellule(v('terminus')).trim(),
+          ),
+        );
+      }
       for (final (brut, estArrivee) in [
         (v('arrivee'), true),
         (v('depart'), false),
@@ -422,6 +463,7 @@ Programme lireProgramme(Uint8List octets) {
     departs: departs,
     lignesIgnorees: ignorees,
     listeDeparts: liste,
+    lignesVoies: lignesVoies,
   );
 }
 

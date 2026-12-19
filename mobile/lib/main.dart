@@ -11,6 +11,7 @@ import 'ecrans/comparaison.dart';
 import 'ecrans/convergences.dart';
 import 'ecrans/departs.dart';
 import 'ecrans/reglages.dart';
+import 'ecrans/voies.dart';
 import 'etat.dart';
 import 'logique/traintracker.dart';
 
@@ -274,6 +275,7 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                       children: [
                         EcranDeparts(etat: etat, charger: _charger),
                         EcranConvergences(etat: etat),
+                        EcranVoies(etat: etat),
                         EcranComparaison(etat: etat),
                       ],
                     ),
@@ -299,6 +301,17 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                       child: const Icon(Icons.compare_arrows),
                     ),
                     label: 'Convergences',
+                  ),
+                  NavigationDestination(
+                    icon: Badge(
+                      isLabelVisible: etat.occupations.any((o) => o.conflit),
+                      backgroundColor: cRouge,
+                      label: Text(
+                        '${etat.occupations.where((o) => o.conflit).length}',
+                      ),
+                      child: const Icon(Icons.view_timeline_outlined),
+                    ),
+                    label: 'Voies',
                   ),
                   NavigationDestination(
                     icon: Badge(

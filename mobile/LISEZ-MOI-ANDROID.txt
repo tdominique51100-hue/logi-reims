@@ -54,6 +54,12 @@ revient à « Garder actif » (les alarmes restent programmées).
   votre saisie), voie. Touchez un départ pour saisir un retard, changer la voie,
   annuler ou rétablir le train, ou ouvrir sa page TrainTracker24.
 - Convergences : paires arrivée / départ à examiner ; écart réglable avec − et +.
+- Voies : une ligne par voie (A à G), l'heure de gauche à droite. Chaque train qui a
+  une arrivée et un départ occupe sa voie de l'une à l'autre (barre bleue) : durée
+  d'occupation théorique du programme. Un train qui n'a qu'une arrivée (terminus) ou
+  qu'un départ (origine Reims) est marqué par un trait à son heure. En rouge : deux
+  trains prévus sur la même voie en même temps. Touchez un train pour son détail ;
+  loupes − et + pour zoomer, « Maintenant » pour revenir à l'heure actuelle.
 - Comparaison : programme Excel face à TrainTracker24 (heure, voie, terminus, retard,
   train supprimé). Touchez un train pour ouvrir sa page.
 
