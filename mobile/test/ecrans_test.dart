@@ -46,6 +46,7 @@ void main() {
       alarmes: alarmes,
       horloge: () => DateTime(2026, 12, 2, 8, 30),
       source: (uic, now) async => lireTableau([releve], now),
+      verifierMiseAJour: () async => null,
     );
     await tester.runAsync(etat.demarrer);
     addTearDown(etat.dispose);

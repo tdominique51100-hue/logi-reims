@@ -1,0 +1,92 @@
+# Publication d'une nouvelle version de Logi Reims (PC et Android), à lancer
+# à la main : onglet Actions → « Publier une version » → Run workflow (branche
+# main). Fabrique les deux EXE et l'APK, puis crée la page « Releases » vX.Y.Z
+# avec ces fichiers. C'est cette page que Logi Reims consulte pour proposer la
+# mise à jour au démarrage.
+# Avant de lancer : augmenter APP_VERSION (logi_convergences.py), la version
+# de mobile/pubspec.yaml (et son numéro après le « + ») et mobile/lib/version.dart.
+name: Publier une version
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Nouveautés de cette version (affichées dans la fenêtre de mise à jour)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: publication
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Lire et vérifier le numéro de version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pc=$(sed -nE 's/^APP_VERSION = "([0-9.]+)"/\1/p' logi_convergences.py)
+          android=$(sed -nE 's/^version: *([0-9.]+)\+[0-9]+/\1/p' mobile/pubspec.yaml)
+          dart=$(sed -nE "s/^const versionAppli = '([0-9.]+)';/\1/p" mobile/lib/version.dart)
+          echo "PC : $pc · Android : $android / $dart"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Une version se publie depuis la branche main uniquement."; exit 1
+          fi
+          if [ -z "$pc" ] || [ "$pc" != "$android" ] || [ "$pc" != "$dart" ]; then
+            echo "::error::Numéros de version différents entre le PC et Android."; exit 1
+          fi
+          if gh release view "v$pc" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::La version $pc est déjà publiée : augmentez d'abord le numéro de version."; exit 1
+          fi
+          echo "version=$pc" >> "$GITHUB_OUTPUT"
+
+  exe:
+    needs: version
+    uses: ./.github/workflows/fabrication-exe.yml
+
+  apk:
+    needs: version
+    uses: ./.github/workflows/appli-android.yml
+    secrets: inherit
+
+  publier:
+    needs: [version, exe, apk]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Récupérer les fichiers fabriqués
+        uses: actions/download-artifact@v4
+        with:
+          path: paquets
+
+      - name: Créer la page de la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          ls -R paquets
+          if [ -n "$NOTES" ]; then printf '%s\n' "$NOTES" > notes.md; else echo "Nouvelle version de Logi Reims." > notes.md; fi
+          cat >> notes.md <<'FIN'
+
+          **PC** : téléchargez l'EXE de votre version (TrainTracker24 ou Complet / Carto Tchoo), fermez Logi Reims et remplacez l'ancien fichier par le nouveau.
+          **Android** : téléchargez Logi_Reims_Android.apk sur le téléphone et ouvrez-le : il s'installe par-dessus l'ancienne version.
+          FIN
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Logi Reims $VERSION" --notes-file notes.md \
+            paquets/Logi_Reims_TrainTracker_Portable/Logi_Reims_TrainTracker_Portable.exe \
+            paquets/Logi_Reims_Complet_Portable/Logi_Reims_Complet_Portable.exe \
+            paquets/Logi_Reims_Android/Logi_Reims_Android.apk \
+            paquets/Logi_Reims_TrainTracker_Portable/Notice_Logi_Reims_TrainTracker.pdf \
+            paquets/Logi_Reims_Complet_Portable/Notice_Logi_Reims.pdf \
+            paquets/Logi_Reims_Android/LISEZ-MOI-ANDROID.txt

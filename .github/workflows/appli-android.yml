@@ -9,6 +9,8 @@ on:
       - 'mobile/**'
       - '.github/workflows/appli-android.yml'
   workflow_dispatch:
+  # Appelée aussi par « Publier une version » (publication.yml).
+  workflow_call:
 
 permissions:
   contents: read

@@ -12,6 +12,12 @@ INSTALLER L'APPLI (première fois)
 5. Ouvrez Logi Reims et AUTORISEZ LES NOTIFICATIONS (sinon aucune alarme).
 
 METTRE À JOUR
+Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée.
+Si oui, un bandeau bleu « Version X disponible » s'affiche : touchez « Télécharger »,
+puis ouvrez le fichier téléchargé (la première fois, Android peut demander
+d'autoriser votre navigateur, par exemple Chrome, à installer des applis : acceptez).
+Réglages (roue dentée) → « Rechercher une mise à jour » pour vérifier à tout moment ;
+l'option « Vérifier les mises à jour au démarrage » peut être désactivée.
 Ouvrez simplement le nouvel APK : il s'installe par-dessus l'ancien, en gardant
 le programme chargé et les réglages (l'appli est signée avec une clé fixe).
 Exception : si vous aviez une version d'avant la clé fixe, désinstallez-la une

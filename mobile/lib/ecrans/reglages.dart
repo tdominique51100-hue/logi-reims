@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 
 import '../etat.dart';
+import '../logique/mises_a_jour.dart';
 import '../logique/traintracker.dart';
+import '../version.dart';
 import 'commun.dart';
 
 class EcranReglages extends StatelessWidget {
@@ -71,6 +73,50 @@ class EcranReglages extends StatelessWidget {
               leading: const Icon(Icons.open_in_new),
               title: const Text('Ouvrir la gare sur TrainTracker24'),
               onTap: () => ouvrirPage(context, urlGare(etat.uic)),
+            ),
+            const _Titre('Mises à jour'),
+            SwitchListTile(
+              title: const Text('Vérifier les mises à jour au démarrage'),
+              subtitle: const Text(
+                'Regarde sur GitHub si une version plus récente de Logi Reims est publiée.',
+              ),
+              value: etat.verifMajDemarrage,
+              onChanged: etat.changerVerifMaj,
+            ),
+            ListTile(
+              leading: const Icon(Icons.system_update_outlined),
+              title: const Text('Rechercher une mise à jour'),
+              subtitle: const Text('Version installée : $versionAppli'),
+              onTap: () async {
+                final message = await etat.verifierMiseAJour();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(message)));
+                }
+              },
+            ),
+            if (etat.miseAJour != null)
+              ListTile(
+                leading: const Icon(Icons.download, color: cBleu),
+                title: Text(
+                  'Télécharger la version ${etat.miseAJour!.version}',
+                  style: const TextStyle(
+                    color: cBleu,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  etat.miseAJour!.notes.isEmpty
+                      ? 'Ouvrez le fichier téléchargé : il s\'installe par-dessus l\'ancienne version.'
+                      : etat.miseAJour!.notes,
+                ),
+                onTap: () =>
+                    ouvrirPage(context, etat.miseAJour!.telechargement),
+              ),
+            ListTile(
+              leading: const Icon(Icons.open_in_new),
+              title: const Text('Voir toutes les versions publiées'),
+              onTap: () => ouvrirPage(context, urlPagePublications),
             ),
             const _Titre('Mode d\'emploi'),
             const _Aide(),
@@ -151,27 +197,41 @@ class _Aide extends StatelessWidget {
           'Réglez l\'écart maximal avec − et +. L\'alerte sonne 5 min avant l\'arrivée prévue.',
     ),
     (
-      '4. Comparaison',
+      '4. Voies',
+      'Une ligne par voie (A à G), l\'heure de gauche à droite. Un train qui a une arrivée et un départ occupe '
+          'sa voie de l\'une à l\'autre (barre bleue) : c\'est l\'occupation théorique du programme. Un train qui n\'a '
+          'qu\'une arrivée ou qu\'un départ est marqué par un trait à son heure. En rouge : deux trains sur la même '
+          'voie en même temps. Touchez un train pour son détail ; loupes pour zoomer, « Maintenant » pour l\'heure actuelle.',
+    ),
+    (
+      '5. Comparaison',
       'Chaque train du programme face au même train sur TrainTracker24 : heure, voie, terminus ou origine, '
           'retard, suppression. Les trains passés sont retirés. Appuyez sur un train pour ouvrir sa page.',
     ),
     (
-      '5. Alarmes et acquittement',
+      '6. Alarmes et acquittement',
       'Une alarme sonne (son d\'alarme répété) et s\'affiche en plein écran rouge. Appuyez sur ACQUITTER, '
           'dans l\'appli ou directement sur la notification, téléphone verrouillé. Faites un essai depuis cet écran.',
     ),
     (
-      '6. Pour des alarmes fiables',
+      '7. Pour des alarmes fiables',
       'Laissez les notifications autorisées. Dans les paramètres Android de l\'appli, mettez la batterie sur '
           '« Non restreinte » (ou désactivez l\'optimisation de la batterie) : sinon certains téléphones retardent '
           'les alarmes. Le son d\'alarme passe même en mode silencieux, sauf si « Ne pas déranger » bloque les alarmes. '
           'Hors appli, les retards ne sont plus relevés : les alarmes gardent les derniers retards connus.',
     ),
     (
-      '7. Limites',
+      '8. Limites',
       'TrainTracker24 est une source publique indicative et ne donne pas la cause des retards. L\'analyse des '
           'convergences repose sur le planning Excel : elle ne lit ni les itinéraires ni le PAI et ne remplace pas '
           'les consignes de sécurité.',
+    ),
+    (
+      '9. Mises à jour',
+      'Au démarrage, l\'appli regarde si une version plus récente est publiée : un bandeau bleu propose alors de la '
+          'télécharger. Ouvrez le fichier téléchargé (Android peut demander d\'autoriser votre navigateur à installer '
+          'des applis) : il s\'installe par-dessus l\'ancienne version, programme et réglages conservés. '
+          '« Rechercher une mise à jour » ci-dessus pour vérifier à tout moment.',
     ),
   ];
 

@@ -38,6 +38,13 @@ except ImportError:
 MATRIX_P = {("B", "C"), ("B", "D"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
 MATRIX_I = {("B", "A"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
 TRACKS = set("ABCDEFG")
+
+# Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
+# vérifié par les tests). À augmenter avant chaque publication.
+APP_VERSION = "1.1.0"
+# Les versions sont publiées sur la page « Releases » du dépôt GitHub (public).
+RELEASES_API = "https://api.github.com/repos/tdominique51100-hue/logi-reims/releases/latest"
+RELEASES_PAGE = "https://github.com/tdominique51100-hue/logi-reims/releases/latest"
 ALERT_LEAD_MINUTES = 5
 ZONE_ALIASES = {
     "Zone 1": ("dijon", "culmont", "sedan", "charleville", "laon", "st dizier", "saint dizier"),
@@ -325,6 +332,45 @@ def workbook_schedule_full(path, config=None):
     if not arrivals and not departures:
         raise ValueError("Aucune circulation exploitable trouvée. Le fichier doit contenir les colonnes Marche, Arrivée, Départ, Voie, Origine et Terminus, avec des destinations classées en zone 1 ou zone 2.")
     return {"date": schedule_date, "arrivals": arrivals, "departures": departures, "skipped": skipped, "occupations": occupations}
+
+
+def parse_version(text):
+    """« v1.2.3 » ou « 1.2.3 » → (1, 2, 3) ; None si ce n'est pas un numéro de version."""
+    m = re.fullmatch(r"v?(\d+)\.(\d+)(?:\.(\d+))?", str(text or "").strip())
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+
+
+def newer_release(release, current, asset_name):
+    """Si la publication GitHub « release » est plus récente que « current »,
+    renvoie {version, notes, page, download} (download : lien direct du fichier
+    « asset_name », ou la page de la publication s'il manque). Sinon None."""
+    if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+        return None
+    latest, mine = parse_version(release.get("tag_name")), parse_version(current)
+    if latest is None or mine is None or latest <= mine:
+        return None
+    page = release.get("html_url") or RELEASES_PAGE
+    download = next((a.get("browser_download_url") for a in release.get("assets") or []
+                     if a.get("name") == asset_name and a.get("browser_download_url")), page)
+    return {"version": ".".join(map(str, latest)), "notes": (release.get("body") or "").strip(),
+            "page": page, "download": download}
+
+
+def update_asset_name():
+    """Nom du fichier à télécharger pour cette version du logiciel."""
+    return "Logi_Reims_TrainTracker_Portable.exe" if SOURCE_KEY == "tt24" else "Logi_Reims_Complet_Portable.exe"
+
+
+def check_for_update(current=APP_VERSION):
+    """Interroge GitHub. Renvoie (mise à jour ou None, None) ou (None, cause de l'échec)."""
+    data, error = http_get_json(RELEASES_API, headers={"Accept": "application/vnd.github+json", "User-Agent": "LogiReims"}, timeout=10)
+    if error:
+        if "404" in str(error):  # aucune version publiée pour l'instant
+            return None, None
+        return None, error
+    return newer_release(data, current, update_asset_name()), None
 
 
 def track_occupation_text(o):
@@ -1120,7 +1166,7 @@ C_GREY = "#94A3B8"
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title(f"Logi Reims — départs, convergences et {SRC_NAME}")
+        self.title(f"Logi Reims {APP_VERSION} — départs, convergences et {SRC_NAME}")
         self.geometry("1440x880")
         self.minsize(1120, 700)
         self.configure(bg=C_BG)
@@ -1163,6 +1209,7 @@ class App(tk.Tk):
         # Appui depuis une autre fenêtre : traité dans le fil de l'interface.
         self.global_ack = GlobalAckKeys(lambda: self.after(0, self._close_alarm_popups))
         self.sound_file = self.departure_settings.get("sound_file")
+        self.check_updates = tk.BooleanVar(value=self.departure_settings.get("check_updates", True))
         self.max_gap = tk.StringVar(value="5")
         self.status = tk.StringVar(value="Sélectionnez le programme Excel du jour.")
         self.stat_conflicts = tk.StringVar(value="—")
@@ -1193,6 +1240,62 @@ class App(tk.Tk):
         self.after(1000, self._monitor)
         self._tick_clock()
         self.after(1500, self._poll_tchoo)
+        if self.check_updates.get():
+            self.after(5000, lambda: self._check_update(quiet=True))
+
+    # -- Mises à jour ------------------------------------------------------
+    def _check_update(self, quiet=False):
+        """Cherche une version plus récente sur GitHub (en arrière-plan).
+        quiet : au démarrage, ne rien afficher s'il n'y a rien de neuf ou si
+        le réseau ne répond pas."""
+        def fetch():
+            update, error = check_for_update()
+            self.after(0, self._show_update_result, update, error, quiet)
+        threading.Thread(target=fetch, daemon=True).start()
+
+    def _show_update_result(self, update, error, quiet):
+        if update:
+            self._show_update_dialog(update)
+        elif quiet:
+            return
+        elif error:
+            messagebox.showwarning("Mise à jour", f"Impossible de vérifier les mises à jour : {error}.\n\nVous pouvez aussi regarder la page : {RELEASES_PAGE}")
+        else:
+            messagebox.showinfo("Mise à jour", f"Vous avez la dernière version de Logi Reims ({APP_VERSION}).")
+
+    def _show_update_dialog(self, update):
+        dlg = tk.Toplevel(self)
+        dlg.title("Mise à jour disponible")
+        dlg.configure(bg=C_BG)
+        dlg.transient(self)
+        dlg.resizable(False, False)
+        body = ttk.Frame(dlg, style="Main.TFrame", padding=(22, 18, 22, 14))
+        body.pack(fill="both", expand=True)
+        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=("Segoe UI", 14, "bold")).pack(anchor="w")
+        ttk.Label(body, text=f"Vous utilisez la version {APP_VERSION}.", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 10))
+        if update["notes"]:
+            notes = update["notes"] if len(update["notes"]) < 900 else update["notes"][:900] + "…"
+            ttk.Label(body, text=notes, wraplength=520, justify="left", style="BgMuted.TLabel").pack(anchor="w", pady=(0, 10))
+        ttk.Label(body, wraplength=520, justify="left", style="BgMuted.TLabel", text=(
+            "« Télécharger » ouvre le téléchargement du nouvel EXE dans votre navigateur. "
+            "Fermez ensuite Logi Reims, remplacez l’ancien fichier EXE par le nouveau "
+            "(même dossier, même nom) et relancez-le. Vos réglages sont conservés.")).pack(anchor="w")
+        buttons = ttk.Frame(body, style="Main.TFrame")
+        buttons.pack(fill="x", pady=(16, 0))
+
+        def download():
+            webbrowser.open(update["download"], new=2)
+            dlg.destroy()
+        ttk.Button(buttons, text="Télécharger", style="Primary.TButton", command=download).pack(side="right")
+        ttk.Button(buttons, text="Plus tard", style="Secondary.TButton", command=dlg.destroy).pack(side="right", padx=(0, 8))
+        ttk.Button(buttons, text="Voir la page", style="Secondary.TButton", command=lambda: webbrowser.open(update["page"], new=2)).pack(side="left")
+        # Au centre de la fenêtre de Logi Reims.
+        dlg.update_idletasks()
+        x = self.winfo_rootx() + (self.winfo_width() - dlg.winfo_reqwidth()) // 2
+        y = self.winfo_rooty() + (self.winfo_height() - dlg.winfo_reqheight()) // 3
+        dlg.geometry(f"+{max(0, x)}+{max(0, y)}")
+        dlg.lift()
+        dlg.focus_force()
 
     def _configure_style(self):
         style = ttk.Style(self)
@@ -1243,6 +1346,7 @@ class App(tk.Tk):
             keys.add_radiobutton(label=label, variable=self.var_touche, value=value, command=self._save_departure_settings)
         options.add_cascade(label="Touche d’acquittement", menu=keys)
         options.add_checkbutton(label="Acquitter avec Espace même hors de la fenêtre", variable=self.global_ack_enabled, command=self._save_departure_settings)
+        options.add_checkbutton(label="Vérifier les mises à jour au démarrage", variable=self.check_updates, command=self._save_departure_settings)
         options.add_separator()
         options.add_command(label="Destinations et colonnes Excel…", command=self._open_data_settings)
         options.add_separator()
@@ -1256,6 +1360,9 @@ class App(tk.Tk):
         self.bind_all("<F6>", lambda _event: self._open_tchoo_map())
         help_menu = tk.Menu(menubar, tearoff=0)
         help_menu.add_command(label="Mode d’emploi", command=self._open_user_manual, accelerator="F1")
+        help_menu.add_command(label="Rechercher une mise à jour…", command=self._check_update)
+        help_menu.add_separator()
+        help_menu.add_command(label=f"Version {APP_VERSION}", state="disabled")
         menubar.add_cascade(label="Aide", menu=help_menu)
         self.configure(menu=menubar)
         self.bind_all("<F1>", lambda _event: self._open_user_manual())
@@ -1617,6 +1724,7 @@ class App(tk.Tk):
             (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Supprimé » (train annoncé supprimé), « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
             (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (avec TrainTracker24, un double-clic dans la comparaison ouvre la page du train) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
             ("11. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
+            ("12. Mises à jour", f"Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée (option « Vérifier les mises à jour au démarrage » du menu Options). Si c’est le cas, une fenêtre propose de la télécharger : fermez Logi Reims, remplacez l’ancien fichier EXE par le nouveau et relancez-le ; vos réglages sont conservés. Menu Aide › « Rechercher une mise à jour… » pour vérifier à tout moment. Version installée : {APP_VERSION}. Sur un poste d’entreprise, la vérification peut être bloquée par le réseau : rien ne s’affiche alors au démarrage."),
         ]
         for title, body in sections:
             manual.insert("end", title + "\n", "title")
@@ -1835,7 +1943,7 @@ class App(tk.Tk):
 
     def _save_departure_settings(self):
         try:
-            self.departure_settings.update({"delays": self.manual_delays, "tracks": self.track_changes, "cancelled": sorted(self.cancelled), "destinations": self.destinations_by_zone, "sound": self.type_son.get(), "ack_key": self.var_touche.get(), "global_ack": self.global_ack_enabled.get(), "sound_file": self.sound_file})
+            self.departure_settings.update({"delays": self.manual_delays, "tracks": self.track_changes, "cancelled": sorted(self.cancelled), "destinations": self.destinations_by_zone, "sound": self.type_son.get(), "ack_key": self.var_touche.get(), "global_ack": self.global_ack_enabled.get(), "sound_file": self.sound_file, "check_updates": self.check_updates.get()})
             _settings_path().write_text(json.dumps(self.departure_settings, ensure_ascii=False, indent=2), encoding="utf-8")
         except OSError:
             self.departure_status.set("Impossible d’enregistrer les réglages dans le profil Windows.")

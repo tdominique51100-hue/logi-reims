@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:logi_reims/etat.dart';
+import 'package:logi_reims/logique/mises_a_jour.dart';
 import 'package:logi_reims/logique/traintracker.dart';
 import 'package:logi_reims/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,15 @@ Future<void> main() async {
   final etat = EtatAppli(
     horloge: horloge,
     source: (uic, now) async => lireTableau([releve], now),
+    // ?maj=1.2.0 simule une version plus récente publiée sur GitHub.
+    verifierMiseAJour: () async => params['maj'] == null
+        ? null
+        : MiseAJour(
+            version: params['maj']!,
+            notes: 'Aperçu',
+            page: urlPagePublications,
+            telechargement: urlPagePublications,
+          ),
   );
   await etat.demarrer();
   runApp(AppliLogiReims(etat: etat));

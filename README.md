@@ -12,3 +12,20 @@ onglet **Actions** → « Logi Reims EXE » → dernière exécution → rubriqu
 
 ## Mode d'emploi
 Voir `LISEZ-MOI-SOURCE.txt` et l'aide intégrée au logiciel (touche F1).
+
+## Appli Android
+Dossier `mobile/` (Flutter). L'APK est fabriqué par « Logi Reims Android »
+(onglet **Actions**), voir `mobile/LISEZ-MOI-ANDROID.txt`.
+
+## Publier une nouvelle version (mises à jour automatiques)
+Logi Reims PC et Android consultent au démarrage la dernière version publiée
+sur la page **Releases** du dépôt et proposent de la télécharger.
+
+1. Augmenter le numéro de version, le même partout : `APP_VERSION` dans
+   `logi_convergences.py`, `version:` dans `mobile/pubspec.yaml` (et le
+   nombre après le `+`, qui doit toujours augmenter) et `mobile/lib/version.dart`.
+   Les tests vérifient que les trois sont identiques.
+2. Fusionner ces modifications dans `main`.
+3. Onglet **Actions** → « Publier une version » → **Run workflow** (branche
+   `main`), en écrivant si besoin les nouveautés. Le workflow fabrique les deux
+   EXE et l'APK puis crée la page `vX.Y.Z` avec ces fichiers.
