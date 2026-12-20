@@ -1,12 +1,15 @@
 """Version 1.4.0 : alerte « itinéraire manuel » pour les arrivées sur la voie V,
 et cause du retard affichée avant le nom de la source."""
+import json
 import sys
 from datetime import date, datetime
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE))
+sys.path.insert(0, str(RACINE / "tests"))
 
+import fabriquer_donnees_reutilisation as fabrique  # noqa: E402
 import logi_convergences as lc  # noqa: E402
 
 
@@ -89,3 +92,12 @@ def test_trois_alarmes_sans_chevauchement():                       # Review Focu
         assert haut[3] + haut[1] <= milieu[3] and milieu[3] + milieu[1] <= bas[3]
         assert bas[3] + bas[1] <= sh
     assert set(lc.ALARM_COLORS) == {"departure", "convergence", "voie_v"}
+
+
+# --- Fichier attendu par l'appli Android ---
+
+def test_fichier_attendu_voie_v_a_jour():
+    attendu = json.loads(fabrique.ATTENDU_VOIE_V.read_text(encoding="utf-8"))
+    assert attendu == json.loads(json.dumps(fabrique.calculer_alertes_voie_v(), ensure_ascii=False))
+    assert [a["train"] for a in attendu["sans_saisies"]] == ["839653"]
+    assert [a["train"] for a in attendu["avec_saisies"]] == ["2720", "2721"]
