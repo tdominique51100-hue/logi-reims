@@ -213,3 +213,23 @@ def test_saisies_sur_une_barre_fusionnee():         # Review Focus 5
     assert not q["cancelled"] and "arrivée 839608 annulée" in lc.track_occupation_text(lc.track_occupations([q])[0])
     (t,) = lc.apply_track_entries([b], {}, {dep_key, arr_key})
     assert t["cancelled"]
+
+
+# --- Saisies depuis le tableau (menu du clic droit) ---
+
+def test_saisies_ecrites_sur_toutes_les_lignes_d_une_barre():
+    rows = lc.link_material(lc.workbook_schedule_full(XLSX)["occupations"])
+    (b,) = lc.apply_track_entries([r for r in rows if r["train"] == "839608 → 839256"], {}, set())
+    dep_key, arr_key = lc.occupation_keys(b)
+    assert (dep_key, arr_key) == (b["parts"][0]["key"], b["parts"][1]["key"])
+    assert lc.occupation_keys({"key": "P:5:1", "train": "1"}) == ["P:5:1"]
+    changes = {}
+    lc.set_track_entry(changes, b, "D")
+    assert changes == {dep_key: "D", arr_key: "D"}
+    lc.set_track_entry(changes, b, "F")   # voie du programme : saisie effacée
+    assert changes == {}
+    annules = {dep_key}                   # départ seul annulé dans l'onglet Départs
+    (p,) = lc.apply_track_entries([b], {}, annules)
+    assert lc.toggle_cancelled_entry(annules, p) is True and annules == {dep_key, arr_key}
+    (t,) = lc.apply_track_entries([b], {}, annules)
+    assert lc.toggle_cancelled_entry(annules, t) is False and annules == set()

@@ -754,6 +754,32 @@ def link_material(rows):
     return result
 
 
+def occupation_keys(o):
+    """Clés (feuille:ligne:train) des lignes Excel qu'une barre réunit."""
+    return [part["key"] for part in o.get("parts") or [{"key": o.get("key")}] if part["key"]]
+
+
+def set_track_entry(track_changes, o, track):
+    """Voie choisie dans le tableau : écrite sur toutes les lignes de la barre
+    (effacée si c'est la voie du programme)."""
+    for key in occupation_keys(o):
+        if track == o["planned_track"]:
+            track_changes.pop(key, None)
+        else:
+            track_changes[key] = track
+
+
+def toggle_cancelled_entry(cancelled, o):
+    """Annule toutes les lignes de la barre, ou les rétablit toutes si elle est
+    annulée ; renvoie True si le train est maintenant annulé."""
+    keys = occupation_keys(o)
+    if o.get("cancelled"):
+        cancelled.difference_update(keys)
+        return False
+    cancelled.update(keys)
+    return True
+
+
 def track_rows(occupations):
     """Lignes du tableau d'occupation : A à G, puis les autres voies trouvées
     (ex. « V »), par ordre alphabétique."""
@@ -1826,11 +1852,16 @@ class App(tk.Tk):
             swatch.create_rectangle(1, 1, 17, 11, fill=color, outline=outline)
             swatch.pack(side="left", padx=(0, 4))
             tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
+        swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
+        swatch.create_rectangle(1, 1, 17, 11, fill="#DBEAFE", outline=C_ACCENT, dash="-")
+        swatch.pack(side="left", padx=(0, 4))
+        tk.Label(legend, text=f"Durée estimée ({MATERIAL_DEFAULT_MIN} min)", bg=C_CARD, fg=C_MUTED,
+                 font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
         tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9, "bold")).pack(side="left")
 
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
-        height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(TRACKS) + 2
+        height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(track_rows(self.occupations)) + 2
         self.track_labels = tk.Canvas(area, width=64, height=height, bg=C_CARD, highlightthickness=0)
         self.track_labels.pack(side="left", fill="y")
         self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
@@ -1880,7 +1911,7 @@ class App(tk.Tk):
         labels, canvas = self.track_labels, self.track_canvas
         labels.delete("all")
         canvas.delete("all")
-        tracks = sorted(TRACKS)
+        tracks = track_rows(self.occupations)  # A à G, puis les voies hors plan (ex. V)
         top, row_h, zoom = self.TRACK_AXIS_H, self.TRACK_ROW_H, self.track_zoom
         for i, track in enumerate(tracks):
             y = top + i * row_h
@@ -1949,8 +1980,10 @@ class App(tk.Tk):
                         fill, outline, color = "#FEE2E2", C_DANGER, C_DANGER
                     else:
                         fill, outline, color = "#DBEAFE", C_ACCENT, C_ACCENT_DARK
+                    # Pointillés : train annulé, ou durée estimée (manœuvre de garage sans heure).
+                    # Motif « - » (et non un tuple) : seul rendu fiable à 1,5 px sous Windows et Linux.
                     canvas.create_rectangle(xa, ya, xb, yb, fill=fill, outline=outline, width=1.5,
-                                            dash=(4, 2) if o["cancelled"] else None, tags=(tag,))
+                                            dash="-" if o["cancelled"] or o.get("estimated") else None, tags=(tag,))
                     if p["inside"]:
                         canvas.create_text((xa + xb) / 2, ym, text=track_label(o), fill=color, font=font, tags=(tag,))
                     else:
@@ -2040,30 +2073,26 @@ class App(tk.Tk):
             menu.grab_release()
 
     def _set_train_track(self, o, track):
-        """Voie modifiée à la main, partagée avec l'onglet Départs."""
-        key = o.get("key")
-        if not key:
+        """Voie modifiée à la main, partagée avec l'onglet Départs (sur toutes
+        les lignes Excel de la barre)."""
+        if not occupation_keys(o):
             return
+        set_track_entry(self.track_changes, o, track)
         if track == o["planned_track"]:
-            self.track_changes.pop(key, None)
             message = f"Train {o['train']} remis sur sa voie du programme ({track})."
         else:
-            self.track_changes[key] = track
             message = f"Train {o['train']} déplacé sur la voie {track} (programme : {o['planned_track']})."
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed(message)
 
     def _toggle_train_cancelled(self, o):
-        key = o.get("key")
-        if not key:
+        if not occupation_keys(o):
             return
-        if key in self.cancelled:
-            self.cancelled.discard(key)
-            message = f"Train {o['train']} rétabli."
-        else:
-            self.cancelled.add(key)
+        if toggle_cancelled_entry(self.cancelled, o):
             message = f"Train {o['train']} annulé : sa voie est libérée."
+        else:
+            message = f"Train {o['train']} rétabli."
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed(message)
@@ -2100,7 +2129,7 @@ class App(tk.Tk):
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
-            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
+            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
             ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
