@@ -121,20 +121,35 @@ Constat sur le tuto actuel (`docs/Notice_Logi_Reims.pdf`, 27 pages, fait le
 - plusieurs pages sont à moitié vides et les captures sont petites.
 
 Décidé :
-- un seul tuto (celui de TrainTracker disparaît), refait entièrement à partir
-  de captures du logiciel 1.4.0 au nouveau look, avec la même démonstration
+- deux tutos (celui de TrainTracker disparaît) : un pour le PC, un à part
+  pour le téléphone (choix de l'utilisateur) ;
+- chacun refait entièrement à partir de captures de la 1.4.0 au nouveau
+  look, avec la même démonstration
   figée (2 décembre 2026, 8 h 30, programme et relevé Carto Tchoo d'essai) ;
 - même habillage que le logiciel (bleu nuit, jaune signal, mêmes polices) ;
 - toutes les fonctions de la 1.4.0 ;
 - fait en dernier, une fois la refonte codée.
 
-Proposé (à confirmer) :
+Tuto du PC (proposé, à confirmer) :
 - plan : couverture ; « Logi Reims en une page » ; installer et mettre à
   jour ; prise de poste pas à pas ; un chapitre par onglet (Départs,
   Convergences, Occupation des voies, Comparaison Carto Tchoo) ; corriger un
   train ; les trois alarmes (départ, convergence, voie V) ; réglages ;
   dépannage ; raccourcis ; fiche mémo d'une page à imprimer ;
 - une grande capture annotée par page, un sujet par page, pas de page à
-  moitié vide ;
-- question ouverte : l'appli téléphone dans le même tuto (un chapitre) ou
-  dans un tuto à part.
+  moitié vide.
+
+Tuto du téléphone (proposé, à confirmer) :
+- installer l'APK (autoriser l'installation depuis « Fichiers »), mettre à
+  jour ; charger le programme Excel du jour ; un chapitre par onglet
+  (Départs, Convergences, Voies, Comparaison) ; corriger un train ; les
+  alarmes (départ, convergence, voie V) et l'autorisation des
+  notifications ; réglages ; dépannage ; fiche mémo d'une page ;
+- captures de l'appli elle-même, à la taille d'un téléphone, même
+  démonstration que le PC ;
+- format A4 comme le PC, pour pouvoir l'imprimer.
+
+Noms des fichiers (mon choix) : `Notice_Logi_Reims.pdf` pour le PC (nom
+inchangé) et `Notice_Logi_Reims_Android.pdf` pour le téléphone. Les deux
+sont joints à la publication ; `LISEZ-MOI-ANDROID.txt` reste, en court, et
+renvoie au tuto du téléphone.
