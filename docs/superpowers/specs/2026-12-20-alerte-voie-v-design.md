@@ -1,4 +1,4 @@
-# Version 1.3.1 : alerte voie V et vraie cause du retard
+# Version 1.4.0 (avec la refonte graphique) : alerte voie V et vraie cause du retard
 
 ## Pourquoi
 
@@ -48,7 +48,8 @@ sonne à 08:47.
   cause connue : « Carto Tchoo » comme aujourd'hui. « SNCF Live » et « Saisie
   manuelle » ne changent pas.
 - Aide (section 5 « Alarmes ») mise à jour sur le PC et le téléphone.
-  Version 1.3.1 partout.
+  Pas de version à part : ces deux changements sortent dans la 1.4.0, avec
+  la refonte graphique.
 
 ## Façons de faire envisagées
 
