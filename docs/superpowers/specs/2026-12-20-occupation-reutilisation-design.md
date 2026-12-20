@@ -45,8 +45,8 @@ nombre, type) | Réutilisation (2 cases : texte, heure) | Voie (de la réutilisa
    qui ont la même arrivée (même train, même heure) ou le même départ (même train,
    même heure, matériels accrochés) ne sont pas en conflit. Tout autre recouvrement
    sur la même voie reste signalé en rouge.
-6. **Voies hors A à G** (ex. `V`) : nouvelle ligne en bas du tableau, dans l'ordre
-   d'apparition après G. Les convergences restent limitées à A–G.
+6. **Voies hors A à G** (ex. `V`) : nouvelle ligne en bas du tableau, après G, par
+   ordre alphabétique. Les convergences restent limitées à A–G.
 7. **Détail d'un train** : matériel (« 1 · X76500 ») et colonne Divers en plus.
 8. **Saisies manuelles** (voie modifiée, annulation) : une barre qui réunit deux
    lignes Excel porte leurs deux clés. Depuis l'onglet Voies, un changement de voie
