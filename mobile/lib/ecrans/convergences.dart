@@ -126,9 +126,15 @@ class EcranConvergences extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                Pastille(
-                                  'écart ${c.ecart.round()} min',
-                                  couleur: cOrangeRetard,
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Pastille(
+                                      'écart ${c.ecart.round()} min',
+                                      couleur: cOrangeRetard,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),

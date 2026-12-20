@@ -31,100 +31,115 @@ class _EcranComparaisonState extends State<EcranComparaison> {
               )
               .toList();
     int compte(Niveau n) => r?.lignes.where((l) => l.niveau == n).length ?? 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-          child: Row(
+    // Le haut de l'écran défile avec la liste : rien ne déborde, même sur un
+    // petit écran avec une grande police.
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Expanded(
-                child: Text(
-                  'Écarts et retards uniquement',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: cEncre),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Écarts et retards uniquement',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: cEncre,
+                        ),
+                      ),
+                    ),
+                    Switch(
+                      value: _ecartsSeulement,
+                      onChanged: (v) => setState(() => _ecartsSeulement = v),
+                    ),
+                  ],
                 ),
               ),
-              Switch(
-                value: _ecartsSeulement,
-                onChanged: (v) => setState(() => _ecartsSeulement = v),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    Pastille(
+                      avecProgramme
+                          ? '${compte(Niveau.ok)} concordants'
+                          : '— concordants',
+                      couleur: cVert,
+                    ),
+                    Pastille(
+                      avecProgramme
+                          ? '${compte(Niveau.avertissement)} écarts'
+                          : '— écarts',
+                      couleur: cOrangeRetard,
+                    ),
+                    Pastille(
+                      avecProgramme
+                          ? '${compte(Niveau.alerte)} alertes'
+                          : '— alertes',
+                      couleur: cRougeAlerte,
+                    ),
+                    Pastille(
+                      '${etat.tableau?.retards.length ?? 0} en retard',
+                      couleur: cBleuQuai,
+                    ),
+                  ],
+                ),
               ),
+              LigneEtat(etat.etatSource, erreur: etat.sourceEnErreur),
+              if (r != null)
+                LigneEtat(
+                  [
+                    avecProgramme ? 'programme chargé' : 'sans programme du jour : circulations listées pour information',
+                    if (r.passes > 0) '${r.passes} train(s) passé(s) retiré(s)',
+                    if (r.horsFenetre > 0)
+                      '${r.horsFenetre} train(s) du programme au-delà des 5 prochaines heures',
+                  ].join(' · '),
+                ),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              Pastille(
-                avecProgramme
-                    ? '${compte(Niveau.ok)} concordants'
-                    : '— concordants',
-                couleur: cVert,
-              ),
-              Pastille(
-                avecProgramme
-                    ? '${compte(Niveau.avertissement)} écarts'
-                    : '— écarts',
-                couleur: cOrangeRetard,
-              ),
-              Pastille(
-                avecProgramme
-                    ? '${compte(Niveau.alerte)} alertes'
-                    : '— alertes',
-                couleur: cRougeAlerte,
-              ),
-              Pastille(
-                '${etat.tableau?.retards.length ?? 0} en retard',
-                couleur: cBleuQuai,
-              ),
-            ],
-          ),
-        ),
-        LigneEtat(etat.etatSource, erreur: etat.sourceEnErreur),
-        if (r != null)
-          LigneEtat(
-            [
-              avecProgramme ? 'programme chargé' : 'sans programme du jour : circulations listées pour information',
-              if (r.passes > 0) '${r.passes} train(s) passé(s) retiré(s)',
-              if (r.horsFenetre > 0)
-                '${r.horsFenetre} train(s) du programme au-delà des 5 prochaines heures',
-            ].join(' · '),
-          ),
-        Expanded(
-          child: !etat.retardsAuto
-              ? const MessageVide(
-                  icone: Icons.cloud_off,
-                  titre: 'Carto Tchoo désactivé',
-                  texte: 'Réactivez « Retards automatiques Carto Tchoo » dans les réglages.',
-                )
-              : r == null
-              ? MessageVide(
-                  icone: Icons.cloud_sync,
-                  titre: 'En attente de Carto Tchoo',
-                  texte: etat.etatSource,
-                  action: OutlinedButton.icon(
-                    onPressed: etat.actualiserSource,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Réessayer'),
+        if (!etat.retardsAuto || r == null || lignes.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: !etat.retardsAuto
+                ? const MessageVide(
+                    icone: Icons.cloud_off,
+                    titre: 'Carto Tchoo désactivé',
+                    texte: 'Réactivez « Retards automatiques Carto Tchoo » dans les réglages.',
+                  )
+                : r == null
+                ? MessageVide(
+                    icone: Icons.cloud_sync,
+                    titre: 'En attente de Carto Tchoo',
+                    texte: etat.etatSource,
+                    action: OutlinedButton.icon(
+                      onPressed: etat.actualiserSource,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Réessayer'),
+                    ),
+                  )
+                : const MessageVide(
+                    icone: Icons.check_circle_outline,
+                    titre: 'Aucun écart',
+                    texte: 'Le programme et Carto Tchoo concordent.',
                   ),
-                )
-              : lignes.isEmpty
-              ? const MessageVide(
-                  icone: Icons.check_circle_outline,
-                  titre: 'Aucun écart',
-                  texte: 'Le programme et Carto Tchoo concordent.',
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-                  itemCount: lignes.length,
-                  itemBuilder: (context, i) => _CarteComparaison(
-                    lignes[i],
-                    cause: etat.tableau?.causes[lignes[i].train],
-                  ),
-                ),
-        ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+            sliver: SliverList.builder(
+              itemCount: lignes.length,
+              itemBuilder: (context, i) => _CarteComparaison(
+                lignes[i],
+                cause: etat.tableau?.causes[lignes[i].train],
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -43,6 +43,8 @@ const cFondAnnule = Color(0xFFF7F8FA);
 const cTexteAnnule = Color(0xFF6B7280);
 const cVoieAnnulee = Color(0xFF8A919C);
 const cDejaPasse = Color(0xFFC9D4EA);
+const cFondVert = Color(0xFFE8F2EC); // pastille « concordants »
+const cTexteVert = Color(0xFF166534);
 const cFondPuce = Color(0xFFF1F3F6); // pastille d'état d'un départ ordinaire
 const cTextePuce = Color(0xFF374151);
 
@@ -94,6 +96,8 @@ class Pastille extends StatelessWidget {
         ? (cFondOrange, cTexteOrange)
         : couleur == cRougeAlerte
         ? (cFondRouge, cTexteRouge)
+        : couleur == cVert
+        ? (cFondVert, cTexteVert)
         : (couleur.withValues(alpha: 0.10), couleur);
     return Container(
       padding: EdgeInsets.symmetric(
@@ -323,11 +327,20 @@ ThemeData themeLogiReims() {
         ),
       ),
     ),
-    chipTheme: const ChipThemeData(
+    // Puce choisie : bleu nuit, texte et coche blancs (lisibles).
+    chipTheme: ChipThemeData(
       backgroundColor: Colors.white,
       selectedColor: cBleuNuit,
-      side: BorderSide(color: cBordChamp),
-      shape: StadiumBorder(),
+      checkmarkColor: Colors.white,
+      side: const BorderSide(color: cBordChamp),
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w500,
+        color: WidgetStateColor.resolveWith(
+          (etats) =>
+              etats.contains(WidgetState.selected) ? Colors.white : cEncre,
+        ),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

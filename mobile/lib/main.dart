@@ -361,15 +361,24 @@ class EnTete extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          heure,
-                          style: texteSignal(
-                            34,
-                            couleur: cJauneSignal,
-                          ).copyWith(height: 1.06, letterSpacing: 1),
+                        // L'heure rétrécit plutôt que de déborder.
+                        Flexible(
+                          flex: 3,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.bottomLeft,
+                            child: Text(
+                              heure,
+                              style: texteSignal(
+                                34,
+                                couleur: cJauneSignal,
+                              ).copyWith(height: 1.06, letterSpacing: 1),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
+                          flex: 4,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: voyants,

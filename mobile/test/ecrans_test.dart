@@ -187,10 +187,32 @@ void main() {
       find.text('Retard +5 min · Voie différente (B → A)'),
     );
     expect(constat.style?.color, cTexteRouge);
+    // Pastille verte lisible (contraste ≥ 4,5:1 sur son fond teinté).
+    final concordants = tester.widget<Text>(
+      find.textContaining(RegExp(r'^\d+ concordants$')),
+    );
+    expect(concordants.style?.color, cTexteVert);
     // Réglages : titres de rubrique en bleu nuit.
     await tester.pumpWidget(MaterialApp(home: EcranReglages(etat: etat)));
     final titre = tester.widget<Text>(find.text('ALARMES'));
     expect(titre.style?.color, cBleuNuit);
+  });
+
+  testWidgets('petit écran et grande police : aucun débordement', (
+    tester,
+  ) async {
+    await preparer(tester);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    for (final onglet in ['Convergences', 'Voies', 'Comparaison', 'Départs']) {
+      await tester.tap(find.text(onglet).last);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: onglet);
+    }
   });
 
   testWidgets('onglet Voies : graphique et détail d\'un train', (tester) async {
