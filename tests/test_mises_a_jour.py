@@ -26,10 +26,19 @@ def test_numeros_de_version():
 
 
 def test_version_plus_recente_avec_lien_direct():
-    maj = lc.newer_release(_publication("v1.2.0", "Logi_Reims_TrainTracker_Portable.exe", "Logi_Reims_Android.apk"),
-                           "1.1.0", "Logi_Reims_TrainTracker_Portable.exe")
+    maj = lc.newer_release(_publication("v1.2.0", "Logi_Reims_Complet_Portable.exe", "Logi_Reims_Android.apk"),
+                           "1.1.0", "Logi_Reims_Complet_Portable.exe")
     assert maj["version"] == "1.2.0" and maj["notes"] == "Nouveautés"
-    assert maj["download"].endswith("/v1.2.0/Logi_Reims_TrainTracker_Portable.exe")
+    assert maj["download"].endswith("/v1.2.0/Logi_Reims_Complet_Portable.exe")
+
+
+def test_une_seule_version_pc():
+    # Depuis la 1.4.0, il n'y a plus de version TrainTracker24 : Carto Tchoo
+    # est la seule source en direct et un seul EXE est publié.
+    assert lc.update_asset_name() == "Logi_Reims_Complet_Portable.exe"
+    assert lc.SRC_NAME == "Carto Tchoo" and lc.SRC_SITE == "carto.tchoo.net"
+    for ancien in ("SOURCE_KEY", "LIVE_SOURCES", "parse_tt24_board", "fetch_tt24_board", "live_train_url"):
+        assert not hasattr(lc, ancien), ancien
 
 
 def test_fichier_absent_renvoie_vers_la_page():

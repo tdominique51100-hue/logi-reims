@@ -12,7 +12,7 @@ import math
 import unicodedata
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
@@ -423,8 +423,9 @@ def newer_release(release, current, asset_name):
 
 
 def update_asset_name():
-    """Nom du fichier à télécharger pour cette version du logiciel."""
-    return "Logi_Reims_TrainTracker_Portable.exe" if SOURCE_KEY == "tt24" else "Logi_Reims_Complet_Portable.exe"
+    """Nom du fichier à télécharger pour mettre à jour le logiciel PC (depuis la
+    1.4.0, il n'y a plus qu'une version : « Complet », Carto Tchoo)."""
+    return "Logi_Reims_Complet_Portable.exe"
 
 
 def check_for_update(current=APP_VERSION):
@@ -1145,31 +1146,12 @@ TCHOO_REIMS_UIC = "87171009"
 TCHOO_REFRESH_MS = 60000
 TCHOO_OK = "Carto Tchoo actualisé"
 
-# ---------------------------------------------------------------------------
-# Deux versions du logiciel, même code : la source des données publiques en
-# direct est Carto Tchoo (version d'origine) ou TrainTracker24 (version
-# « Logi_Reims_TrainTracker », lancée par logi_traintracker.py qui fixe
-# LOGI_SOURCE=tt24 avant d'importer ce module).
-# ---------------------------------------------------------------------------
-LIVE_SOURCES = {
-    "tchoo": {"name": "Carto Tchoo", "site": "carto.tchoo.net", "short": "Carto"},
-    "tt24": {"name": "TrainTracker24", "site": "traintracker24.com", "short": "TT24"},
-}
-SOURCE_KEY = os.environ.get("LOGI_SOURCE", "tchoo").strip().lower()
-if SOURCE_KEY not in LIVE_SOURCES:
-    SOURCE_KEY = "tchoo"
-SRC_NAME = LIVE_SOURCES[SOURCE_KEY]["name"]
-SRC_SITE = LIVE_SOURCES[SOURCE_KEY]["site"]
-SRC_SHORT = LIVE_SOURCES[SOURCE_KEY]["short"]   # en-têtes de colonnes
-SRC_OK = f"{SRC_NAME} actualisé"
-
-# TrainTracker24 (www.traintracker24.com) : l'API publique du site renvoie,
-# pour une gare (« StopArea:OCE » + code UIC) et une date, tous les départs et
-# arrivées de la journée avec l'heure prévue, le retard, la voie et l'état
-# (à l'heure, en retard, supprimé). La cause du retard n'est pas fournie.
-TT24_BASE_URL = "https://www.traintracker24.com"
-TT24_WINDOW_BEFORE = 180   # minutes gardées avant l'heure actuelle
-TT24_WINDOW_AFTER = 300    # minutes gardées après (comme Carto Tchoo : ~5 h)
+# Source des données publiques en direct : Carto Tchoo, seule source depuis la
+# 1.4.0 (l'autre site utilisé avant interdit désormais l'accès automatisé).
+SRC_NAME = "Carto Tchoo"
+SRC_SITE = "carto.tchoo.net"
+SRC_SHORT = "Carto"   # en-têtes de colonnes
+SRC_OK = TCHOO_OK
 
 
 def delay_origin_text(source, cause):
@@ -1284,116 +1266,14 @@ def fetch_tchoo_board(uic=TCHOO_REIMS_UIC):
         return None, "Réponse Carto Tchoo illisible"
 
 
-def tt24_station_id(uic):
-    return f"StopArea:OCE{uic}"
-
-
-def parse_tt24_board(pages, now):
-    """Transforme une ou plusieurs réponses « board » TrainTracker24 en tableau
-    au même format que Carto Tchoo (retards, départs, arrivées).
-
-    pages : réponses JSON (jour courant, éventuellement lendemain après 19 h).
-    now : heure locale actuelle (datetime) ; seuls les trains prévus entre
-    TT24_WINDOW_BEFORE minutes avant et TT24_WINDOW_AFTER minutes après sont
-    gardés. Si un numéro apparaît plusieurs fois, la circulation la plus
-    proche de l'heure actuelle est retenue.
-    """
-    board = {"delays": {}, "departures": {}, "arrivals": {}}
-    best = {}
-    for page in pages if isinstance(pages, (list, tuple)) else [pages]:
-        if not isinstance(page, dict):
-            continue
-        for kind in ("departures", "arrivals"):
-            for item in page.get(kind) or []:
-                if not isinstance(item, dict):
-                    continue
-                number = normalize_train(item.get("trainNumber"))
-                try:
-                    when = datetime.fromtimestamp(int(item.get("scheduled")))
-                except (TypeError, ValueError, OverflowError, OSError):
-                    continue
-                if not number:
-                    continue
-                offset = (when - now).total_seconds() / 60
-                if not -TT24_WINDOW_BEFORE <= offset <= TT24_WINDOW_AFTER:
-                    continue
-                key = (kind, number)
-                if key in best and abs(best[key][0]) <= abs(offset):
-                    continue
-                best[key] = (offset, item, when)
-    for (kind, number), (_offset, item, when) in best.items():
-        cancelled = str(item.get("status") or "").lower() == "cancelled"
-        minutes = when.hour * 60 + when.minute
-        endpoint = item.get("destination") if kind == "departures" else item.get("origin")
-        board[kind][number] = {
-            "train": number,
-            "minutes": minutes,
-            "clock": clock_text(minutes),
-            "track": str(item.get("platform") or "").strip().upper(),
-            "endpoint": str(endpoint or "").strip(),
-            "family": str(item.get("trainType") or "").upper(),
-            "line": "",
-            "arrived": False,
-            "cancelled": cancelled,
-        }
-        try:
-            delay = int(round(float(item.get("delaySec") or 0) / 60))
-        except (TypeError, ValueError):
-            delay = 0
-        if delay > 0 and not cancelled:
-            known = board["delays"].get(number)
-            if not known or delay > known["minutes"]:
-                board["delays"][number] = {"minutes": delay, "cause": ""}
-    return board
-
-
-def fetch_tt24_board(uic=TCHOO_REIMS_UIC, now=None):
-    """Télécharge le tableau TrainTracker24 d'une gare. Renvoie (tableau, statut)."""
-    now = now or datetime.now()
-    days = [now.date()]
-    if now.hour * 60 + now.minute + TT24_WINDOW_AFTER >= 1440:
-        days.append(now.date() + timedelta(days=1))
-    url = f"{TT24_BASE_URL}/api/stations/{quote(tt24_station_id(uic), safe='')}/board"
-    pages = []
-    for day in days:
-        data, cause = http_get_json(
-            url,
-            params={"date": day.strftime("%Y%m%d")},
-            headers={"Accept": "application/json", "User-Agent": "LogiReims/1.1"},
-            timeout=15,
-        )
-        if data is None:
-            if pages:       # le lendemain manque : on garde le jour courant
-                break
-            return None, f"TrainTracker24 inaccessible ({cause})"
-        pages.append(data)
-    try:
-        return parse_tt24_board(pages, now), "TrainTracker24 actualisé"
-    except Exception:
-        return None, "Réponse TrainTracker24 illisible"
-
-
 def fetch_live_board(uic=TCHOO_REIMS_UIC):
-    """Tableau de la gare depuis la source de cette version du logiciel."""
-    if SOURCE_KEY == "tt24":
-        return fetch_tt24_board(uic)
+    """Tableau de la gare depuis la source en direct (Carto Tchoo)."""
     return fetch_tchoo_board(uic)
 
 
 def live_map_url(uic=TCHOO_REIMS_UIC):
-    """Page web de la gare sur le site de la source (carte ou tableau)."""
-    if SOURCE_KEY == "tt24":
-        if uic == TCHOO_REIMS_UIC:
-            return f"{TT24_BASE_URL}/fr/data/stations/reims"
-        return f"{TT24_BASE_URL}/fr/carte-trains-temps-reel"
+    """Page de la gare sur Carto Tchoo."""
     return TCHOO_MAP_URL if uic == TCHOO_REIMS_UIC else f"https://carto.tchoo.net/station/{uic[:7]}"
-
-
-def live_train_url(number):
-    """Page d'un train sur le site de la source (TrainTracker24 uniquement)."""
-    if SOURCE_KEY == "tt24" and number:
-        return f"{TT24_BASE_URL}/?{urlencode({'train': number, 'op': 'sncf'})}"
-    return None
 
 
 def reset_entries_for_new_day(settings, day):
@@ -1415,7 +1295,7 @@ def reset_entries_for_new_day(settings, day):
 
 def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loaded=True):
     """Compare les trains du programme Excel avec ceux publiés par la source en
-    direct (Carto Tchoo ou TrainTracker24 selon la version).
+    direct (Carto Tchoo).
 
     programme : liste de dicts {kind: "Départ"|"Arrivée", train, minutes, track, endpoint}.
     Seuls les trains situés dans la fenêtre horaire couverte par Carto Tchoo
@@ -1471,10 +1351,6 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
                     level = "alert"
                 elif level == "ok":
                     level = "warn"
-            if match.get("cancelled"):
-                # Train annoncé supprimé par la source (TrainTracker24).
-                issues.insert(0, "Supprimé")
-                level = "alert"
             rows.append(_comparison_row(kind, number, prog, match, delay, issues or ["Concordant"], level, rel))
         for number, match in carto.items():
             rel = minutes_diff(match["minutes"], now_minutes)
@@ -1482,13 +1358,12 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
             if is_train_passed(kind, None, match, delay, now_minutes):
                 passed += 1
                 continue
-            cancelled = ["Supprimé"] if match.get("cancelled") else []
             if not programme_loaded:
-                issues = cancelled + ([f"Retard +{delay['minutes']} min"] if delay else []) + [f"Publié sur {SRC_NAME}"]
+                issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + [f"Publié sur {SRC_NAME}"]
                 rows.append(_comparison_row(kind, number, None, match, delay, issues, "info", rel))
                 continue
-            issues = cancelled + ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
-            level = "alert" if (delay and delay["minutes"] >= 5) or cancelled else "warn"
+            issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
+            level = "alert" if delay and delay["minutes"] >= 5 else "warn"
             rows.append(_comparison_row(kind, number, None, match, delay, issues, level, rel))
     rows.sort(key=lambda r: (r["sort"], r["kind"]))
     return rows, outside, passed
@@ -2236,8 +2111,8 @@ class App(tk.Tk):
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
             (f"8. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
-            (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Supprimé » (train annoncé supprimé), « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
-            (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (avec TrainTracker24, un double-clic dans la comparaison ouvre la page du train) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
+            (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
+            (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (un double-clic dans la comparaison aussi) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
             ("11. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
             ("12. Mises à jour", f"Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée (option « Vérifier les mises à jour au démarrage » du menu Options). Si c’est le cas, une fenêtre propose de la télécharger : fermez Logi Reims, remplacez l’ancien fichier EXE par le nouveau et relancez-le ; vos réglages sont conservés. Menu Aide › « Rechercher une mise à jour… » pour vérifier à tout moment. Version installée : {APP_VERSION}. Sur un poste d’entreprise, la vérification peut être bloquée par le réseau : rien ne s’affiche alors au démarrage."),
         ]
@@ -2356,7 +2231,7 @@ class App(tk.Tk):
         head = ttk.Frame(card, style="Plain.TFrame")
         head.pack(fill="x", pady=(0, 9))
         ttk.Label(head, text=f"Programme Excel ↔ {SRC_NAME}", style="Section.TLabel").pack(side="left")
-        ttk.Label(head, text=f"Gauche : programme du jour · droite : données publiées sur {SRC_SITE} · double-clic : ouvrir " + ("la page du train" if SOURCE_KEY == "tt24" else "la carte"), style="Muted.TLabel").pack(side="right")
+        ttk.Label(head, text=f"Gauche : programme du jour · droite : données publiées sur {SRC_SITE} · double-clic : ouvrir la carte", style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
         wrap.pack(fill="both", expand=True)
         cols = ("sens", "train", "p_heure", "p_voie", "p_lieu", "c_heure", "c_voie", "c_lieu", "retard", "constat")
@@ -2972,7 +2847,7 @@ class App(tk.Tk):
         dlg.transient(self)
         dlg.grab_set()
         ttk.Label(dlg, text="Code UIC de la gare surveillée", font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
-        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). " + ("Le code UIC d'une gare figure sur les fiches gares de la SNCF." if SOURCE_KEY == "tt24" else f"Le code UIC d'une gare est indiqué sur {SRC_SITE}."), wraplength=400, justify="left").pack(anchor="w", padx=20)
+        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur {SRC_SITE}.", wraplength=400, justify="left").pack(anchor="w", padx=20)
         var = tk.StringVar(value=self.tchoo_uic)
         ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
 
@@ -3058,16 +2933,14 @@ class App(tk.Tk):
         )
 
     def _open_tchoo_map(self):
-        """Ouvre la page de la gare (Carto Tchoo ou TrainTracker24) dans une fenêtre
-        intégrée (pywebview / WebView2) ou, à défaut, dans le navigateur."""
+        """Ouvre la page de la gare sur Carto Tchoo dans une fenêtre intégrée
+        (pywebview / WebView2) ou, à défaut, dans le navigateur."""
         self._open_live_page(live_map_url(self.tchoo_uic))
 
     def _open_compare_selection(self):
-        """Double-clic dans la comparaison : page du train sur TrainTracker24,
-        carte de la gare sur Carto Tchoo."""
-        selection = self.compare_tree.selection()
-        number = self.compare_tree.set(selection[0], "train") if selection else ""
-        self._open_live_page(live_train_url(normalize_train(number)) or live_map_url(self.tchoo_uic))
+        """Double-clic dans la comparaison : carte de la gare sur Carto Tchoo
+        (le site n'a pas de page par train)."""
+        self._open_live_page(live_map_url(self.tchoo_uic))
 
     def _open_live_page(self, url):
         if _webview_available():
@@ -3241,7 +3114,7 @@ def _webview_available():
 
 
 def run_map_window(url):
-    """Fenêtre « Carte » (Carto Tchoo ou TrainTracker24) : lancée dans un processus séparé car
+    """Fenêtre « Carte » (Carto Tchoo) : lancée dans un processus séparé car
     pywebview doit occuper le fil principal (incompatible avec Tkinter)."""
     import webview  # dépendance facultative : pip install pywebview
     webview.create_window(f"{SRC_NAME} — Logi Reims", url, width=1320, height=860, min_size=(800, 560))
