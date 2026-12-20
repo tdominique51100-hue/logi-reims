@@ -15,9 +15,13 @@ class EcranReglages extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Réglages et aide'),
-        backgroundColor: cMarine,
-        foregroundColor: Colors.white,
+        title: Text(
+          'Réglages et aide',
+          style: texteSignal(
+            20,
+            couleur: Colors.white,
+          ).copyWith(letterSpacing: 0.6),
+        ),
       ),
       body: ListenableBuilder(
         listenable: etat,
@@ -26,9 +30,10 @@ class EcranReglages extends StatelessWidget {
           children: [
             const _Titre('Alarmes'),
             SwitchListTile(
-              title: const Text('Alarmes départs et convergences'),
+              title: const Text('Alarmes départs, convergences et voie V'),
               subtitle: const Text(
-                '5 min avant chaque départ (retard compris) et avant chaque arrivée en convergence. '
+                '5 min avant chaque départ (retard compris), avant chaque arrivée en convergence et avant '
+                'chaque arrivée prévue sur la voie V (itinéraire à ouvrir à la main). '
                 'Elles sonnent même appli fermée, jusqu\'à l\'appui sur ACQUITTER.',
               ),
               value: etat.alarmesActives,
@@ -97,12 +102,12 @@ class EcranReglages extends StatelessWidget {
             ),
             if (etat.miseAJour != null)
               ListTile(
-                leading: const Icon(Icons.download, color: cBleu),
+                leading: const Icon(Icons.download, color: cBleuQuai),
                 title: Text(
                   'Télécharger la version ${etat.miseAJour!.version}',
                   style: const TextStyle(
-                    color: cBleu,
-                    fontWeight: FontWeight.w700,
+                    color: cBleuQuai,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 subtitle: Text(
@@ -166,10 +171,10 @@ class _Titre extends StatelessWidget {
     child: Text(
       texte.toUpperCase(),
       style: const TextStyle(
-        color: cBleu,
-        fontWeight: FontWeight.w800,
+        color: cBleuNuit,
+        fontWeight: FontWeight.w600,
         fontSize: 12.5,
-        letterSpacing: 0.8,
+        letterSpacing: 0.9,
       ),
     ),
   );
@@ -220,7 +225,9 @@ class _Aide extends StatelessWidget {
     ),
     (
       '6. Alarmes et acquittement',
-      'Une alarme sonne (son d\'alarme répété) et s\'affiche en plein écran rouge. Appuyez sur ACQUITTER, '
+      'Une alarme sonne (son d\'alarme répété) et s\'affiche en plein écran : rouge pour un départ, orange '
+          'pour une convergence, bleu pour une arrivée sur la voie V (itinéraire à ouvrir à la main, 5 minutes '
+          'avant l\'arrivée prévue, voie saisie à la main comprise). Appuyez sur ACQUITTER, '
           'dans l\'appli ou directement sur la notification, téléphone verrouillé. Faites un essai depuis cet écran.',
     ),
     (
@@ -257,12 +264,13 @@ class _Aide extends StatelessWidget {
             Text(
               titre,
               style: const TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 15.5,
+                color: cBleuNuit,
               ),
             ),
             const SizedBox(height: 4),
-            Text(texte, style: const TextStyle(height: 1.4)),
+            Text(texte, style: const TextStyle(height: 1.45, color: cEncre)),
           ],
         ],
       ),

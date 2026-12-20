@@ -6,3 +6,6 @@ paquet/
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# Polices de remplacement des captures de la notice (refaites par outils/polices_remplacement.py)
+docs/notice/outils/polices/

@@ -10,6 +10,7 @@ import 'logique/departs.dart';
 import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
 import 'logique/reutilisation.dart';
+import 'logique/voie_v.dart';
 import 'logique/gare_en_direct.dart';
 import 'logique/voies.dart';
 import 'services/alarmes.dart';
@@ -429,19 +430,7 @@ class EtatAppli extends ChangeNotifier {
   List<TrainProgramme> _programmePourComparaison() {
     final p = programme;
     if (p == null || !programmeDuJour) return const [];
-    return [
-      for (final d in p.listeDeparts)
-        if (parseClock(d.heure) != null && normalizeTrain(d.train) != null)
-          TrainProgramme(
-            'Départ',
-            texteCellule(d.train),
-            parseClock(d.heure)!,
-            texteCellule(d.voie),
-            texteCellule(d.terminus),
-          ),
-      for (final a in p.arrivees)
-        TrainProgramme('Arrivée', a.train, a.minutes, a.voie, a.lieu),
-    ];
+    return programmePourComparaison(p);
   }
 
   bool _synchroEnCours = false;
@@ -468,6 +457,7 @@ class EtatAppli extends ChangeNotifier {
       final liste = calculerAlertes(
         departs: departs,
         convergences: convergences,
+        voieV: alertesVoieV(p.lignesVoies, saisies),
         jourProgramme: p.date ?? now,
       );
       final plan = planifier(liste, _declenchees, now);

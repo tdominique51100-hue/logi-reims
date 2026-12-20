@@ -20,6 +20,8 @@ from openpyxl import Workbook
 RACINE = Path(__file__).resolve().parents[1]
 FEUILLE = RACINE / "mobile" / "test" / "donnees" / "programme_reutilisation.xlsx"
 ATTENDU = RACINE / "mobile" / "test" / "donnees" / "occupation_reutilisation_attendue.json"
+# Alertes voie V calculées par le PC (version 1.4.0), que l'appli Android doit retrouver.
+ATTENDU_VOIE_V = RACINE / "mobile" / "test" / "donnees" / "alertes_voie_v_attendues.json"
 # Deux lignes dont la voie du train (B) diffère de la voie de la réutilisation (C).
 DEUX_VOIES = RACINE / "mobile" / "test" / "donnees" / "programme_deux_voies.xlsx"
 LIGNES_DEUX_VOIES = [
@@ -137,12 +139,44 @@ def ecrire_attendu():
     ATTENDU.write_text(json.dumps(calculer_attendu(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
+def calculer_alertes_voie_v(chemin=FEUILLE):
+    """Alertes voie V calculées par le PC, sans puis avec des saisies du jour :
+    arrivée 2720 (voie C) mise sur « v », les deux lignes de l'arrivée 2721
+    (tête et queue, voie B) mises sur « V », arrivée 839653 annulée."""
+    if str(RACINE) not in sys.path:
+        sys.path.insert(0, str(RACINE))
+    import logi_convergences as lc
+
+    lignes = lc.workbook_schedule_full(chemin)["occupations"]
+
+    def cles_arrivee(train):
+        return [r["key"] for r in lignes if r["train"] == train and r["arrival"] is not None]
+
+    voies = {**{cle: "v" for cle in cles_arrivee("2720")}, **{cle: "V" for cle in cles_arrivee("2721")}}
+    annules = sorted(cles_arrivee("839653"))
+
+    def alertes(track_changes, cancelled):
+        return [{"train": a["train"], "arrival": a["arrival"], "alert_at": a["alert_at"], "clock": a["clock"],
+                 "origin": a["origin"], "message": lc.voie_v_message(a), "keys": a["keys"]}
+                for a in lc.voie_v_alerts(lignes, track_changes, set(cancelled))]
+
+    return {"saisies": {"voies": voies, "annules": annules},
+            "sans_saisies": alertes({}, []), "avec_saisies": alertes(voies, annules)}
+
+
+def ecrire_alertes_voie_v():
+    ATTENDU_VOIE_V.write_text(json.dumps(calculer_alertes_voie_v(), ensure_ascii=False, indent=1) + "\n",
+                              encoding="utf-8")
+
+
 def main():
     ecrire_feuille()
     ecrire_feuille(DEUX_VOIES, LIGNES_DEUX_VOIES)
     print(f"Feuille écrite : {FEUILLE.relative_to(RACINE)}")
     ecrire_attendu()
     print(f"Résultat attendu écrit : {ATTENDU.relative_to(RACINE)}")
+    ecrire_alertes_voie_v()
+    print(f"Alertes voie V attendues écrites : {ATTENDU_VOIE_V.relative_to(RACINE)}")
     return 0
 
 

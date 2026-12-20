@@ -34,40 +34,58 @@ class EcranDeparts extends StatelessWidget {
     final maxRetard = retards.isEmpty
         ? 0
         : retards.map((d) => d.retard).reduce((a, b) => a > b ? a : b);
+    final ecarts =
+        etat.comparaison?.lignes
+            .where(
+              (l) =>
+                  l.niveau == Niveau.avertissement || l.niveau == Niveau.alerte,
+            )
+            .length ??
+        0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: SegmentedButton<String>(
-            segments: [
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               for (final z in zones)
-                ButtonSegment(
-                  value: z,
-                  label: Text(z == zones.first ? 'Toutes' : z),
+                _PuceZone(
+                  z == zones.first ? 'Toutes' : z,
+                  choisie: etat.zone == z,
+                  onTap: () => etat.changerZone(z),
                 ),
             ],
-            selected: {etat.zone},
-            onSelectionChanged: (s) => etat.changerZone(s.first),
-            showSelectedIcon: false,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: Row(
-            children: [
-              _Compteur(
-                '${departs.where((d) => d.etat != EtatDepart.annule).length}',
-                'départs',
-                cVert,
-              ),
-              _Compteur('${retards.length}', 'en retard', cRouge),
-              _Compteur(
-                maxRetard > 0 ? '+$maxRetard' : '—',
-                'retard max',
-                cOrange,
-              ),
-            ],
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: cBord),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Compteur(
+                  '${departs.where((d) => d.etat != EtatDepart.annule).length}',
+                  'départs',
+                  cEncre,
+                  premier: true,
+                ),
+                _Compteur('${retards.length}', 'en retard', cRougeAlerte),
+                _Compteur(
+                  maxRetard > 0 ? '+$maxRetard' : '—',
+                  'retard max',
+                  cOrangeRetard,
+                ),
+                _Compteur('$ecarts', 'écarts', cEncre),
+              ],
+            ),
           ),
         ),
         LigneEtat(
@@ -88,7 +106,7 @@ class EcranDeparts extends StatelessWidget {
                       : 'Chargez le programme du ${_date(etat.horloge())}.',
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 90),
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 90),
                   itemCount: departs.length,
                   itemBuilder: (context, i) => _CarteDepart(
                     depart: departs[i],
@@ -208,48 +226,136 @@ class EcranDeparts extends StatelessWidget {
 String _date(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
+/// Puce de zone : bleu nuit quand elle est choisie, blanche sinon.
+class _PuceZone extends StatelessWidget {
+  const _PuceZone(this.texte, {required this.choisie, required this.onTap});
+  final String texte;
+  final bool choisie;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(texte),
+      selected: choisie,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: Colors.white,
+      selectedColor: cBleuNuit,
+      side: BorderSide(color: choisie ? cBleuNuit : cBordChamp),
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      labelStyle: TextStyle(
+        fontSize: 14,
+        color: choisie ? Colors.white : cEncre,
+        fontWeight: choisie ? FontWeight.w600 : FontWeight.w500,
+      ),
+    );
+  }
+}
+
+/// Une case de la bande des compteurs : chiffre en haut, libellé dessous.
 class _Compteur extends StatelessWidget {
-  const _Compteur(this.valeur, this.libelle, this.couleur);
+  const _Compteur(
+    this.valeur,
+    this.libelle,
+    this.couleur, {
+    this.premier = false,
+  });
   final String valeur;
   final String libelle;
   final Color couleur;
+  final bool premier;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: couleur, width: 4)),
-          ),
-          padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                valeur,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+      child: Container(
+        decoration: premier
+            ? null
+            : const BoxDecoration(
+                border: Border(left: BorderSide(color: cFiletDoux)),
               ),
-              Text(
+        padding: const EdgeInsets.fromLTRB(10, 8, 5, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(valeur, style: texteSignal(22, couleur: couleur)),
+            // Libellé réduit au besoin pour tenir sur un petit écran.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
                 libelle.toUpperCase(),
+                maxLines: 1,
                 style: const TextStyle(
                   fontSize: 10.5,
-                  color: cGris,
-                  fontWeight: FontWeight.w700,
+                  color: cEncreDouce,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.4,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// Couleurs d'une carte de départ selon son état (maquette validée).
+typedef _Teintes = ({
+  Color fond,
+  Color bord,
+  Color heure,
+  Color texte,
+  Color puce,
+  Color textePuce,
+  Color voie,
+});
+
+_Teintes _teintes(LigneDepart d) => switch (d.etat) {
+  EtatDepart.urgent => (
+    fond: cFondRouge,
+    bord: cBordRouge,
+    heure: cTexteRouge,
+    texte: cEncre,
+    puce: cRougeAlerte,
+    textePuce: Colors.white,
+    voie: cBleuNuit,
+  ),
+  EtatDepart.approche => (
+    fond: cLigneOrange,
+    bord: cBordOrange,
+    heure: cHeureOrange,
+    texte: cEncre,
+    puce: cFondOrange,
+    textePuce: cTexteOrange,
+    voie: cBleuNuit,
+  ),
+  EtatDepart.annule => (
+    fond: cFondAnnule,
+    bord: cBord,
+    heure: cTexteAnnule,
+    texte: cTexteAnnule,
+    puce: cGrisAnnule,
+    textePuce: cEtiquette,
+    voie: cVoieAnnulee,
+  ),
+  EtatDepart.retard || EtatDepart.normal => (
+    fond: Colors.white,
+    bord: cBord,
+    heure: d.retard > 0 ? cHeureOrange : cEncre,
+    texte: cEncre,
+    puce: cFondPuce,
+    textePuce: cTextePuce,
+    voie: cBleuNuit,
+  ),
+};
+
+/// Carte d'un départ : heure (et heure prévue barrée si retard), terminus,
+/// numéro, pastilles d'état et de retard, panneau de voie à droite.
 class _CarteDepart extends StatelessWidget {
   const _CarteDepart({required this.depart, required this.onTap});
   final LigneDepart depart;
@@ -259,98 +365,139 @@ class _CarteDepart extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = depart;
     final annule = d.etat == EtatDepart.annule;
-    final (fond, accent) = switch (d.etat) {
-      EtatDepart.urgent => (const Color(0xFFFEE2E2), cRouge),
-      EtatDepart.approche => (const Color(0xFFFFEDD5), cOrange),
-      EtatDepart.retard => (const Color(0xFFFFFBEB), cOrange),
-      EtatDepart.annule => (const Color(0xFFF1F5F9), cGris),
-      EtatDepart.normal => (Colors.white, cTexte),
-    };
+    final c = _teintes(d);
     final barre = annule ? TextDecoration.lineThrough : null;
-    return Card(
-      color: fond,
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 64,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      hm(d.estime),
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: accent,
-                        decoration: barre,
-                      ),
-                    ),
-                    if (d.retard > 0)
-                      Text(
-                        hm(d.prevu),
-                        style: const TextStyle(
-                          color: cGris,
-                          decoration: TextDecoration.lineThrough,
-                          fontSize: 13,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      d.terminus,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        decoration: barre,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Train ${d.train}',
-                      style: const TextStyle(color: cGris),
-                    ),
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        Pastille(
-                          annule
-                              ? 'ANNULÉ'
-                              : 'Départ dans ${d.minutesRestantes} min',
-                          couleur: accent,
-                        ),
-                        if (d.retard > 0)
-                          Pastille(
-                            '+${d.retard} min · ${d.origineRetard}',
-                            couleur: cRouge,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Pastille(
-                d.voie,
-                couleur: annule ? cGris : cMarine,
-                plein: true,
-                grand: true,
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: c.fond,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: c.bord),
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
           ),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 62,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hm(d.estime),
+                        style: texteSignal(
+                          25,
+                          couleur: c.heure,
+                        ).copyWith(height: 1.12, decoration: barre),
+                      ),
+                      if (d.retard > 0)
+                        Text(
+                          hm(d.prevu),
+                          style: texteSignal(
+                            13.5,
+                            couleur: cEncreDouce,
+                            graisse: FontWeight.w500,
+                          ).copyWith(decoration: TextDecoration.lineThrough),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        d.terminus,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: c.texte,
+                          decoration: barre,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text.rich(
+                        TextSpan(
+                          text: 'Train ',
+                          children: [
+                            TextSpan(
+                              text: d.train,
+                              style: const TextStyle(
+                                fontFamily: policeSignal,
+                                fontFeatures: chiffres,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: cEncreDouce,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          _PuceEtat(
+                            annule
+                                ? 'Annulé'
+                                : 'Départ dans ${d.minutesRestantes} min',
+                            fond: c.puce,
+                            encre: c.textePuce,
+                          ),
+                          if (d.retard > 0)
+                            _PuceEtat(
+                              '+${d.retard} min · ${d.origineRetard}',
+                              fond: cFondOrange,
+                              encre: cTexteOrange,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                PanneauVoie(d.voie, fond: c.voie),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pastille arrondie d'état ou de retard (22 px de haut).
+class _PuceEtat extends StatelessWidget {
+  const _PuceEtat(this.libelle, {required this.fond, required this.encre});
+  final String libelle;
+  final Color fond;
+  final Color encre;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Text(
+        libelle,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: encre,
         ),
       ),
     );

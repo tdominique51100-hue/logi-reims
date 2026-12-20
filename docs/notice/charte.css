@@ -1,0 +1,428 @@
+/* Charte des notices Logi Reims (PC et Android) : la même que les logiciels.
+   Bleu nuit #0B1F3A, jaune repère #FFC400, encre #13171F, fond #F2F3F5.
+   Polices Barlow (licence OFL), reprises de l'appli Android. */
+
+@font-face { font-family: "Barlow"; font-weight: 400; src: url("../../mobile/assets/polices/Barlow-Regular.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 500; src: url("../../mobile/assets/polices/Barlow-Medium.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url("../../mobile/assets/polices/Barlow-SemiBold.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 700; src: url("../../mobile/assets/polices/Barlow-Bold.ttf"); }
+@font-face { font-family: "Barlow SC"; font-weight: 500; src: url("../../mobile/assets/polices/BarlowSemiCondensed-Medium.ttf"); }
+@font-face { font-family: "Barlow SC"; font-weight: 600; src: url("../../mobile/assets/polices/BarlowSemiCondensed-SemiBold.ttf"); }
+@font-face { font-family: "Barlow SC"; font-weight: 700; src: url("../../mobile/assets/polices/BarlowSemiCondensed-Bold.ttf"); }
+
+:root {
+  --nuit: #0B1F3A;
+  --nuit2: #1F3B66;
+  --jaune: #FFC400;
+  --encre: #13171F;
+  --douce: #5F6672;
+  --fond: #F2F3F5;
+  --bord: #E2E5EA;
+  --quai: #2952A3;
+  --rouge: #B0122C;
+  --orange: #9A4D00;
+  --vert: #166534;
+}
+
+@page { size: A4; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body {
+  font-family: "Barlow", Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.38;
+  color: var(--encre);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+b, strong { font-weight: 600; }
+p { margin: 0 0 2.2mm; }
+ul, ol { margin: 0 0 2.6mm; padding-left: 6mm; }
+li { margin: 0 0 1mm; }
+ul.serre li { margin-bottom: .4mm; }
+i { color: var(--douce); }
+
+/* ---------- Titres ---------- */
+section { break-before: page; }
+h2 {
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 19pt;
+  letter-spacing: .2px;
+  color: var(--nuit);
+  margin: 0 0 4mm;
+  padding-bottom: 2.4mm;
+  border-bottom: 2.4px solid var(--nuit);
+  display: flex;
+  align-items: center;
+  gap: 3.4mm;
+  break-after: avoid;
+}
+h2.suite { margin-top: 8mm; }
+/* Le « panneau » : numéro de chapitre façon signalétique de quai */
+.panneau {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 10.5mm;
+  height: 10.5mm;
+  padding: 0 2mm;
+  background: var(--nuit);
+  color: #fff;
+  border-radius: 1.6mm;
+  font-size: 15pt;
+  box-shadow: inset 0 -1.2mm 0 var(--jaune);
+}
+h3 {
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 12.6pt;
+  color: var(--nuit);
+  margin: 4mm 0 1.6mm;
+  break-after: avoid;
+}
+h3::before {
+  content: "";
+  display: inline-block;
+  width: 1.4mm; height: 4.2mm;
+  background: var(--jaune);
+  margin-right: 2.2mm;
+  vertical-align: -0.6mm;
+  border-radius: .4mm;
+}
+h3.premier { margin-top: 0; }
+h4 {
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 11pt;
+  margin: 0 0 1mm;
+  color: var(--nuit);
+}
+
+/* ---------- Images ---------- */
+figure { margin: 0 0 3mm; break-inside: avoid; text-align: center; }
+figure img {
+  max-width: 100%;
+  border: 1px solid var(--bord);
+  border-radius: 1.6mm;
+  box-shadow: 0 .6mm 2mm rgba(11, 31, 58, .12);
+}
+figure.moyen img { max-width: 82%; }
+/* Capture coupée en hauteur : on garde le haut (aspect-ratio donné dans la page) */
+figure img.haut { width: 100%; object-fit: cover; object-position: top; }
+figcaption {
+  font-size: 8.8pt;
+  color: var(--douce);
+  margin-top: 1.4mm;
+  font-style: italic;
+}
+.petitgris { font-size: 9pt; color: var(--douce); }
+
+/* ---------- Colonnes ---------- */
+.deux {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5mm;
+  align-items: start;
+  margin-bottom: 2mm;
+}
+.deux.etroit { grid-template-columns: 1.15fr .85fr; align-items: center; }
+.deux > figure { margin: 0; }
+.deux.reduit figure img { max-width: 80%; }
+.quatre {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3mm;
+  margin-bottom: 4mm;
+}
+.quatre .carte {
+  border: 1px solid var(--bord);
+  border-left: 1.6mm solid var(--rouge);
+  border-radius: 1.6mm;
+  padding: 2.6mm 3.2mm;
+  background: #fff;
+}
+.quatre .carte.orange { border-left-color: var(--orange); }
+.quatre .carte.quai { border-left-color: var(--quai); }
+.quatre .carte.vert { border-left-color: #15803D; }
+.quatre .carte p { margin: 0; font-size: 9.6pt; color: var(--douce); }
+
+/* ---------- Légendes numérotées (mêmes repères que les images) ---------- */
+.num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.6mm; height: 5.6mm;
+  flex: none;
+  border-radius: 50%;
+  background: var(--jaune);
+  border: .5mm solid var(--nuit);
+  color: var(--nuit);
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 9pt;
+  font-style: normal;
+  line-height: 1;
+  vertical-align: -1.2mm;
+}
+.legende {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2mm 5mm;
+  margin: 0 0 3mm;
+  font-size: 9.5pt;
+}
+.legende.une { grid-template-columns: 1fr; }
+.legende > div { display: flex; gap: 2.2mm; align-items: flex-start; break-inside: avoid; }
+.legende .num { margin-top: .2mm; vertical-align: 0; }
+
+/* ---------- Étapes ---------- */
+ol.etapes { list-style: none; counter-reset: etape; padding-left: 0; }
+ol.etapes > li {
+  counter-increment: etape;
+  position: relative;
+  padding-left: 9mm;
+  margin-bottom: 2mm;
+  min-height: 6mm;
+}
+ol.etapes > li::before {
+  content: counter(etape);
+  position: absolute; left: 0; top: -.2mm;
+  width: 6mm; height: 6mm;
+  border-radius: 1.2mm;
+  background: var(--nuit);
+  color: #fff;
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 9.6pt;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ---------- Encadrés ---------- */
+.encadre {
+  border-radius: 1.6mm;
+  padding: 2.4mm 3.4mm;
+  margin: 2.6mm 0;
+  border-left: 1.6mm solid;
+  break-inside: avoid;
+  font-size: 9.9pt;
+}
+.encadre .titre {
+  display: block;
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 10.6pt;
+  margin-bottom: .8mm;
+}
+.encadre ul { margin-bottom: 0; }
+.encadre.info { background: #EEF2F8; border-color: var(--quai); }
+.encadre.info .titre { color: var(--nuit2); }
+.encadre.attention { background: #FFF5E8; border-color: #E08A00; }
+.encadre.attention .titre { color: #8A4500; }
+.encadre.securite { background: #FDECEE; border-color: var(--rouge); }
+.encadre.securite .titre { color: #A50E26; }
+.encadre.astuce { background: #E8F2EC; border-color: #2E8B57; }
+.encadre.astuce .titre { color: var(--vert); }
+
+/* ---------- Tableaux ---------- */
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0 0 3.4mm;
+  font-size: 9.6pt;
+  border: 1px solid var(--bord);
+  border-radius: 1.6mm;
+  overflow: hidden;
+  break-inside: avoid;
+}
+th {
+  background: var(--nuit);
+  color: #fff;
+  text-align: left;
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 9.6pt;
+  padding: 1.6mm 2.4mm;
+}
+td {
+  padding: 1.5mm 2.4mm;
+  border-top: 1px solid var(--bord);
+  vertical-align: top;
+}
+tr:nth-child(even) td { background: #FAFBFC; }
+table.excel { font-size: 8pt; table-layout: fixed; }
+table.excel th { text-align: center; font-size: 8.4pt; padding: 1.2mm .8mm; background: #E9ECF1; color: var(--douce); }
+table.excel td { padding: 1.1mm 1.2mm; border-left: 1px solid var(--bord); overflow-wrap: anywhere; }
+table.excel td.lig { background: #E9ECF1; color: var(--douce); text-align: center; width: 6mm; }
+table.excel th.lig { width: 6mm; }
+table.excel td.g { background: #FFFBEA; }
+table.excel td.opt { background: #EEF2F8; color: var(--nuit2); }
+
+/* ---------- Petits éléments ---------- */
+kbd {
+  display: inline-block;
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 8.6pt;
+  line-height: 1;
+  padding: .9mm 1.6mm;
+  border: 1px solid #C5CBD5;
+  border-bottom-width: 2px;
+  border-radius: 1mm;
+  background: #fff;
+  color: var(--nuit);
+  white-space: nowrap;
+}
+.pastille {
+  display: inline-block;
+  width: 3.2mm; height: 3.2mm;
+  border-radius: 50%;
+  margin-right: 1.6mm;
+  vertical-align: -.4mm;
+}
+.couleur {
+  display: inline-block;
+  padding: .4mm 2mm;
+  border-radius: 1mm;
+  font-weight: 600;
+  font-size: 9pt;
+  white-space: nowrap;
+}
+.barre {
+  display: inline-block;
+  width: 10mm; height: 3.4mm;
+  border-radius: .8mm;
+  margin-right: 2mm;
+  vertical-align: -.6mm;
+}
+.trait {
+  display: inline-block;
+  width: 1mm; height: 4.2mm;
+  margin: 0 6.5mm 0 2.5mm;
+  vertical-align: -.9mm;
+}
+
+/* ---------- Schéma « flux » du chapitre 1 ---------- */
+.flux {
+  display: flex;
+  align-items: stretch;
+  gap: 3mm;
+  margin: 0 0 3mm;
+}
+.flux .boite {
+  flex: 1;
+  border: 1px solid var(--bord);
+  border-radius: 1.6mm;
+  padding: 2.4mm 3mm;
+  font-size: 9.2pt;
+  color: var(--douce);
+  background: #fff;
+}
+.flux .boite b {
+  display: block;
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 10.6pt;
+  color: var(--nuit);
+}
+.flux .boite.centre { background: var(--nuit); color: #C9D4EA; border-color: var(--nuit); box-shadow: inset 0 -1.2mm 0 var(--jaune); }
+.flux .boite.centre b { color: #fff; letter-spacing: .6px; }
+.flux .fleche { align-self: center; color: var(--nuit); font-size: 15pt; }
+
+/* ---------- Couverture ---------- */
+.couverture { display: flex; flex-direction: column; min-height: 258mm; }
+.couverture .bandeau {
+  background: var(--nuit);
+  color: #fff;
+  border-radius: 2.4mm;
+  padding: 8mm 8mm 9mm;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6mm;
+  align-items: center;
+  box-shadow: inset 0 -2.2mm 0 var(--jaune);
+  margin-bottom: 7mm;
+}
+.couverture .repere {
+  width: 19mm; height: 19mm;
+  border-radius: 2.4mm;
+  background: var(--jaune);
+  color: var(--nuit);
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 22pt;
+  display: flex; align-items: center; justify-content: center;
+  letter-spacing: .4px;
+}
+.couverture .sur {
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  font-size: 9pt;
+  color: var(--jaune);
+}
+.couverture h1 {
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 34pt;
+  letter-spacing: 2.4px;
+  line-height: 1.05;
+  margin: 1mm 0 1.6mm;
+}
+.couverture .sous { font-size: 10.4pt; color: #C9D4EA; }
+.couverture .version {
+  align-self: start;
+  background: var(--jaune);
+  color: var(--nuit);
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 700;
+  font-size: 9.6pt;
+  letter-spacing: 1px;
+  padding: 1.4mm 3mm;
+  border-radius: 10mm;
+  white-space: nowrap;
+}
+.couverture figure img { border-radius: 2mm; }
+.couverture .chapeau { font-size: 11pt; margin: 2mm 0 3mm; }
+.couverture .pied {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.6pt;
+  color: var(--douce);
+  border-top: 1px solid var(--bord);
+  padding-top: 2mm;
+}
+
+/* ---------- Sommaire ---------- */
+.sommaire ol {
+  columns: 2;
+  column-gap: 8mm;
+  font-family: "Barlow SC", "Barlow", sans-serif;
+  font-weight: 600;
+  font-size: 11pt;
+  color: var(--nuit);
+  margin-bottom: 4mm;
+  padding-left: 7mm;
+}
+.sommaire ol li { margin-bottom: 1.6mm; break-inside: avoid; }
+.sommaire ol li::marker { color: var(--quai); font-weight: 700; }
+
+/* ---------- Fiche mémo ---------- */
+.memo { font-size: 9.8pt; }
+.memo h3 { margin-top: 3.4mm; }
+.memo table { font-size: 9.4pt; }
+.memo td { padding: 1.1mm 2.2mm; }
+
+/* ---------- Téléphone (notice Android) ---------- */
+.ecrans { display: flex; gap: 4mm; justify-content: center; align-items: flex-start; margin-bottom: 3mm; }
+.ecrans figure { flex: 0 0 auto; margin: 0; }
+.ecrans figure img { height: 112mm; max-width: none; border-radius: 3.6mm; border: 1.2mm solid var(--nuit); box-shadow: none; }
+.ecrans.petits figure img { height: 92mm; }
+.ecrans.mini figure img { height: 80mm; }
+.tel-texte { display: grid; grid-template-columns: auto 1fr; gap: 6mm; align-items: start; margin-bottom: 3mm; }
+.tel-texte > figure { margin: 0; }
+.tel-texte > figure img { height: 108mm; max-width: none; border-radius: 3.6mm; border: 1.2mm solid var(--nuit); box-shadow: none; }
+.tel-texte.petit > figure img { height: 100mm; }

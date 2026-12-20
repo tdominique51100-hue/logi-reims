@@ -139,9 +139,17 @@ void main() {
         saisies: Saisies(),
         maintenant: maintenant,
       );
+      final d2716Cause = avecCause.firstWhere((d) => d.train == '2716');
+      // La cause d'abord, la source entre parenthèses (comme sur le PC).
+      expect(d2716Cause.origineRetard, 'Travaux en cours (Carto Tchoo)');
+      final alerte2716 = calculerAlertes(
+        departs: [d2716Cause],
+        convergences: const [],
+        jourProgramme: programme.date!,
+      ).single;
       expect(
-        avecCause.firstWhere((d) => d.train == '2716').origineRetard,
-        'Carto Tchoo · Travaux en cours',
+        alerte2716.texte,
+        endsWith(' · retard +5 min · Travaux en cours (Carto Tchoo)'),
       );
       expect(d2716.estime, DateTime(2026, 12, 2, 8, 50));
       expect(departs.every((d) => !d.estime.isBefore(maintenant)), isTrue);

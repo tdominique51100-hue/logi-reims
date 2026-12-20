@@ -1,7 +1,8 @@
 // Départs en direct et alarmes : retard retenu, état de chaque départ,
-// alarmes « départ dans 5 minutes » et « convergence ». Logique pure,
+// alarmes « départ dans 5 minutes », « convergence » et « voie V ». Logique pure,
 // testée avec une heure fournie (aucun accès à l'horloge du téléphone ici).
 import 'programme.dart';
+import 'voie_v.dart';
 
 /// Saisies manuelles du jour (clés identiques au logiciel Windows).
 class Saisies {
@@ -57,8 +58,7 @@ class LigneDepart {
   final DateTime prevu;
   final DateTime estime;
   final int retard;
-  final String
-  origineRetard; // « Carto Tchoo » (et cause), « Saisie manuelle » ou ''
+  final String origineRetard; // « cause (Carto Tchoo) », « Carto Tchoo », « Saisie manuelle » ou ''
   final String voie;
   final String terminus;
   final EtatDepart etat;
@@ -66,7 +66,8 @@ class LigneDepart {
 }
 
 /// Retard retenu : le plus grand entre Carto Tchoo et la saisie manuelle.
-/// La cause publiée par Carto Tchoo suit le nom de la source.
+/// La cause publiée par Carto Tchoo vient d'abord, la source entre
+/// parenthèses (« Réutilisation d'un train (Carto Tchoo) »), comme sur le PC.
 (int, String) retardRetenu(
   String train,
   Map<String, int> retardsSource,
@@ -77,8 +78,8 @@ class LigneDepart {
   final auto = numero == null ? 0 : (retardsSource[numero] ?? 0);
   if (manuel > auto) return (manuel, 'Saisie manuelle');
   if (auto <= 0) return (0, '');
-  final cause = causes[numero] ?? '';
-  return (auto, cause.isEmpty ? 'Carto Tchoo' : 'Carto Tchoo · $cause');
+  final cause = (causes[numero] ?? '').trim();
+  return (auto, cause.isEmpty ? 'Carto Tchoo' : '$cause (Carto Tchoo)');
 }
 
 bool memeJour(DateTime a, DateTime b) =>
@@ -156,7 +157,7 @@ List<LigneDepart> calculerDeparts({
   return lignes;
 }
 
-enum TypeAlerte { depart, convergence }
+enum TypeAlerte { depart, convergence, voieV }
 
 /// Alarme à déclencher entre [debut] et [fin].
 class Alerte {
@@ -190,17 +191,19 @@ String _hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// Alarmes de la journée : départs (5 min avant l'heure estimée, retard
-/// compris) et convergences (5 min avant l'arrivée prévue).
+/// compris), convergences et arrivées sur la voie V (5 min avant l'arrivée
+/// prévue, voir alertesVoieV).
 List<Alerte> calculerAlertes({
   required List<LigneDepart> departs,
   required List<Convergence> convergences,
+  List<AlerteVoieV> voieV = const [],
   required DateTime jourProgramme,
 }) {
   final alertes = <Alerte>[];
   for (final d in departs) {
     if (d.etat == EtatDepart.annule) continue;
     final note = d.retard > 0
-        ? ' · retard +${d.retard} min (${d.origineRetard})'
+        ? ' · retard +${d.retard} min · ${d.origineRetard}'
         : '';
     alertes.add(
       Alerte(
@@ -232,6 +235,18 @@ List<Alerte> calculerAlertes({
             'Arrivée ${a.train} à ${a.heure} voie ${a.voie} (${a.zone}, depuis ${a.lieu}) · '
             'départ ${d.train} voie ${d.voie} (${d.zone}, vers ${d.lieu}) · ${c.raison}. '
             'Alerte basée sur le planning : vérifier les itinéraires selon la consigne en vigueur.',
+      ),
+    );
+  }
+  for (final v in voieV) {
+    alertes.add(
+      Alerte(
+        cle: 'voieV:${v.train}:${v.arrivee}',
+        type: TypeAlerte.voieV,
+        debut: jour.add(Duration(seconds: (v.alerteA * 60).round())),
+        fin: jour.add(Duration(seconds: (v.arrivee * 60).round())),
+        titre: 'ITINÉRAIRE MANUEL · VOIE V',
+        texte: texteVoieV(v),
       ),
     );
   }

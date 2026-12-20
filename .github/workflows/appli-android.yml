@@ -1,5 +1,5 @@
 # Fabrication de l'appli Android de Logi Reims (APK), à chaque modification
-# de mobile/ ou à la demande (onglet Actions → « Logi Reims Android » → Run workflow).
+# de mobile/ (ou de sa notice PDF) ou à la demande (onglet Actions → « Logi Reims Android » → Run workflow).
 # L'APK est à télécharger dans le résumé de l'exécution, rubrique « Artifacts ».
 name: Logi Reims Android
 
@@ -7,6 +7,7 @@ on:
   push:
     paths:
       - 'mobile/**'
+      - 'docs/Notice_Logi_Reims_Android.pdf'
       - '.github/workflows/appli-android.yml'
   workflow_dispatch:
   # Appelée aussi par « Publier une version » (publication.yml).
@@ -78,6 +79,7 @@ jobs:
           mkdir -p paquet
           cp build/app/outputs/flutter-apk/app-release.apk paquet/Logi_Reims_Android.apk
           cp LISEZ-MOI-ANDROID.txt paquet/
+          cp ../docs/Notice_Logi_Reims_Android.pdf paquet/
 
       - name: Publier l'APK
         uses: actions/upload-artifact@v4

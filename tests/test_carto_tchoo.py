@@ -153,3 +153,19 @@ def test_sans_programme_pas_d_ecart():
     assert len(rows) == 1 and rows[0]["level"] == "info"
     assert rows[0]["verdict"] == "Retard +7 min · Publié sur Carto Tchoo"
     assert "Absent du programme" not in rows[0]["verdict"]
+
+
+def test_programme_compare_toutes_les_arrivees():
+    """Une arrivée sur la voie V, ou d'une gare hors des zones de convergence,
+    est bien au programme : elle ne doit pas être signalée « Absent du
+    programme Excel » (défaut corrigé en 1.4.0). Tête et queue d'un même
+    train (même heure) ne comptent qu'une fois."""
+    rows = lc.workbook_schedule_full(ROOT / "mobile" / "test" / "donnees" / "programme_reutilisation.xlsx")["occupations"]
+    source = [("Programme", 9, "839855", "07:38", "A", "CHAUMONT")]
+    programme = lc.comparison_programme(source, rows)
+    assert programme[0] == {"kind": "Départ", "train": "839855", "minutes": 458, "track": "A", "endpoint": "CHAUMONT"}
+    arrivals = [p for p in programme if p["kind"] == "Arrivée"]
+    assert {"kind": "Arrivée", "train": "839653", "minutes": 532, "track": "V", "endpoint": "CHAMP. TGV"} in arrivals
+    assert {"kind": "Arrivée", "train": "839608", "minutes": 515, "track": "F", "endpoint": "CHALONS"} in arrivals
+    assert [p["train"] for p in arrivals].count("2721") == 1
+    assert len(arrivals) == len({(p["train"], p["minutes"]) for p in arrivals})

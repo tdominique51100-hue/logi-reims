@@ -12,7 +12,7 @@ import math
 import unicodedata
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
@@ -48,7 +48,7 @@ MATERIAL_DEFAULT_MIN = 10
 
 # Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
 # vérifié par les tests). À augmenter avant chaque publication.
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 # Les versions sont publiées sur la page « Releases » du dépôt GitHub (public).
 RELEASES_API = "https://api.github.com/repos/tdominique51100-hue/logi-reims/releases/latest"
 RELEASES_PAGE = "https://github.com/tdominique51100-hue/logi-reims/releases/latest"
@@ -423,8 +423,9 @@ def newer_release(release, current, asset_name):
 
 
 def update_asset_name():
-    """Nom du fichier à télécharger pour cette version du logiciel."""
-    return "Logi_Reims_TrainTracker_Portable.exe" if SOURCE_KEY == "tt24" else "Logi_Reims_Complet_Portable.exe"
+    """Nom du fichier à télécharger pour mettre à jour le logiciel PC (depuis la
+    1.4.0, il n'y a plus qu'une version : « Complet », Carto Tchoo)."""
+    return "Logi_Reims_Complet_Portable.exe"
 
 
 def check_for_update(current=APP_VERSION):
@@ -818,6 +819,93 @@ def find_conflicts(arrivals, departures, max_gap):
     return conflicts
 
 
+# Voie V : l'itinéraire d'arrivée s'ouvre à la main. Pas de convergence sur
+# cette voie (find_conflicts ne voit que les voies A à G), mais une alarme
+# 5 minutes avant chaque arrivée prévue (spec du 20/12/2026, version 1.4.0).
+MANUAL_TRACK = "V"
+
+
+def voie_v_alerts(rows, track_changes, cancelled):
+    """Alertes « itinéraire manuel » des arrivées sur la voie V.
+
+    « rows » : lignes du programme telles que workbook_schedule_full les lit
+    (« occupations », avant link_material). Une ligne compte si elle a une
+    heure d'arrivée et si sa voie retenue est V : la voie saisie à la main
+    (« track_changes », clé → voie, lue comme parse_any_track) si elle se lit,
+    sinon celle du programme ; une ligne annulée (« cancelled ») ne compte pas.
+    Les lignes d'un même train à la même heure (tête et queue) ne donnent
+    qu'une alerte, avec leurs réutilisations et leurs clés réunies.
+    Renvoie une liste triée par heure d'arrivée puis par train.
+    """
+    alerts = {}
+    for row in rows:
+        arrival = row.get("arrival")
+        if arrival is None or row.get("key") in cancelled:
+            continue
+        wanted = str(track_changes.get(row.get("key")) or "").strip()
+        track = (parse_any_track(wanted) if wanted else None) or row.get("track")
+        if track != MANUAL_TRACK:
+            continue
+        alert = alerts.setdefault((row["train"], arrival), {
+            "id": f"voie_v:{row['train']}:{arrival}", "train": row["train"], "arrival": arrival,
+            "alert_at": arrival - ALERT_LEAD_MINUTES, "clock": clock_text(arrival),
+            "origin": str(row.get("origin") or "").strip(), "reuses": [], "keys": []})
+        if row.get("reuse_train"):
+            alert["reuses"].append({"train": row["reuse_train"], "time": row.get("reuse_time")})
+        alert["keys"].append(row.get("key"))
+    return sorted(alerts.values(), key=lambda a: (a["arrival"], a["train"]))
+
+
+def voie_v_message(alert):
+    """Texte de l'alarme voie V (le même sur le téléphone, voir texteVoieV)."""
+    first = f"Train {alert['train']} arrive voie V à {alert['clock']}"
+    if alert["origin"]:
+        first += f" · provenance {alert['origin']}"
+    lines = [first]
+    reuses = [r["train"] + (f" à {clock_text(r['time'])}" if r["time"] is not None else "") for r in alert["reuses"]]
+    if reuses:
+        lines.append("Réutilisation : " + " · ".join(reuses))
+    lines.append("Ouvrir l'itinéraire manuellement vers la voie V. Alerte basée sur le programme : "
+                 "vérifier l'IHM selon la consigne en vigueur.")
+    return "\n".join(lines)
+
+
+def voie_v_due(alerts, schedule_date, now):
+    """Alertes voie V dont la fenêtre (5 minutes avant l'arrivée prévue jusqu'à
+    l'arrivée, bornes comprises) contient « now », pour le jour du programme."""
+    if schedule_date is None:
+        return []
+    base = datetime.combine(schedule_date, time())
+    return [a for a in alerts
+            if base + timedelta(minutes=a["alert_at"]) <= now <= base + timedelta(minutes=a["arrival"])]
+
+
+# Couleurs des fenêtres d'alarme (deux teintes qui alternent pour clignoter).
+# Fond de l'alarme, puis teinte plus claire du clignotement (charte 1.4.0).
+ALARM_COLORS = {
+    "departure": ("#B0122C", "#D0243F"),    # rouge alerte
+    "convergence": ("#9A4D00", "#B65F05"),  # orange retard
+    "voie_v": ("#2952A3", "#3B67C0"),       # bleu à quai
+}
+
+
+def alarm_popup_geometry(category, left, top, screen_width, screen_height):
+    """Place d'une fenêtre d'alarme sur un écran : (largeur, hauteur, x, y).
+    Départ en haut, voie V au milieu, convergence en bas ; chaque fenêtre fait
+    au plus un tiers de la hauteur, pour que les trois tiennent ensemble sans
+    cacher le bouton d'acquittement d'une autre."""
+    width = min(760, max(320, screen_width - 32))
+    height = min(430, max(180, (screen_height - 48) // 3))
+    x = left + max(0, (screen_width - width) // 2)
+    if category == "departure":
+        y = top + 12
+    elif category == "voie_v":
+        y = top + (screen_height - height) // 2
+    else:
+        y = top + screen_height - height - 12
+    return width, height, x, y
+
+
 def _settings_path():
     base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "LogiReims"
     try:
@@ -1059,31 +1147,20 @@ TCHOO_REIMS_UIC = "87171009"
 TCHOO_REFRESH_MS = 60000
 TCHOO_OK = "Carto Tchoo actualisé"
 
-# ---------------------------------------------------------------------------
-# Deux versions du logiciel, même code : la source des données publiques en
-# direct est Carto Tchoo (version d'origine) ou TrainTracker24 (version
-# « Logi_Reims_TrainTracker », lancée par logi_traintracker.py qui fixe
-# LOGI_SOURCE=tt24 avant d'importer ce module).
-# ---------------------------------------------------------------------------
-LIVE_SOURCES = {
-    "tchoo": {"name": "Carto Tchoo", "site": "carto.tchoo.net", "short": "Carto"},
-    "tt24": {"name": "TrainTracker24", "site": "traintracker24.com", "short": "TT24"},
-}
-SOURCE_KEY = os.environ.get("LOGI_SOURCE", "tchoo").strip().lower()
-if SOURCE_KEY not in LIVE_SOURCES:
-    SOURCE_KEY = "tchoo"
-SRC_NAME = LIVE_SOURCES[SOURCE_KEY]["name"]
-SRC_SITE = LIVE_SOURCES[SOURCE_KEY]["site"]
-SRC_SHORT = LIVE_SOURCES[SOURCE_KEY]["short"]   # en-têtes de colonnes
-SRC_OK = f"{SRC_NAME} actualisé"
+# Source des données publiques en direct : Carto Tchoo, seule source depuis la
+# 1.4.0 (l'autre site utilisé avant interdit désormais l'accès automatisé).
+SRC_NAME = "Carto Tchoo"
+SRC_SITE = "carto.tchoo.net"
+SRC_SHORT = "Carto"   # en-têtes de colonnes
+SRC_OK = TCHOO_OK
 
-# TrainTracker24 (www.traintracker24.com) : l'API publique du site renvoie,
-# pour une gare (« StopArea:OCE » + code UIC) et une date, tous les départs et
-# arrivées de la journée avec l'heure prévue, le retard, la voie et l'état
-# (à l'heure, en retard, supprimé). La cause du retard n'est pas fournie.
-TT24_BASE_URL = "https://www.traintracker24.com"
-TT24_WINDOW_BEFORE = 180   # minutes gardées avant l'heure actuelle
-TT24_WINDOW_AFTER = 300    # minutes gardées après (comme Carto Tchoo : ~5 h)
+
+def delay_origin_text(source, cause):
+    """Colonne « Origine du retard » : la cause publiée d'abord, la source entre
+    parenthèses (« Réutilisation d'un train (Carto Tchoo) ») ; la source seule
+    si la cause n'est pas connue."""
+    cause = str(cause or "").strip()
+    return f"{cause} ({source})" if cause else source
 
 
 def normalize_train(value):
@@ -1190,116 +1267,14 @@ def fetch_tchoo_board(uic=TCHOO_REIMS_UIC):
         return None, "Réponse Carto Tchoo illisible"
 
 
-def tt24_station_id(uic):
-    return f"StopArea:OCE{uic}"
-
-
-def parse_tt24_board(pages, now):
-    """Transforme une ou plusieurs réponses « board » TrainTracker24 en tableau
-    au même format que Carto Tchoo (retards, départs, arrivées).
-
-    pages : réponses JSON (jour courant, éventuellement lendemain après 19 h).
-    now : heure locale actuelle (datetime) ; seuls les trains prévus entre
-    TT24_WINDOW_BEFORE minutes avant et TT24_WINDOW_AFTER minutes après sont
-    gardés. Si un numéro apparaît plusieurs fois, la circulation la plus
-    proche de l'heure actuelle est retenue.
-    """
-    board = {"delays": {}, "departures": {}, "arrivals": {}}
-    best = {}
-    for page in pages if isinstance(pages, (list, tuple)) else [pages]:
-        if not isinstance(page, dict):
-            continue
-        for kind in ("departures", "arrivals"):
-            for item in page.get(kind) or []:
-                if not isinstance(item, dict):
-                    continue
-                number = normalize_train(item.get("trainNumber"))
-                try:
-                    when = datetime.fromtimestamp(int(item.get("scheduled")))
-                except (TypeError, ValueError, OverflowError, OSError):
-                    continue
-                if not number:
-                    continue
-                offset = (when - now).total_seconds() / 60
-                if not -TT24_WINDOW_BEFORE <= offset <= TT24_WINDOW_AFTER:
-                    continue
-                key = (kind, number)
-                if key in best and abs(best[key][0]) <= abs(offset):
-                    continue
-                best[key] = (offset, item, when)
-    for (kind, number), (_offset, item, when) in best.items():
-        cancelled = str(item.get("status") or "").lower() == "cancelled"
-        minutes = when.hour * 60 + when.minute
-        endpoint = item.get("destination") if kind == "departures" else item.get("origin")
-        board[kind][number] = {
-            "train": number,
-            "minutes": minutes,
-            "clock": clock_text(minutes),
-            "track": str(item.get("platform") or "").strip().upper(),
-            "endpoint": str(endpoint or "").strip(),
-            "family": str(item.get("trainType") or "").upper(),
-            "line": "",
-            "arrived": False,
-            "cancelled": cancelled,
-        }
-        try:
-            delay = int(round(float(item.get("delaySec") or 0) / 60))
-        except (TypeError, ValueError):
-            delay = 0
-        if delay > 0 and not cancelled:
-            known = board["delays"].get(number)
-            if not known or delay > known["minutes"]:
-                board["delays"][number] = {"minutes": delay, "cause": ""}
-    return board
-
-
-def fetch_tt24_board(uic=TCHOO_REIMS_UIC, now=None):
-    """Télécharge le tableau TrainTracker24 d'une gare. Renvoie (tableau, statut)."""
-    now = now or datetime.now()
-    days = [now.date()]
-    if now.hour * 60 + now.minute + TT24_WINDOW_AFTER >= 1440:
-        days.append(now.date() + timedelta(days=1))
-    url = f"{TT24_BASE_URL}/api/stations/{quote(tt24_station_id(uic), safe='')}/board"
-    pages = []
-    for day in days:
-        data, cause = http_get_json(
-            url,
-            params={"date": day.strftime("%Y%m%d")},
-            headers={"Accept": "application/json", "User-Agent": "LogiReims/1.1"},
-            timeout=15,
-        )
-        if data is None:
-            if pages:       # le lendemain manque : on garde le jour courant
-                break
-            return None, f"TrainTracker24 inaccessible ({cause})"
-        pages.append(data)
-    try:
-        return parse_tt24_board(pages, now), "TrainTracker24 actualisé"
-    except Exception:
-        return None, "Réponse TrainTracker24 illisible"
-
-
 def fetch_live_board(uic=TCHOO_REIMS_UIC):
-    """Tableau de la gare depuis la source de cette version du logiciel."""
-    if SOURCE_KEY == "tt24":
-        return fetch_tt24_board(uic)
+    """Tableau de la gare depuis la source en direct (Carto Tchoo)."""
     return fetch_tchoo_board(uic)
 
 
 def live_map_url(uic=TCHOO_REIMS_UIC):
-    """Page web de la gare sur le site de la source (carte ou tableau)."""
-    if SOURCE_KEY == "tt24":
-        if uic == TCHOO_REIMS_UIC:
-            return f"{TT24_BASE_URL}/fr/data/stations/reims"
-        return f"{TT24_BASE_URL}/fr/carte-trains-temps-reel"
+    """Page de la gare sur Carto Tchoo."""
     return TCHOO_MAP_URL if uic == TCHOO_REIMS_UIC else f"https://carto.tchoo.net/station/{uic[:7]}"
-
-
-def live_train_url(number):
-    """Page d'un train sur le site de la source (TrainTracker24 uniquement)."""
-    if SOURCE_KEY == "tt24" and number:
-        return f"{TT24_BASE_URL}/?{urlencode({'train': number, 'op': 'sncf'})}"
-    return None
 
 
 def reset_entries_for_new_day(settings, day):
@@ -1319,9 +1294,30 @@ def reset_entries_for_new_day(settings, day):
     return had_entries
 
 
+def comparison_programme(departure_source, rows):
+    """Trains du programme Excel comparés à Carto Tchoo : tous les départs lus
+    (« departure_source ») et toutes les arrivées du programme (« rows », lignes
+    « occupations » de workbook_schedule_full), quelles que soient la voie (V
+    comprise) et la gare d'origine (même hors des zones de convergence).
+    Une seule arrivée par train et par heure (tête et queue d'un même train)."""
+    programme = []
+    for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in departure_source:
+        minutes = parse_clock(raw_time)
+        if minutes is None or not normalize_train(train_raw):
+            continue
+        programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
+    seen = set()
+    for row in rows:
+        if row.get("arrival") is None or (row["train"], row["arrival"]) in seen:
+            continue
+        seen.add((row["train"], row["arrival"]))
+        programme.append({"kind": "Arrivée", "train": row["train"], "minutes": row["arrival"], "track": row["track"], "endpoint": row.get("origin", "")})
+    return programme
+
+
 def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loaded=True):
     """Compare les trains du programme Excel avec ceux publiés par la source en
-    direct (Carto Tchoo ou TrainTracker24 selon la version).
+    direct (Carto Tchoo).
 
     programme : liste de dicts {kind: "Départ"|"Arrivée", train, minutes, track, endpoint}.
     Seuls les trains situés dans la fenêtre horaire couverte par Carto Tchoo
@@ -1377,10 +1373,6 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
                     level = "alert"
                 elif level == "ok":
                     level = "warn"
-            if match.get("cancelled"):
-                # Train annoncé supprimé par la source (TrainTracker24).
-                issues.insert(0, "Supprimé")
-                level = "alert"
             rows.append(_comparison_row(kind, number, prog, match, delay, issues or ["Concordant"], level, rel))
         for number, match in carto.items():
             rel = minutes_diff(match["minutes"], now_minutes)
@@ -1388,13 +1380,12 @@ def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loa
             if is_train_passed(kind, None, match, delay, now_minutes):
                 passed += 1
                 continue
-            cancelled = ["Supprimé"] if match.get("cancelled") else []
             if not programme_loaded:
-                issues = cancelled + ([f"Retard +{delay['minutes']} min"] if delay else []) + [f"Publié sur {SRC_NAME}"]
+                issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + [f"Publié sur {SRC_NAME}"]
                 rows.append(_comparison_row(kind, number, None, match, delay, issues, "info", rel))
                 continue
-            issues = cancelled + ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
-            level = "alert" if (delay and delay["minutes"] >= 5) or cancelled else "warn"
+            issues = ([f"Retard +{delay['minutes']} min"] if delay else []) + ["Absent du programme Excel"]
+            level = "alert" if delay and delay["minutes"] >= 5 else "warn"
             rows.append(_comparison_row(kind, number, None, match, delay, issues, level, rel))
     rows.sort(key=lambda r: (r["sort"], r["kind"]))
     return rows, outside, passed
@@ -1481,25 +1472,119 @@ def _legacy_departures(path, config=None):
     return rows
 
 
-# Palette de l'interface (fond clair, bandeau marine, couleurs d'état lisibles).
-C_BG = "#EEF2F7"
+# Charte graphique 1.4.0 (maquettes validées) : inspirée des tableaux
+# d'affichage et des panneaux de quai, sans élément de charte SNCF. Chaque
+# couleur a un sens ; l'appli Android utilise exactement les mêmes
+# (mobile/lib/ecrans/commun.dart, vérifié par tests/test_charte.py).
+CHARTE = {
+    "bleu_nuit": "#0B1F3A",      # bandeaux, panneaux de voie, bouton principal
+    "jaune_signal": "#FFC400",   # l'heure et le repère « maintenant », sur bleu nuit
+    "bleu_quai": "#2952A3",      # train présent sur sa voie
+    "rouge_alerte": "#B0122C",   # départ imminent, chevauchement : agir maintenant
+    "orange_retard": "#9A4D00",  # retard, départ proche
+    "gris_annule": "#E3E6EA",    # train annulé (barré)
+    "sarcelle": "#0F766E",       # arrivée seule (terminus)
+    "violet": "#6D28D9",         # départ seul (origine Reims)
+    "vert_source": "#2FBF71",    # source à jour (point du bandeau)
+    "fond": "#F2F3F5",           # fond de travail
+    "encre": "#13171F",          # texte principal
+    "encre_douce": "#5F6672",    # étiquettes et aides
+}
+C_BG = CHARTE["fond"]
 C_CARD = "#FFFFFF"
-C_NAVY = "#0F1E33"
-C_NAVY_2 = "#1A2F4C"
-C_TEXT = "#1E293B"
-C_MUTED = "#64748B"
-C_BORDER = "#DCE3EC"
-C_ACCENT = "#2563EB"
-C_ACCENT_DARK = "#1D4ED8"
-C_OK = "#15803D"
-C_WARN = "#B45309"
-C_DANGER = "#B91C1C"
-C_GREY = "#94A3B8"
+C_NAVY = CHARTE["bleu_nuit"]
+C_NAVY_2 = "#24395B"          # filets et survols dans le bandeau
+C_NAVY_TEXT = "#A9B6CB"       # texte secondaire sur bleu nuit
+C_SIGNAL = CHARTE["jaune_signal"]
+C_TEXT = CHARTE["encre"]
+C_MUTED = CHARTE["encre_douce"]
+C_LABEL = "#4B5563"           # en-têtes de colonnes, étiquettes de champ
+C_BORDER = "#E2E5EA"
+C_FIELD_BORDER = "#CDD2DA"    # bord des boutons blancs et des champs
+C_HEAD_BG = "#F6F7F9"         # en-têtes de tableaux
+C_SOFT_LINE = "#EEF0F3"       # séparations internes
+C_ACCENT = CHARTE["bleu_quai"]
+C_ACCENT_DARK = "#1F3B66"     # texte des boutons légers, liens
+C_GHOST_HOVER = "#EEF2F8"
+C_OK = "#15803D"              # texte « concordant » (vert lisible sur blanc)
+C_WARN = CHARTE["orange_retard"]
+C_WARN_TEXT = "#7A3D00"
+C_WARN_BG = "#FFE2BF"
+C_WARN_ROW = "#FFF5E8"
+C_WARN_ROW_TEXT = "#8A4500"
+C_DANGER = CHARTE["rouge_alerte"]
+C_DANGER_TEXT = "#A50E26"
+C_DANGER_ROW = "#FDECEE"
+C_CANCEL = CHARTE["gris_annule"]
+C_CANCEL_ROW = "#F7F8FA"
+C_CANCEL_TEXT = "#6B7280"
+C_GREY = "#8A919C"
+C_PAST = "#C9D4EA"            # séjour à quai déjà passé
+C_TEAL = CHARTE["sarcelle"]
+C_VIOLET = CHARTE["violet"]
+C_SOURCE = {"ok": CHARTE["vert_source"], "warn": "#F5A524", "error": "#F0525F", "idle": "#8A9BB5"}
+
+# Police de signalétique : Bahnschrift (fournie avec Windows 10 et 11), sinon
+# Segoe UI. Fixée au démarrage de la fenêtre (pick_ui_font).
+UI_FONT = "Segoe UI"
+UI_FONT_SEMI = "Segoe UI"
+
+
+def round_rect(canvas, x1, y1, x2, y2, r, **options):
+    """Rectangle à coins arrondis sur un Canvas (polygone lissé)."""
+    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    points = (x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
+              x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1)
+    return canvas.create_polygon(points, smooth=True, **options)
+
+
+# Barres de l'occupation des voies : (fond, bord, texte dans la barre, texte à côté).
+TRACK_BAR_COLORS = {
+    "sejour": (C_ACCENT, "", "#FFFFFF", C_ACCENT_DARK),
+    "passe": (C_PAST, "", C_ACCENT_DARK, C_ACCENT_DARK),
+    "estime": (C_CARD, C_ACCENT, C_ACCENT_DARK, C_ACCENT_DARK),
+    "conflit": (C_DANGER, "", "#FFFFFF", C_DANGER_TEXT),
+    "annule": (C_CANCEL, "", C_LABEL, C_LABEL),
+    "arrivee": (C_TEAL, "", C_TEAL, C_TEAL),
+    "depart": (C_VIOLET, "", C_VIOLET, C_VIOLET),
+}
+
+
+def track_bar_kind(o, now_minutes):
+    """Allure d'une barre d'occupation : annulé, déjà passé (si l'heure du
+    programme est connue), chevauchement, durée estimée, séjour à quai ; trait
+    sarcelle (arrivée seule) ou violet (départ seul)."""
+    if o["cancelled"]:
+        return "annule"
+    if o["kind"] != "sejour":
+        return "conflit" if o["conflict"] else ("arrivee" if o["kind"] == "arrivee" else "depart")
+    if now_minutes is not None and o["end"] < now_minutes:
+        return "passe"
+    if o["conflict"]:
+        return "conflit"
+    return "estime" if o.get("estimated") else "sejour"
+
+
+def pick_ui_font(families):
+    """Police principale de l'interface selon les polices installées."""
+    return "Bahnschrift" if "Bahnschrift" in families else "Segoe UI"
+
+
+def pick_semibold_font(families, base):
+    """Variante semi-grasse de la police principale (titres, heures, numéros)."""
+    for name in (f"{base} SemiBold", f"{base} Semibold"):
+        if name in families:
+            return name
+    return base
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        global UI_FONT, UI_FONT_SEMI
+        families = set(tkfont.families(self))
+        UI_FONT = pick_ui_font(families)
+        UI_FONT_SEMI = pick_semibold_font(families, UI_FONT)
         self.title(f"Logi Reims {APP_VERSION} — départs, convergences et {SRC_NAME}")
         self.geometry("1440x880")
         self.minsize(1120, 700)
@@ -1515,6 +1600,7 @@ class App(tk.Tk):
         self.conflicts = []
         self.occupations = []
         self.occupation_rows = []  # lignes du programme, avant les saisies du jour
+        self.programme_rows = []  # mêmes lignes, avant link_material (alertes voie V)
         self.track_zoom = 6  # pixels par minute dans l'onglet Occupation des voies
         self.alerted = set()
         self.departure_alerted = set()
@@ -1606,7 +1692,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         body = ttk.Frame(dlg, style="Main.TFrame", padding=(22, 18, 22, 14))
         body.pack(fill="both", expand=True)
-        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=("Segoe UI", 14, "bold")).pack(anchor="w")
+        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=(UI_FONT_SEMI, 15)).pack(anchor="w")
         ttk.Label(body, text=f"Vous utilisez la version {APP_VERSION}.", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 10))
         if update["notes"]:
             notes = update["notes"] if len(update["notes"]) < 900 else update["notes"][:900] + "…"
@@ -1638,34 +1724,69 @@ class App(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure(".", font=("Segoe UI", 10))
+        f, fs = UI_FONT, UI_FONT_SEMI
+        # Fenêtres secondaires (dialogues, aide) sur le fond de la charte.
+        self.option_add("*Toplevel.background", C_BG)
+        self.option_add("*Listbox.font", (f, 10))
+        self.option_add("*Listbox.selectBackground", "#DCE5F5")
+        self.option_add("*Listbox.selectForeground", C_NAVY)
+        style.configure(".", font=(f, 10), background=C_BG, foreground=C_TEXT)
         style.configure("Main.TFrame", background=C_BG)
-        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER)
+        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER,
+                        lightcolor=C_BORDER, darkcolor=C_BORDER)
         style.configure("Plain.TFrame", background=C_CARD)
-        style.configure("Title.TLabel", background=C_NAVY, foreground="#FFFFFF", font=("Segoe UI Semibold", 21))
-        style.configure("Subtitle.TLabel", background=C_NAVY, foreground="#A9BCD6", font=("Segoe UI", 10))
-        style.configure("Section.TLabel", background=C_CARD, foreground=C_TEXT, font=("Segoe UI Semibold", 13))
-        style.configure("Muted.TLabel", background=C_CARD, foreground=C_MUTED, font=("Segoe UI", 9))
-        style.configure("BgMuted.TLabel", background=C_BG, foreground=C_MUTED, font=("Segoe UI", 9))
-        style.configure("Field.TLabel", background=C_CARD, foreground="#475569", font=("Segoe UI", 9, "bold"))
-        style.configure("StatLabel.TLabel", background=C_CARD, foreground=C_MUTED, font=("Segoe UI", 8, "bold"))
-        style.configure("StatValue.TLabel", background=C_CARD, foreground=C_TEXT, font=("Segoe UI Semibold", 22))
-        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(16, 9), background=C_ACCENT, foreground="#FFFFFF", borderwidth=0, focuscolor=C_ACCENT)
-        style.map("Primary.TButton", background=[("active", C_ACCENT_DARK), ("pressed", "#1E40AF")], foreground=[("disabled", "#D8E1EB")])
-        style.configure("Secondary.TButton", font=("Segoe UI", 9, "bold"), padding=(11, 8), background="#E8EEF6", foreground="#1E3A5F", borderwidth=0, focuscolor="#E8EEF6")
-        style.map("Secondary.TButton", background=[("active", "#D9E4F2"), ("pressed", "#CBD8EA")])
-        style.configure("Map.TButton", font=("Segoe UI", 9, "bold"), padding=(11, 8), background="#E7F6EE", foreground="#14532D", borderwidth=0, focuscolor="#E7F6EE")
-        style.map("Map.TButton", background=[("active", "#D3EFDF"), ("pressed", "#BFE6CF")])
-        style.configure("TSpinbox", padding=6, font=("Segoe UI", 10))
-        style.configure("TCheckbutton", background=C_CARD, foreground=C_TEXT, font=("Segoe UI", 9, "bold"))
-        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=("Segoe UI", 10), rowheight=34, borderwidth=0)
-        style.configure("Treeview.Heading", background="#F1F5F9", foreground="#334155", font=("Segoe UI", 9, "bold"), padding=(9, 10), relief="flat")
-        style.map("Treeview.Heading", background=[("active", "#E2E8F0")])
-        style.map("Treeview", background=[("selected", "#DBEAFE")], foreground=[("selected", "#1E3A8A")])
-        style.configure("Vertical.TScrollbar", background="#E2E8F0", troughcolor="#F8FAFC", borderwidth=0, arrowsize=12)
+        style.configure("Title.TLabel", background=C_NAVY, foreground="#FFFFFF", font=(fs, 18))
+        style.configure("Subtitle.TLabel", background=C_NAVY, foreground=C_NAVY_TEXT, font=(f, 10))
+        style.configure("Section.TLabel", background=C_CARD, foreground=C_NAVY, font=(fs, 14))
+        style.configure("Muted.TLabel", background=C_CARD, foreground=C_MUTED, font=(f, 9))
+        style.configure("BgMuted.TLabel", background=C_BG, foreground=C_MUTED, font=(f, 9))
+        style.configure("Field.TLabel", background=C_CARD, foreground=C_LABEL, font=(f, 10))
+        style.configure("StatLabel.TLabel", background=C_CARD, foreground=C_MUTED, font=(f, 8, "bold"))
+        style.configure("StatValue.TLabel", background=C_CARD, foreground=C_TEXT, font=(fs, 22))
+        # Bouton principal bleu nuit, bouton secondaire blanc bordé, bouton léger (texte bleu).
+        style.configure("Primary.TButton", font=(fs, 10), padding=(16, 8), background=C_NAVY, foreground="#FFFFFF",
+                        borderwidth=0, focuscolor=C_NAVY, lightcolor=C_NAVY, darkcolor=C_NAVY)
+        style.map("Primary.TButton", background=[("active", "#16305A"), ("pressed", "#06142A")], foreground=[("disabled", "#D8E1EB")])
+        style.configure("Secondary.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
+                        borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.map("Secondary.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
+        style.configure("Ghost.TButton", font=(f, 10), padding=(9, 6), background=C_BG, foreground=C_ACCENT_DARK,
+                        borderwidth=0, lightcolor=C_BG, darkcolor=C_BG, focuscolor=C_BG)
+        style.map("Ghost.TButton", background=[("active", C_GHOST_HOVER), ("pressed", "#E1E7F1")])
+        style.configure("CardGhost.TButton", font=(f, 10), padding=(9, 6), background=C_CARD, foreground=C_ACCENT_DARK,
+                        borderwidth=0, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.map("CardGhost.TButton", background=[("active", C_GHOST_HOVER), ("pressed", "#E1E7F1")])
+        style.configure("Map.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
+                        borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.map("Map.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
+        style.configure("TSpinbox", padding=5, font=(fs, 11), arrowsize=12, bordercolor=C_FIELD_BORDER,
+                        lightcolor=C_CARD, darkcolor=C_CARD)
+        style.configure("TCombobox", padding=5, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, arrowsize=13)
+        style.map("TCombobox", fieldbackground=[("readonly", C_CARD)], background=[("readonly", C_CARD)],
+                  selectbackground=[("readonly", C_CARD)], selectforeground=[("readonly", C_TEXT)])
+        style.configure("TCheckbutton", background=C_CARD, foreground=C_TEXT, font=(f, 10))
+        style.configure("Bg.TCheckbutton", background=C_BG, foreground=C_TEXT, font=(f, 10))
+        style.map("Bg.TCheckbutton", background=[("active", C_BG)])
+        style.configure("BgField.TLabel", background=C_BG, foreground=C_LABEL, font=(f, 10))
+        style.configure("BgSection.TLabel", background=C_BG, foreground=C_NAVY, font=(fs, 15))
+        style.configure("TEntry", padding=5, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD)
+        # Tableaux : en-têtes en capitales sur gris très clair, lignes hautes et aérées.
+        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=(f, 11), rowheight=40,
+                        borderwidth=0, relief="flat")
+        style.configure("Treeview.Heading", background=C_HEAD_BG, foreground=C_LABEL, font=(f, 9, "bold"), padding=(9, 9),
+                        relief="flat", borderwidth=0, lightcolor=C_HEAD_BG, darkcolor=C_BORDER)
+        style.map("Treeview.Heading", background=[("active", "#ECEFF3")])
+        style.map("Treeview", background=[("selected", "#DCE5F5")], foreground=[("selected", C_NAVY)])
+        style.configure("Vertical.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=12,
+                        lightcolor="#D9DDE3", darkcolor="#D9DDE3")
+        style.configure("Horizontal.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=12,
+                        lightcolor="#D9DDE3", darkcolor="#D9DDE3")
         style.configure("TNotebook", background=C_BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
-        style.configure("TNotebook.Tab", background="#E2E8F0", foreground="#475569", padding=(20, 10), font=("Segoe UI", 10, "bold"), borderwidth=0)
-        style.map("TNotebook.Tab", background=[("selected", C_CARD), ("active", "#EDF2F7")], foreground=[("selected", C_ACCENT)])
+        style.configure("TNotebook.Tab", background=C_BG, foreground=C_LABEL, padding=(18, 10), font=(f, 11), borderwidth=0)
+        style.map("TNotebook.Tab", background=[("selected", C_BG), ("active", "#E8EBEF")], foreground=[("selected", C_NAVY)])
+        style.configure("Hidden.TNotebook", background=C_BG, borderwidth=0, tabmargins=0, padding=0,
+                        bordercolor=C_BG, lightcolor=C_BG, darkcolor=C_BG)
+        style.layout("Hidden.TNotebook.Tab", [])
 
     def _build_ui(self):
         menubar = tk.Menu(self)
@@ -1701,54 +1822,67 @@ class App(tk.Tk):
         menubar.add_cascade(label="Aide", menu=help_menu)
         self.configure(menu=menubar)
         self.bind_all("<F1>", lambda _event: self._open_user_manual())
-        header = tk.Frame(self, bg=C_NAVY, height=92)
+        # Bandeau bleu nuit : repère LR, nom, sources de données, heure en jaune.
+        header = tk.Frame(self, bg=C_NAVY, height=76)
         header.pack(fill="x")
         header.pack_propagate(False)
-        try:
-            self.header_icon = tk.PhotoImage(file=str(resource_path(Path("assets") / "logi_reims_icon.png"))).subsample(9, 9)
-            tk.Label(header, image=self.header_icon, bg=C_NAVY, borderwidth=0).pack(side="left", padx=(22, 14), pady=12)
-        except tk.TclError:
-            self.header_icon = None
+        mark = tk.Canvas(header, width=42, height=42, bg=C_NAVY, highlightthickness=0)
+        round_rect(mark, 0, 0, 42, 42, 6, fill=C_SIGNAL, outline="")
+        mark.create_text(21, 22, text="LR", fill=C_NAVY, font=(UI_FONT_SEMI, 14, "bold"))
+        mark.pack(side="left", padx=(28, 16))
         title_block = tk.Frame(header, bg=C_NAVY)
-        title_block.pack(side="left", padx=(0, 18), pady=14)
+        title_block.pack(side="left", padx=(0, 18))
         ttk.Label(title_block, text="LOGI REIMS", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(title_block, text=f"Départs · convergences · retards en direct (SNCF Live + {SRC_NAME})", style="Subtitle.TLabel").pack(anchor="w", pady=(2, 0))
+        ttk.Label(title_block, text="Gare de Reims · départs, convergences, occupation des voies",
+                  style="Subtitle.TLabel").pack(anchor="w")
 
-        # Horloge + voyants des sources de données, à droite du bandeau.
+        # Heure + sources de données, à droite du bandeau.
         clock_block = tk.Frame(header, bg=C_NAVY)
-        clock_block.pack(side="right", padx=(10, 24))
-        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg="#FFFFFF", font=("Consolas", 24, "bold")).pack(anchor="e")
-        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg="#A9BCD6", font=("Segoe UI", 9)).pack(anchor="e")
+        clock_block.pack(side="right", padx=(0, 28))
+        tk.Frame(header, bg=C_NAVY_2, width=1, height=44).pack(side="right", padx=(0, 22))
+        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg=C_SIGNAL, font=(UI_FONT_SEMI, 26),
+                 borderwidth=0, pady=0).pack(anchor="e")
+        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9)).pack(anchor="e")
         pills = tk.Frame(header, bg=C_NAVY)
-        pills.pack(side="right", padx=8)
+        pills.pack(side="right", padx=(0, 4))
         self.pill_sncf = self._status_pill(pills, "SNCF Live")
-        self.pill_tchoo = self._status_pill(pills, f"{SRC_NAME}")
-        self.pill_excel = self._status_pill(pills, "Programme")
+        self.pill_tchoo = self._status_pill(pills, f"{SRC_NAME}", separator=True)
+        self.pill_excel = self._status_pill(pills, "Programme", separator=True)
 
-        content = ttk.Frame(self, style="Main.TFrame", padding=(18, 14, 18, 12))
+        content = ttk.Frame(self, style="Main.TFrame", padding=(24, 16, 24, 10))
         content.pack(fill="both", expand=True)
 
-        controls = ttk.Frame(content, style="Card.TFrame", padding=(14, 11))
-        controls.pack(fill="x", pady=(0, 12))
-        ttk.Button(controls, text="＋  Ouvrir le programme Excel", style="Primary.TButton", command=self.open_file).pack(side="left")
+        # Carte des commandes.
+        controls = ttk.Frame(content, style="Card.TFrame", padding=(11, 10))
+        controls.pack(fill="x", pady=(0, 10))
+        ttk.Button(controls, text="Ouvrir le programme Excel", style="Primary.TButton", command=self.open_file).pack(side="left")
         ttk.Label(controls, text="Écart maximal arrivée / départ", style="Field.TLabel").pack(side="left", padx=(20, 8))
-        ttk.Spinbox(controls, from_=0, to=60, width=5, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
-        ttk.Label(controls, text="min", style="Muted.TLabel").pack(side="left", padx=(5, 14))
+        ttk.Spinbox(controls, from_=0, to=60, width=4, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
+        ttk.Label(controls, text="min", style="Field.TLabel").pack(side="left", padx=(6, 14))
         ttk.Button(controls, text="Actualiser", style="Secondary.TButton", command=self.reanalyze).pack(side="left")
-        ttk.Button(controls, text=f"🗺  Carte {SRC_NAME}", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
-        self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Muted.TLabel")
-        self.file_label.pack(side="left", padx=(18, 4), fill="x", expand=True)
+        ttk.Button(controls, text=f"Carte {SRC_NAME}", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
+        tk.Frame(controls, bg=C_BORDER, width=1, height=28).pack(side="left", padx=(16, 0))
+        self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Field.TLabel")
+        self.file_label.pack(side="left", padx=(12, 4), fill="x", expand=True)
 
-        notebook = ttk.Notebook(content)
+        # Onglets soulignés : barre dessinée au-dessus d'un Notebook sans onglets visibles.
+        tab_bar = tk.Frame(content, bg=C_BG)
+        tab_bar.pack(fill="x")
+        tk.Frame(content, bg="#DCE0E6", height=1).pack(fill="x")
+        notebook = ttk.Notebook(content, style="Hidden.TNotebook")
         notebook.pack(fill="both", expand=True)
+        self.notebook = notebook
         convergence_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         tracks_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
-        notebook.add(departure_tab, text="  🚆  Départs en direct  ")
-        notebook.add(convergence_tab, text="  ⇄  Convergences  ")
-        notebook.add(tracks_tab, text="  🛤  Occupation des voies  ")
-        notebook.add(compare_tab, text=f"  🗺  Comparaison {SRC_NAME}  ")
+        self.tab_buttons = []
+        for frame, text in ((departure_tab, "Départs en direct"), (convergence_tab, "Convergences"),
+                            (tracks_tab, "Occupation des voies"), (compare_tab, f"Comparaison {SRC_NAME}")):
+            notebook.add(frame, text=text)
+            self.tab_buttons.append(self._tab_button(tab_bar, text, len(self.tab_buttons)))
+        notebook.bind("<<NotebookTabChanged>>", lambda _e: self._refresh_tab_bar())
+        self._refresh_tab_bar()
         self._build_convergence_tab(convergence_tab)
         self._build_departures_tab(departure_tab)
         self._build_tracks_tab(tracks_tab)
@@ -1758,22 +1892,56 @@ class App(tk.Tk):
         self._set_pill(self.pill_tchoo, "idle", "en attente")
 
     # -- Bandeau : voyants et horloge ---------------------------------------
-    def _status_pill(self, parent, label):
-        pill = tk.Frame(parent, bg=C_NAVY_2, padx=10, pady=5)
-        pill.pack(side="left", padx=4)
-        dot = tk.Label(pill, text="●", bg=C_NAVY_2, fg=C_GREY, font=("Segoe UI", 10))
-        dot.pack(side="left")
-        text = tk.Label(pill, text=label, bg=C_NAVY_2, fg="#E2E8F0", font=("Segoe UI", 9, "bold"))
-        text.pack(side="left", padx=(4, 0))
-        detail = tk.Label(pill, text="", bg=C_NAVY_2, fg="#94A3B8", font=("Segoe UI", 8))
-        detail.pack(side="left", padx=(6, 0))
+    def _status_pill(self, parent, label, separator=False):
+        if separator:
+            tk.Frame(parent, bg=C_NAVY_2, width=1, height=22).pack(side="left")
+        pill = tk.Frame(parent, bg=C_NAVY, padx=16)
+        pill.pack(side="left")
+        dot = tk.Canvas(pill, width=9, height=9, bg=C_NAVY, highlightthickness=0)
+        dot.create_oval(0, 0, 8, 8, fill=C_SOURCE["idle"], outline="", tags=("dot",))
+        dot.pack(side="left", pady=(2, 0))
+        tk.Label(pill, text=label, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT, 10, "bold")).pack(side="left", padx=(7, 0))
+        detail = tk.Label(pill, text="", bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9))
+        detail.pack(side="left", padx=(7, 0))
         return dot, detail
 
     def _set_pill(self, pill, state, detail=""):
         dot, label = pill
-        colors = {"ok": "#22C55E", "warn": "#F59E0B", "error": "#EF4444", "idle": C_GREY}
-        dot.configure(fg=colors.get(state, C_GREY))
+        dot.itemconfigure("dot", fill=C_SOURCE.get(state, C_SOURCE["idle"]))
         label.configure(text=detail)
+
+    def _tab_button(self, bar, text, index):
+        """Onglet de la barre soulignée (texte + trait de 3 px quand il est choisi)."""
+        cell = tk.Frame(bar, bg=C_BG, cursor="hand2")
+        cell.pack(side="left", padx=(0, 2))
+        label = tk.Label(cell, text=text, bg=C_BG, fg=C_LABEL, font=(UI_FONT, 11), padx=18, pady=11, cursor="hand2")
+        label.pack()
+        line = tk.Frame(cell, bg=C_BG, height=3)
+        line.pack(fill="x")
+        for widget in (cell, label):
+            widget.bind("<Button-1>", lambda _e, i=index: self.select_tab(i))
+            widget.bind("<Enter>", lambda _e, w=label, i=index: w.configure(fg=C_NAVY) if i != self._current_tab() else None)
+            widget.bind("<Leave>", lambda _e: self._refresh_tab_bar())
+        return label, line
+
+    def _current_tab(self):
+        try:
+            return self.notebook.index(self.notebook.select())
+        except (tk.TclError, AttributeError):
+            return 0
+
+    def select_tab(self, index):
+        self.notebook.select(index)
+        self._refresh_tab_bar()
+
+    def _refresh_tab_bar(self):
+        current = self._current_tab()
+        if current == 2 and getattr(self, "_tracks_scroll_pending", False):
+            self.after(30, self._scroll_tracks_to_now)
+        for i, (label, line) in enumerate(getattr(self, "tab_buttons", [])):
+            chosen = i == current
+            label.configure(fg=C_NAVY if chosen else C_LABEL, font=(UI_FONT_SEMI if chosen else UI_FONT, 11))
+            line.configure(bg=C_NAVY if chosen else C_BG)
 
     def _tick_clock(self):
         now = datetime.now()
@@ -1785,13 +1953,13 @@ class App(tk.Tk):
 
     def _build_convergence_tab(self, content):
 
-        stats = ttk.Frame(content, style="Main.TFrame")
+        stats = ttk.Frame(content, style="Card.TFrame")
         stats.pack(fill="x", pady=(0, 12))
         for column in range(3):
             stats.columnconfigure(column, weight=1, uniform="stats")
-        self._stat_card(stats, 0, "Paires à examiner", self.stat_conflicts, "#C05A27")
-        self._stat_card(stats, 1, "Arrivées prises en compte", self.stat_arrivals, "#1D5FA7")
-        self._stat_card(stats, 2, "Départs pris en compte", self.stat_departures, "#397A68")
+        self._stat_card(stats, 0, "Paires à examiner", self.stat_conflicts, C_WARN)
+        self._stat_card(stats, 1, "Arrivées prises en compte", self.stat_arrivals, C_TEXT)
+        self._stat_card(stats, 2, "Départs pris en compte", self.stat_departures, C_TEXT)
 
         results_card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
         results_card.pack(fill="both", expand=True)
@@ -1812,11 +1980,11 @@ class App(tk.Tk):
         }
         widths = {"heure": 112, "train_arrivee": 115, "zone_arrivee": 105, "voie_arrivee": 52, "retard_arrivee": 70, "train_depart": 115, "zone_depart": 112, "voie_depart": 52, "retard_depart": 70, "ecart": 100, "ecart_estime": 105, "matrice": 200}
         for col in columns:
-            self.results.heading(col, text=headings[col])
+            self.results.heading(col, text=headings[col].upper())
             self.results.column(col, width=widths[col], anchor="center", stretch=(col in ("train_arrivee", "train_depart", "matrice")))
-        self.results.tag_configure("conflict", background="#FFF7ED", foreground="#9A3412")
+        self.results.tag_configure("conflict", background=C_WARN_ROW, foreground=C_WARN_ROW_TEXT)
         self.results.tag_configure("alternate", background="#FFFFFF", foreground=C_TEXT)
-        self.results.tag_configure("retard", background="#FEF2F2", foreground=C_DANGER)
+        self.results.tag_configure("retard", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
         self.results.pack(side="left", fill="both", expand=True)
         scrollbar = ttk.Scrollbar(table_wrap, orient="vertical", command=self.results.yview)
         scrollbar.pack(side="right", fill="y")
@@ -1830,57 +1998,74 @@ class App(tk.Tk):
         ttk.Label(footer, text="Alerte T−5 min sur horaires planifiés · « Écart estimé » tient compte des retards connus", style="BgMuted.TLabel").pack(side="right")
 
     # -- Onglet Occupation des voies ----------------------------------------
-    TRACK_ROW_H = 58
-    TRACK_AXIS_H = 30
+    TRACK_ROW_H = 52
+    TRACK_AXIS_H = 32
     TRACK_ZOOMS = (2, 3, 4, 6, 8, 12)
 
     def _build_tracks_tab(self, content):
-        bar = ttk.Frame(content, style="Card.TFrame", padding=(14, 9))
+        bar = tk.Frame(content, bg=C_BG)
         bar.pack(fill="x", pady=(0, 10))
-        ttk.Label(bar, text="Occupation théorique des voies", style="Section.TLabel").pack(side="left")
-        ttk.Label(bar, text="  de l’arrivée au départ, d’après le programme Excel", style="Muted.TLabel").pack(side="left")
+        ttk.Label(bar, text="Occupation théorique des voies", style="BgSection.TLabel").pack(side="left")
+        ttk.Label(bar, text="  de l’arrivée au départ, d’après le programme Excel", style="BgMuted.TLabel").pack(side="left", pady=(3, 0))
         ttk.Button(bar, text="Maintenant", style="Secondary.TButton", command=self._scroll_tracks_to_now).pack(side="right")
-        ttk.Button(bar, text="＋", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(1)).pack(side="right", padx=(4, 10))
+        ttk.Button(bar, text="＋", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(1)).pack(side="right", padx=(0, 10))
         ttk.Button(bar, text="－", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(-1)).pack(side="right")
-        ttk.Label(bar, text="Zoom", style="Muted.TLabel").pack(side="right", padx=(0, 6))
+        ttk.Label(bar, text="Zoom", style="BgMuted.TLabel").pack(side="right", padx=(0, 6))
+        self.track_conflicts = tk.Label(bar, text="", bg=C_DANGER_ROW, fg=C_DANGER_TEXT, font=(UI_FONT, 10, "bold"), padx=10, pady=2)
+        self.track_count = ttk.Label(bar, text="", style="BgField.TLabel")
+        self.track_count.pack(side="right", padx=(0, 16))
 
-        card = ttk.Frame(content, style="Card.TFrame", padding=(10, 10, 10, 6))
+        card = tk.Frame(content, bg=C_CARD, highlightthickness=1, highlightbackground=C_BORDER)
         card.pack(fill="both", expand=True)
-        legend = tk.Frame(card, bg=C_CARD)
-        legend.pack(fill="x", pady=(0, 6))
-        for color, outline, text in (
-            ("#DBEAFE", C_ACCENT, "Séjour à quai (arrivée → départ)"),
-            ("#FEE2E2", C_DANGER, "Voie déjà occupée (chevauchement)"),
-            ("#0F766E", "#0F766E", "Arrivée seule (terminus)"),
-            ("#7C3AED", "#7C3AED", "Départ seul (origine Reims)"),
-            ("#F8FAFC", C_GREY, "Train annulé (barré)"),
-        ):
-            swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
-            swatch.create_rectangle(1, 1, 17, 11, fill=color, outline=outline)
-            swatch.pack(side="left", padx=(0, 4))
-            tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
-        swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
-        swatch.create_rectangle(1, 1, 17, 11, fill="#DBEAFE", outline=C_ACCENT, dash="-")
-        swatch.pack(side="left", padx=(0, 4))
-        tk.Label(legend, text=f"Durée estimée ({MATERIAL_DEFAULT_MIN} min)", bg=C_CARD, fg=C_MUTED,
-                 font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
-        tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9, "bold")).pack(side="left")
+        legend = tk.Frame(card, bg=C_CARD, padx=16, pady=9)
+        legend.pack(fill="x")
+        for kind, text in (("sejour", "Séjour à quai"), ("passe", "Déjà passé"), ("estime", "Durée estimée (10 min)"),
+                           ("conflit", "Chevauchement"), ("annule", "Annulé (barré)"),
+                           ("arrivee", "Arrivée seule"), ("depart", "Départ seul")):
+            fill, outline, _inside, _outside = TRACK_BAR_COLORS[kind]
+            tick = kind in ("arrivee", "depart")
+            swatch = tk.Canvas(legend, width=6 if tick else 22, height=14, bg=C_CARD, highlightthickness=0)
+            if tick:
+                round_rect(swatch, 1, 0, 5, 14, 2, fill=fill, outline="")
+            else:
+                round_rect(swatch, 1, 1, 21, 13, 3, fill=fill, outline=outline or "", width=1.5,
+                           dash="-" if kind == "estime" else None)
+            swatch.pack(side="left", padx=(0, 6))
+            tk.Label(legend, text=text, bg=C_CARD, fg="#374151", font=(UI_FONT, 9)).pack(side="left", padx=(0, 18))
+        tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_ACCENT_DARK, font=(UI_FONT, 9, "bold")).pack(side="left")
+        tk.Frame(card, bg=C_SOFT_LINE, height=1).pack(fill="x")
 
+        # Bande « train sélectionné » : panneau de la voie + texte d'information.
+        strip = tk.Frame(card, bg="#FAFBFC", padx=18, pady=10)
+        strip.pack(side="bottom", fill="x")
+        tk.Frame(card, bg=C_BORDER, height=1).pack(side="bottom", fill="x")
+        self.track_sign = tk.Canvas(strip, width=34, height=34, bg="#FAFBFC", highlightthickness=0)
+        self.track_sign.pack(side="left", padx=(0, 14))
+        self.track_info = tk.StringVar(value="Chargez un programme Excel pour afficher l’occupation des voies.")
+        # L'aide est placée d'abord (elle garde sa place) ; un détail long passe à la ligne.
+        tk.Label(strip, text="Clic : détail · clic droit ou double-clic : changer de voie ou annuler · Ctrl + molette : zoom",
+                 bg="#FAFBFC", fg=C_MUTED, font=(UI_FONT, 9), wraplength=300, justify="right").pack(side="right", padx=(16, 0))
+        info = tk.Label(strip, textvariable=self.track_info, bg="#FAFBFC", fg=C_TEXT, font=(UI_FONT_SEMI, 11),
+                        anchor="w", justify="left")
+        info.pack(side="left", fill="x", expand=True)
+        info.bind("<Configure>", lambda event: info.configure(wraplength=max(200, event.width - 4)))
+        scroll = ttk.Scrollbar(card, orient="horizontal")
+        scroll.pack(side="bottom", fill="x", padx=(78, 6), pady=(2, 2))
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
         height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(track_rows(self.occupations)) + 2
-        self.track_labels = tk.Canvas(area, width=64, height=height, bg=C_CARD, highlightthickness=0)
+        self.track_labels = tk.Canvas(area, width=72, height=height, bg=C_CARD, highlightthickness=0)
         self.track_labels.pack(side="left", fill="y")
+        tk.Frame(area, bg=C_BORDER, width=1).pack(side="left", fill="y")
         self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
         self.track_canvas.pack(side="top", fill="both", expand=True)
-        scroll = ttk.Scrollbar(card, orient="horizontal", command=self.track_canvas.xview)
-        scroll.pack(fill="x")
         self.track_canvas.configure(xscrollcommand=scroll.set)
+        scroll.configure(command=self.track_canvas.xview)
         self.track_canvas.bind("<MouseWheel>", self._tracks_wheel)
         self.track_canvas.bind("<Shift-MouseWheel>", self._tracks_wheel)
         self.track_canvas.bind("<Control-MouseWheel>", lambda e: self._zoom_tracks(1 if e.delta > 0 else -1))
-        self.track_info = tk.StringVar(value="Chargez un programme Excel pour afficher l’occupation des voies.")
-        ttk.Label(card, textvariable=self.track_info, style="Muted.TLabel").pack(fill="x", pady=(6, 0))
+
+        self._track_selected = None
         self._render_tracks()
 
     def _tracks_wheel(self, event):
@@ -1910,9 +2095,33 @@ class App(tk.Tk):
         if minute < first and minute + 1440 <= last:
             minute += 1440
         width = max(1, (last - first) * self.track_zoom)
-        visible = max(1, self.track_canvas.winfo_width())
+        visible = self.track_canvas.winfo_width()
+        if visible <= 1:  # onglet pas encore affiché : on recommencera à son ouverture
+            self._tracks_scroll_pending = True
+            return
+        self._tracks_scroll_pending = False
         target = (minute - first) * self.track_zoom - visible / 3
         self.track_canvas.xview_moveto(max(0.0, min(1.0, target / width)))
+
+    def _track_sign(self, canvas, x, y, track, size=36, alert=False, bg=C_CARD):
+        """Panneau de voie : carré bleu nuit (voies A à G) ou contour (autres voies, ex. V)."""
+        planned = track in TRACKS
+        round_rect(canvas, x, y, x + size, y + size, 5, fill=C_NAVY if planned else C_CARD, outline=C_NAVY, width=2)
+        canvas.create_text(x + size / 2, y + size / 2 + 1, text=track, fill="#FFFFFF" if planned else C_NAVY,
+                           font=(UI_FONT_SEMI, 15 if size >= 34 else 12))
+        if alert:
+            canvas.create_oval(x + size - 9, y - 6, x + size + 7, y + 10, fill=C_DANGER, outline=bg, width=2)
+            canvas.create_text(x + size - 1, y + 2, text="!", fill="#FFFFFF", font=(UI_FONT, 8, "bold"))
+
+    def _track_now_minutes(self, first=None, last=None):
+        """Heure actuelle en minutes sur la frise (None si le programme n'est pas celui du jour)."""
+        if self.schedule_date != date.today():
+            return None
+        now = datetime.now()
+        minute = now.hour * 60 + now.minute + now.second / 60
+        if first is not None and minute < first and minute + 1440 <= last:
+            minute += 1440
+        return minute
 
     def _render_tracks(self, scroll_to_now=False):
         labels, canvas = self.track_labels, self.track_canvas
@@ -1920,25 +2129,30 @@ class App(tk.Tk):
         canvas.delete("all")
         tracks = track_rows(self.occupations)  # A à G, puis les voies hors plan (ex. V)
         top, row_h, zoom = self.TRACK_AXIS_H, self.TRACK_ROW_H, self.track_zoom
+        labels.create_rectangle(0, 0, 72, top, fill=C_NAVY, outline="")
         for i, track in enumerate(tracks):
             y = top + i * row_h
-            labels.create_rectangle(0, y + 4, 58, y + row_h - 4, fill="#F1F5F9", outline=C_BORDER)
-            labels.create_text(29, y + row_h / 2, text=f"Voie {track}", fill=C_TEXT, font=("Segoe UI", 10, "bold"))
+            self._track_sign(labels, 18, y + (row_h - 36) / 2, track)
+            labels.create_line(0, y + row_h - 1, 72, y + row_h - 1, fill=C_SOFT_LINE)
         if not self.occupations:
+            self.track_count.configure(text="")
+            self.track_conflicts.pack_forget()
             canvas.configure(scrollregion=(0, 0, 1, 1))
-            canvas.create_text(20, top + row_h * 2, anchor="w", fill=C_MUTED, font=("Segoe UI", 10),
+            canvas.create_rectangle(0, 0, 4000, top, fill=C_NAVY, outline="")
+            canvas.create_text(20, top + row_h * 2, anchor="w", fill=C_MUTED, font=(UI_FONT, 11),
                                text="Aucune occupation de voie : chargez un programme Excel.")
             return
         first, last = self._track_range()
         width = (last - first) * zoom
+        now_minutes = self._track_now_minutes(first, last)
 
         def x(minutes):
             return (minutes - first) * zoom
 
         # Mise en page : les trains qui se toucheraient (numéros compris) sont
         # dessinés l'un sous l'autre ; une voie très chargée s'agrandit.
-        label_font = tkfont.Font(family="Segoe UI", size=9, weight="bold")
-        cancelled_font = tkfont.Font(family="Segoe UI", size=9, weight="bold", overstrike=1)
+        label_font = tkfont.Font(family=UI_FONT_SEMI, size=10)
+        cancelled_font = tkfont.Font(family=UI_FONT_SEMI, size=10, overstrike=1)
         self.track_items = {}
         layouts, y = [], top
         for track in tracks:
@@ -1952,21 +2166,22 @@ class App(tk.Tk):
         labels.delete("all")
         labels.configure(height=height + 2)
         canvas.configure(height=height + 2)
-        for track, ty, h, _placed, _count in layouts:
-            labels.create_rectangle(0, ty + 4, 58, ty + h - 4, fill="#F1F5F9", outline=C_BORDER)
-            labels.create_text(29, ty + h / 2, text=f"Voie {track}", fill=C_TEXT, font=("Segoe UI", 10, "bold"))
-            canvas.create_line(0, ty, width + 60, ty, fill=C_BORDER)
-        canvas.create_line(0, height, width + 60, height, fill=C_BORDER)
-        # Lignes de voie et graduations (toutes les heures, et 15 min si la place le permet).
+        labels.create_rectangle(0, 0, 72, top, fill=C_NAVY, outline="")
+        for track, ty, h, placed, _count in layouts:
+            alert = any(p["item"]["conflict"] and not p["item"]["cancelled"] for p in placed)
+            self._track_sign(labels, 18, ty + (h - 36) / 2, track, alert=alert)
+            labels.create_line(0, ty + h - 1, 72, ty + h - 1, fill=C_SOFT_LINE)
+            canvas.create_line(0, ty + h - 1, width + 60, ty + h - 1, fill=C_SOFT_LINE)
+        # Axe des heures sur bleu nuit ; graduations (toutes les heures, et 15 ou 30 min).
+        canvas.create_rectangle(0, 0, width + 60, top, fill=C_NAVY, outline="")
         step = 15 if zoom >= 4 else 30
         for minute in range(first, last + 1, step):
             major = minute % 60 == 0
-            canvas.create_line(x(minute), top - (8 if major else 4), x(minute), height,
-                               fill="#CBD5E1" if major else "#EEF2F7")
+            canvas.create_line(x(minute), top, x(minute), height, fill=C_BORDER if major else "#F1F3F6")
+            canvas.create_line(x(minute), top - (8 if major else 5), x(minute), top, fill="#5A7196")
             if major or zoom >= 6:
-                canvas.create_text(x(minute) + 3, 12, anchor="w", text=clock_text(minute),
-                                   fill=C_TEXT if major else C_MUTED,
-                                   font=("Segoe UI", 9, "bold" if major else "normal"))
+                canvas.create_text(x(minute), top / 2, text=clock_text(minute), fill="#FFFFFF" if major else C_NAVY_TEXT,
+                                   font=(UI_FONT_SEMI, 10))
 
         for track, ty, h, placed, count in layouts:
             lane_h = (h - 12) / count
@@ -1979,64 +2194,79 @@ class App(tk.Tk):
                 tag = f"occ{id(o)}"
                 self.track_items[tag] = o
                 font = cancelled_font if o["cancelled"] else label_font
+                kind = track_bar_kind(o, now_minutes)
+                fill, outline, inside, outside = TRACK_BAR_COLORS[kind]
+                selected = self._track_selected is not None and occupation_keys(o) == self._track_selected
                 if o["kind"] == "sejour":
-                    xb = max(xa + 3, x(o["end"]))
-                    if o["cancelled"]:  # train annulé : la voie est libre
-                        fill, outline, color = "#F8FAFC", C_GREY, C_GREY
-                    elif o["conflict"]:
-                        fill, outline, color = "#FEE2E2", C_DANGER, C_DANGER
-                    else:
-                        fill, outline, color = "#DBEAFE", C_ACCENT, C_ACCENT_DARK
-                    # Pointillés : train annulé, ou durée estimée (manœuvre de garage sans heure).
-                    # Motif « - » (et non un tuple) : seul rendu fiable à 1,5 px sous Windows et Linux.
-                    canvas.create_rectangle(xa, ya, xb, yb, fill=fill, outline=outline, width=1.5,
-                                            dash="-" if o["cancelled"] or o.get("estimated") else None, tags=(tag,))
+                    xb = max(xa + 4, x(o["end"]))
+                    if selected:
+                        round_rect(canvas, xa - 4, ya - 4, xb + 4, yb + 4, 6, fill="", outline=C_NAVY, width=2, tags=(tag,))
+                    # Pointillés : durée estimée (manœuvre de garage sans heure). Motif « - » :
+                    # seul rendu fiable à 1,5 px sous Windows et Linux.
+                    round_rect(canvas, xa, ya, xb, yb, 4, fill=fill, outline=outline or "", width=1.5,
+                               dash="-" if outline else None, tags=(tag,))
                     if p["inside"]:
-                        canvas.create_text((xa + xb) / 2, ym, text=track_label(o), fill=color, font=font, tags=(tag,))
+                        canvas.create_text((xa + xb) / 2, ym, text=track_label(o), fill=inside, font=font, tags=(tag,))
                     else:
-                        canvas.create_text(xb + 3, ym, anchor="w", text=track_label(o), fill=color, font=font, tags=(tag,))
+                        canvas.create_text(xb + 6, ym, anchor="w", text=track_label(o), fill=outside, font=font, tags=(tag,))
                 else:
-                    color = (C_GREY if o["cancelled"] else C_DANGER if o["conflict"]
-                             else "#0F766E" if o["kind"] == "arrivee" else "#7C3AED")
-                    canvas.create_rectangle(xa - 2, ya, xa + 2, yb, fill=color, outline=color, tags=(tag,))
+                    if selected:
+                        canvas.create_rectangle(xa - 5, ya - 3, xa + 5, yb + 3, outline=C_NAVY, width=2, tags=(tag,))
+                    round_rect(canvas, xa - 2, ya, xa + 2, yb, 2, fill=fill, outline="", tags=(tag,))
                     if o["kind"] == "arrivee":
-                        canvas.create_text(xa + 5, ym, anchor="w", text=track_label(o), fill=color, font=font, tags=(tag,))
+                        canvas.create_text(xa + 7, ym, anchor="w", text=track_label(o), fill=outside, font=font, tags=(tag,))
                     else:
-                        canvas.create_text(xa - 5, ym, anchor="e", text=track_label(o), fill=color, font=font, tags=(tag,))
+                        canvas.create_text(xa - 7, ym, anchor="e", text=track_label(o), fill=outside, font=font, tags=(tag,))
                 canvas.tag_bind(tag, "<Enter>", lambda _e, t=tag: self._show_track_item(t))
-                canvas.tag_bind(tag, "<Button-1>", lambda _e, t=tag: self._show_track_item(t))
+                canvas.tag_bind(tag, "<Button-1>", lambda _e, t=tag: self._select_track_item(t))
                 canvas.tag_bind(tag, "<Button-3>", lambda e, t=tag: self._track_menu(t, e))
                 canvas.tag_bind(tag, "<Double-Button-1>", lambda e, t=tag: self._track_menu(t, e))
 
         self._track_geometry = (first, last, height)
+        self._track_passed = sum(1 for o in self.occupations if track_bar_kind(o, now_minutes) == "passe")
         self._draw_track_now()
-        overlaps = sum(1 for o in self.occupations if o["conflict"])
-        self.track_info.set(
-            f"{len(self.occupations)} train(s) sur {len(tracks)} voies · "
-            + (f"{overlaps} occupation(s) en chevauchement (en rouge)" if overlaps else "aucun chevauchement")
-            + " · survolez un train pour le détail · clic droit : changer la voie ou annuler · Ctrl + molette : zoom")
+        overlaps = sum(1 for o in self.occupations if o["conflict"] and not o["cancelled"])
+        self.track_count.configure(text=f"{len(self.occupations)} trains")
+        if overlaps:
+            self.track_conflicts.configure(text=f"{overlaps} chevauchement" + ("s" if overlaps > 1 else ""))
+            self.track_conflicts.pack(side="right", padx=(0, 10), before=self.track_count)
+        else:
+            self.track_conflicts.pack_forget()
+        if self._track_selected is None:
+            self.track_info.set(
+                f"{len(self.occupations)} train(s) sur {len(tracks)} voies · "
+                + (f"{overlaps} occupation(s) en chevauchement (en rouge)" if overlaps else "aucun chevauchement")
+                + " · cliquez sur un train pour le détail")
+            self.track_sign.delete("all")
         if scroll_to_now:
             self.after(50, self._scroll_tracks_to_now)
 
     def _draw_track_now(self):
-        """Trait rouge « maintenant » (redessiné seul, toutes les 10 s)."""
+        """Trait « maintenant » bleu nuit et pastille jaune de l'heure (redessinés seuls, toutes les 10 s)."""
         canvas = getattr(self, "track_canvas", None)
         geometry = getattr(self, "_track_geometry", None)
         if canvas is None or not geometry or not self.occupations:
             return
         canvas.delete("now")
-        if self.schedule_date != date.today():
-            return
         first, last, height = geometry
+        minute = self._track_now_minutes(first, last)
+        if minute is None:
+            return
+        passed = sum(1 for o in self.occupations if track_bar_kind(o, minute) == "passe")
+        if passed != getattr(self, "_track_passed", passed):
+            # Un train vient de quitter sa voie : il passe en « déjà passé ».
+            view = canvas.xview()[0]
+            self._render_tracks()
+            canvas.xview_moveto(view)
+            return
         top, zoom = self.TRACK_AXIS_H, self.track_zoom
-        now = datetime.now()
-        minute = now.hour * 60 + now.minute + now.second / 60
-        if minute < first and minute + 1440 <= last:
-            minute += 1440
         if first <= minute <= last:
             xn = (minute - first) * zoom
-            canvas.create_line(xn, top - 10, xn, height, fill=C_DANGER, width=2, dash=(6, 3), tags=("now",))
-            canvas.create_text(xn + 4, top - 6, anchor="w", text="maintenant", fill=C_DANGER, font=("Segoe UI", 8, "bold"), tags=("now",))
+            canvas.create_line(xn, top, xn, height, fill=C_NAVY, width=2, tags=("now",))
+            canvas.create_rectangle(xn - 48, 0, xn + 48, top - 1, fill=C_NAVY, outline="", tags=("now",))  # cache l'heure voisine
+            round_rect(canvas, xn - 26, 5, xn + 26, top - 5, 11, fill=C_SIGNAL, outline="", tags=("now",))
+            canvas.create_text(xn, top / 2, text=clock_text(int(minute) % 1440), fill=C_NAVY,
+                               font=(UI_FONT_SEMI, 10, "bold"), tags=("now",))
 
     def _compute_occupations(self):
         """Occupation des voies avec les saisies du jour (voies modifiées,
@@ -2108,41 +2338,57 @@ class App(tk.Tk):
         o = self.track_items.get(tag)
         if o:
             self.track_info.set(track_occupation_text(o))
+            self.track_sign.delete("all")
+            self._track_sign(self.track_sign, 0, 0, o["track"], size=34, bg="#FAFBFC")
+
+    def _select_track_item(self, tag):
+        """Clic sur un train : il reste affiché dans la bande du bas, entouré."""
+        o = self.track_items.get(tag)
+        if not o:
+            return
+        self._track_selected = occupation_keys(o) or None
+        view = self.track_canvas.xview()[0]
+        self._render_tracks()
+        self.track_canvas.xview_moveto(view)
+        for new_tag, item in self.track_items.items():
+            if occupation_keys(item) == self._track_selected:
+                self._show_track_item(new_tag)
+                break
 
     def _open_user_manual(self):
         dlg = tk.Toplevel(self)
         dlg.title("Mode d’emploi — Logi Reims")
         dlg.geometry("780x660")
         dlg.minsize(620, 480)
-        dlg.configure(bg="#F2F5F9")
+        dlg.configure(bg=C_BG)
         dlg.transient(self)
 
         header = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 16, 20, 10))
         header.pack(fill="x")
-        ttk.Label(header, text="Mode d’emploi", style="Section.TLabel", font=("Segoe UI", 16, "bold")).pack(anchor="w")
-        ttk.Label(header, text="Départs en direct, alertes et analyse indicative des convergences", style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(header, text="Mode d’emploi", style="BgSection.TLabel", font=(UI_FONT_SEMI, 17)).pack(anchor="w")
+        ttk.Label(header, text="Départs en direct, alertes, convergences et occupation des voies", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 0))
 
         frame = ttk.Frame(dlg, padding=(20, 0, 20, 12))
         frame.pack(fill="both", expand=True)
-        manual = tk.Text(frame, wrap="word", font=("Segoe UI", 10), bg="white", fg="#24364B", relief="flat", padx=18, pady=14, spacing3=4)
+        manual = tk.Text(frame, wrap="word", font=(UI_FONT, 10), bg="white", fg=C_TEXT, relief="flat", padx=18, pady=14, spacing3=4)
         scroll = ttk.Scrollbar(frame, orient="vertical", command=manual.yview)
         manual.configure(yscrollcommand=scroll.set)
         manual.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        manual.tag_configure("title", font=("Segoe UI", 11, "bold"), foreground="#1D5FA7", spacing1=10, spacing3=4)
-        manual.tag_configure("body", font=("Segoe UI", 10), foreground="#24364B", lmargin1=4, lmargin2=4, spacing3=5)
+        manual.tag_configure("title", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, spacing1=10, spacing3=4)
+        manual.tag_configure("body", font=(UI_FONT, 10), foreground=C_TEXT, lmargin1=4, lmargin2=4, spacing3=5)
 
         sections = [
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
-            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
-            ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
+            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait bleu nuit, heure en jaune). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
+            ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté, les alertes Voie V (itinéraire à ouvrir à la main, 5 minutes avant chaque arrivée prévue sur la voie V, voie saisie à la main comprise) au milieu, les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
             (f"8. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
-            (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Supprimé » (train annoncé supprimé), « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
-            (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (avec TrainTracker24, un double-clic dans la comparaison ouvre la page du train) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
+            (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
+            (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (un double-clic dans la comparaison aussi) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
             ("11. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
             ("12. Mises à jour", f"Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée (option « Vérifier les mises à jour au démarrage » du menu Options). Si c’est le cas, une fenêtre propose de la télécharger : fermez Logi Reims, remplacez l’ancien fichier EXE par le nouveau et relancez-le ; vos réglages sont conservés. Menu Aide › « Rechercher une mise à jour… » pour vérifier à tout moment. Version installée : {APP_VERSION}. Sur un poste d’entreprise, la vérification peut être bloquée par le réseau : rien ne s’affiche alors au démarrage."),
         ]
@@ -2172,26 +2418,26 @@ class App(tk.Tk):
             messagebox.showerror("Ouverture impossible", f"Impossible d’ouvrir SNCF Live : {exc}")
 
     def _build_departures_tab(self, content):
-        bar = ttk.Frame(content, style="Card.TFrame", padding=(14, 12))
-        bar.pack(fill="x", pady=(0, 12))
-        ttk.Label(bar, text="Destinations", style="Field.TLabel").pack(side="left")
+        bar = ttk.Frame(content, style="Main.TFrame", padding=(0, 0, 0, 2))
+        bar.pack(fill="x", pady=(0, 10))
+        ttk.Label(bar, text="Destinations", style="BgField.TLabel").pack(side="left")
         zone = ttk.Combobox(bar, textvariable=self.departure_zone, values=("Toutes les zones", "Zone 1", "Zone 2"), state="readonly", width=19)
         zone.pack(side="left", padx=(8, 18))
         zone.bind("<<ComboboxSelected>>", lambda _e: self._refresh_departures())
-        ttk.Button(bar, text="↻  Actualiser maintenant", style="Secondary.TButton", command=self._refresh_departures).pack(side="left")
-        ttk.Button(bar, text="🔐  Se connecter à SNCF Live", style="Secondary.TButton", command=self._open_sncf_live_sso).pack(side="left", padx=8)
-        ttk.Button(bar, text="ℹ  Source SNCF Live", style="Secondary.TButton", command=lambda: messagebox.showinfo("SNCF Live", "Source : live.sncf.fr · Gare de Reims (02905)\nSynchronisation automatique toutes les 30 secondes.\n\nLa connexion SSO dans Chrome ne donne pas automatiquement accès à l’API interne depuis Logi Reims.")).pack(side="left", padx=8)
-        ttk.Button(bar, text="⚙  Destinations & colonnes", style="Secondary.TButton", command=self._open_data_settings).pack(side="left", padx=8)
-        ttk.Button(bar, text="🧪  Tester l’alerte", style="Secondary.TButton", command=self._test_departure_alert).pack(side="left", padx=8)
+        ttk.Button(bar, text="↻  Actualiser maintenant", style="Ghost.TButton", command=self._refresh_departures).pack(side="left")
+        ttk.Button(bar, text="🔐  Se connecter à SNCF Live", style="Ghost.TButton", command=self._open_sncf_live_sso).pack(side="left", padx=8)
+        ttk.Button(bar, text="ℹ  Source SNCF Live", style="Ghost.TButton", command=lambda: messagebox.showinfo("SNCF Live", "Source : live.sncf.fr · Gare de Reims (02905)\nSynchronisation automatique toutes les 30 secondes.\n\nLa connexion SSO dans Chrome ne donne pas automatiquement accès à l’API interne depuis Logi Reims.")).pack(side="left", padx=8)
+        ttk.Button(bar, text="⚙  Destinations & colonnes", style="Ghost.TButton", command=self._open_data_settings).pack(side="left", padx=8)
+        ttk.Button(bar, text="🧪  Tester l’alerte", style="Ghost.TButton", command=self._test_departure_alert).pack(side="left", padx=8)
         self._status_line(bar, self.api_status)
-        stats = ttk.Frame(content, style="Main.TFrame")
+        stats = ttk.Frame(content, style="Card.TFrame")
         stats.pack(fill="x", pady=(0, 12))
         for column in range(4):
             stats.columnconfigure(column, weight=1, uniform="dep_stats")
-        self._stat_card(stats, 0, "Départs à surveiller", self.departure_count, C_OK, last=3)
+        self._stat_card(stats, 0, "Départs à surveiller", self.departure_count, C_TEXT, last=3)
         self._stat_card(stats, 1, "Trains en retard", self.stat_delayed, C_DANGER, last=3)
         self._stat_card(stats, 2, "Retard maximal", self.stat_max_delay, C_WARN, last=3)
-        self._stat_card(stats, 3, f"Écarts avec {SRC_NAME}", self.stat_gaps, C_ACCENT, last=3)
+        self._stat_card(stats, 3, f"Écarts avec {SRC_NAME}", self.stat_gaps, C_TEXT, last=3)
         card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
@@ -2203,14 +2449,14 @@ class App(tk.Tk):
         cols = ("heure", "prevu", "retard", "train", "voie", "destination", "statut", "source")
         self.departure_tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse")
         for col, label, width in (("heure", "Départ estimé", 115), ("prevu", "Prévu", 80), ("retard", "Retard", 90), ("train", "Train", 95), ("voie", "Voie", 70), ("destination", "Terminus", 220), ("statut", "État", 150), ("source", "Origine du retard", 260)):
-            self.departure_tree.heading(col, text=label)
+            self.departure_tree.heading(col, text=label.upper())
             self.departure_tree.column(col, width=width, anchor="w" if col in ("destination", "source") else "center", stretch=col in ("destination", "statut", "source"))
-        self.departure_tree.tag_configure("URGENT", background="#FEE2E2", foreground="#991B1B")
-        self.departure_tree.tag_configure("APPROCHE", background="#FFEDD5", foreground="#9A3412")
-        self.departure_tree.tag_configure("RETARD", background="#FFF7ED", foreground="#B45309")
+        self.departure_tree.tag_configure("URGENT", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
+        self.departure_tree.tag_configure("APPROCHE", background=C_WARN_ROW, foreground=C_WARN_ROW_TEXT)
+        self.departure_tree.tag_configure("RETARD", background="#FFFFFF", foreground=C_WARN_ROW_TEXT)
         self.departure_tree.tag_configure("NORMAL", background="#FFFFFF", foreground=C_TEXT)
-        self.departure_tree.tag_configure("NORMAL_ALT", background="#F8FAFC", foreground=C_TEXT)
-        self.departure_tree.tag_configure("ANNULE", background="#F1F5F9", foreground="#94A3B8")
+        self.departure_tree.tag_configure("NORMAL_ALT", background="#FAFBFC", foreground=C_TEXT)
+        self.departure_tree.tag_configure("ANNULE", background=C_CANCEL_ROW, foreground=C_CANCEL_TEXT)
         scroll = ttk.Scrollbar(wrap, orient="vertical", command=self.departure_tree.yview)
         self.departure_tree.configure(yscrollcommand=scroll.set)
         self.departure_tree.pack(side="left", fill="both", expand=True)
@@ -2229,39 +2475,39 @@ class App(tk.Tk):
 
     def _status_line(self, bar, variable):
         """Ligne d'état sous les boutons d'une barre : message complet, renvoyé à la ligne si besoin."""
-        label = ttk.Label(bar, textvariable=variable, style="Muted.TLabel", anchor="w", justify="left")
+        label = ttk.Label(bar, textvariable=variable, style="BgMuted.TLabel", anchor="w", justify="left")
         label.pack(side="bottom", fill="x", pady=(8, 0), before=bar.winfo_children()[0])
         label.bind("<Configure>", lambda event: label.configure(wraplength=max(200, event.width - 4)))
         return label
 
     # -- Onglet « Comparaison Carto Tchoo » ---------------------------------
     def _build_compare_tab(self, content):
-        bar = ttk.Frame(content, style="Card.TFrame", padding=(14, 12))
-        bar.pack(fill="x", pady=(0, 12))
-        ttk.Label(bar, text="Afficher", style="Field.TLabel").pack(side="left")
+        bar = ttk.Frame(content, style="Main.TFrame", padding=(0, 0, 0, 2))
+        bar.pack(fill="x", pady=(0, 10))
+        ttk.Label(bar, text="Afficher", style="BgField.TLabel").pack(side="left")
         flt = ttk.Combobox(bar, textvariable=self.compare_filter, values=("Tous les trains", "Écarts et retards uniquement", "Départs", "Arrivées"), state="readonly", width=28)
         flt.pack(side="left", padx=(8, 18))
         flt.bind("<<ComboboxSelected>>", lambda _e: self._render_comparison())
-        ttk.Button(bar, text=f"↻  Actualiser {SRC_NAME}", style="Secondary.TButton", command=self._request_tchoo).pack(side="left")
-        ttk.Button(bar, text="🗺  Ouvrir la carte", style="Map.TButton", command=self._open_tchoo_map).pack(side="left", padx=8)
-        ttk.Checkbutton(bar, text="Appliquer les retards automatiquement", variable=self.tchoo_enabled, command=self._toggle_tchoo).pack(side="left", padx=8)
+        ttk.Button(bar, text=f"↻  Actualiser {SRC_NAME}", style="Ghost.TButton", command=self._request_tchoo).pack(side="left")
+        ttk.Button(bar, text="🗺  Ouvrir la carte", style="Ghost.TButton", command=self._open_tchoo_map).pack(side="left", padx=8)
+        ttk.Checkbutton(bar, text="Appliquer les retards automatiquement", variable=self.tchoo_enabled, command=self._toggle_tchoo, style="Bg.TCheckbutton").pack(side="left", padx=8)
         self._status_line(bar, self.tchoo_status)
 
-        stats = ttk.Frame(content, style="Main.TFrame")
+        stats = ttk.Frame(content, style="Card.TFrame")
         stats.pack(fill="x", pady=(0, 12))
         for column in range(4):
             stats.columnconfigure(column, weight=1, uniform="cmp_stats")
         self._stat_card(stats, 0, "Trains concordants", self.stat_cmp_ok, C_OK, last=3)
         self._stat_card(stats, 1, "Écarts à vérifier", self.stat_cmp_warn, C_WARN, last=3)
         self._stat_card(stats, 2, "Alertes (voie / retard ≥ 5 min)", self.stat_cmp_alert, C_DANGER, last=3)
-        self._stat_card(stats, 3, f"Trains en retard ({SRC_NAME})", self.stat_cmp_delay, C_ACCENT, last=3)
+        self._stat_card(stats, 3, f"Trains en retard ({SRC_NAME})", self.stat_cmp_delay, C_TEXT, last=3)
 
         card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
         head.pack(fill="x", pady=(0, 9))
         ttk.Label(head, text=f"Programme Excel ↔ {SRC_NAME}", style="Section.TLabel").pack(side="left")
-        ttk.Label(head, text=f"Gauche : programme du jour · droite : données publiées sur {SRC_SITE} · double-clic : ouvrir " + ("la page du train" if SOURCE_KEY == "tt24" else "la carte"), style="Muted.TLabel").pack(side="right")
+        ttk.Label(head, text=f"Gauche : programme du jour · droite : données publiées sur {SRC_SITE} · double-clic : ouvrir la carte", style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
         wrap.pack(fill="both", expand=True)
         cols = ("sens", "train", "p_heure", "p_voie", "p_lieu", "c_heure", "c_voie", "c_lieu", "retard", "constat")
@@ -2273,11 +2519,11 @@ class App(tk.Tk):
             ("c_heure", f"{SRC_SHORT} heure", 104), ("c_voie", f"{SRC_SHORT} voie", 90), ("c_lieu", f"{SRC_SHORT} terminus / origine", 190),
             ("retard", "Retard", 75), ("constat", "Constat", 330),
         ):
-            self.compare_tree.heading(col, text=label)
+            self.compare_tree.heading(col, text=label.upper())
             self.compare_tree.column(col, width=width, anchor="w" if col in ("p_lieu", "c_lieu", "constat") else "center", stretch=col in ("p_lieu", "c_lieu", "constat"))
-        self.compare_tree.tag_configure("ok", background="#F0FDF4", foreground="#166534")
-        self.compare_tree.tag_configure("warn", background="#FFFBEB", foreground="#92400E")
-        self.compare_tree.tag_configure("alert", background="#FEF2F2", foreground="#991B1B")
+        self.compare_tree.tag_configure("ok", background="#FFFFFF", foreground=C_TEXT)
+        self.compare_tree.tag_configure("warn", background=C_WARN_ROW, foreground=C_WARN_ROW_TEXT)
+        self.compare_tree.tag_configure("alert", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
         self.compare_tree.tag_configure("info", background="#FFFFFF", foreground=C_TEXT)
         scroll = ttk.Scrollbar(wrap, orient="vertical", command=self.compare_tree.yview)
         self.compare_tree.configure(yscrollcommand=scroll.set)
@@ -2312,7 +2558,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Données temps réel SNCF", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=22, pady=(20, 8))
+        ttk.Label(dlg, text="Données temps réel SNCF", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=22, pady=(20, 8))
         ttk.Label(dlg, text="La clé est chiffrée dans le profil Windows de cet utilisateur. Elle n’est pas intégrée au code source ni à l’EXE.", wraplength=500, justify="left").pack(anchor="w", padx=22, pady=(0, 14))
         form = ttk.Frame(dlg, padding=(22, 4))
         form.pack(fill="x")
@@ -2375,7 +2621,7 @@ class App(tk.Tk):
         dlg.minsize(580, 480)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=20, pady=(18, 4))
         ttk.Label(dlg, text="Les en-têtes reconnus sont détectés automatiquement. Ces colonnes servent de secours si leur nom ou leur emplacement change.", wraplength=560, justify="left").pack(anchor="w", padx=20, pady=(0, 12))
         tabs = ttk.Notebook(dlg)
         tabs.pack(fill="both", expand=True, padx=16, pady=(0, 10))
@@ -2392,7 +2638,7 @@ class App(tk.Tk):
         zone_combo.pack(anchor="w", pady=(4, 10))
         list_frame = ttk.Frame(dest_frame)
         list_frame.pack(fill="both", expand=True)
-        dest_list = tk.Listbox(list_frame, font=("Segoe UI", 10), activestyle="dotbox", selectmode="browse", height=10)
+        dest_list = tk.Listbox(list_frame, font=(UI_FONT, 10), activestyle="dotbox", selectmode="browse", height=10)
         dest_scroll = ttk.Scrollbar(list_frame, orient="vertical", command=dest_list.yview)
         dest_list.configure(yscrollcommand=dest_scroll.set)
         dest_list.pack(side="left", fill="both", expand=True)
@@ -2466,9 +2712,13 @@ class App(tk.Tk):
             if self.file_path:
                 self._reload_workbook()
         actions = ttk.Frame(dlg, padding=(16, 0, 16, 14))
-        actions.pack(fill="x")
+        # En bas, placés avant les onglets : les boutons restent visibles même
+        # si la police ou la mise à l'échelle de Windows agrandit le contenu.
+        actions.pack(fill="x", side="bottom", before=tabs)
         ttk.Button(actions, text="Fermer", command=dlg.destroy).pack(side="right", padx=(8, 0))
         ttk.Button(actions, text="Enregistrer et actualiser", style="Primary.TButton", command=save_close).pack(side="right")
+        dlg.update_idletasks()
+        dlg.geometry(f"610x{max(520, dlg.winfo_reqheight())}")
 
     def _reload_workbook(self):
         try:
@@ -2476,7 +2726,7 @@ class App(tk.Tk):
             self.convergence_error = None
         except Exception as exc:
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
-            self.occupations, self.occupation_rows = [], []
+            self.occupations, self.occupation_rows, self.programme_rows = [], [], []
             self.convergence_error = str(exc)
         self.alerted.clear()
         self._analyze(skipped)
@@ -2507,7 +2757,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=("Segoe UI", 11, "bold"), justify="center").pack(pady=(18, 12))
+        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, justify="center").pack(pady=(18, 12))
         form = ttk.Frame(dlg, padding=16)
         form.pack(fill="both", expand=True)
         ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=8)
@@ -2632,16 +2882,14 @@ class App(tk.Tk):
                 self._play_alarm_sound()
             return
 
-        colors = ("#A53A16", "#C45120") if category == "convergence" else ("#A71920", "#D12B32")
+        colors = ALARM_COLORS.get(category, ALARM_COLORS["departure"])
         group = {"title": title, "messages": [message], "widgets": [], "colors": colors}
         self.alarmes_actives[category] = group
         monitors = monitor_work_areas(self)
         key_label = {"Return": "ENTRÉE", "space": "ESPACE", "Escape": "ÉCHAP"}.get(self.var_touche.get(), self.var_touche.get().upper())
         for left, top, screen_width, screen_height in monitors:
-            width = min(760, max(320, screen_width - 32))
-            height = min(430, max(180, (screen_height - 36) // 2))
-            x = left + max(0, (screen_width - width) // 2)
-            y = top + 12 if category == "departure" else top + screen_height - height - 12
+            width, height, x, y = alarm_popup_geometry(category, left, top, screen_width, screen_height)
+            body_size = 15 if height >= 400 else 13
             geometry = f"{width}x{height}{x:+d}{y:+d}"
             popup = tk.Toplevel(self)
             popup.title(title)
@@ -2650,12 +2898,13 @@ class App(tk.Tk):
             popup.configure(bg=colors[0])
             popup.attributes("-topmost", True)
             popup.protocol("WM_DELETE_WINDOW", lambda cat=category: self._close_alarm_popups(cat))
-            header = tk.Label(popup, text=f"⚠  {title}", font=("Segoe UI", 20, "bold"), fg="white", bg=colors[0], pady=12)
+            header = tk.Label(popup, text=f"⚠  {title}", font=(UI_FONT_SEMI, 20), fg="white", bg=colors[0], pady=12)
             header.pack(fill="x")
-            body = tk.Label(popup, text=message, font=("Segoe UI", 15, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
+            body = tk.Label(popup, text=message, font=(UI_FONT_SEMI, body_size), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
+            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=(UI_FONT_SEMI, 12), fg=C_NAVY, bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
+            # Bouton placé avant le message : il reste visible même si le texte est long.
+            acknowledge.pack(side="bottom", pady=(0, 14))
             body.pack(fill="both", expand=True)
-            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=("Segoe UI", 12, "bold"), fg="#14253D", bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
-            acknowledge.pack(pady=(0, 14))
             for key in {f"<{self.var_touche.get()}>", "<Return>", "<space>", "<Escape>"}:
                 popup.bind(key, lambda _event, cat=category: self._close_alarm_popups(cat))
             group["widgets"].append((popup, header, body))
@@ -2810,7 +3059,7 @@ class App(tk.Tk):
             info = self.tchoo_delays.get(number)
             if info and info["minutes"] > best:
                 best = info["minutes"]
-                origin = f"{SRC_NAME}" + (f" · {info['cause']}" if info["cause"] else "")
+                origin = delay_origin_text(SRC_NAME, info["cause"])
         return best, origin
 
     def _effective_delay(self, train, manual=0):
@@ -2877,8 +3126,8 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
-        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). " + ("Le code UIC d'une gare figure sur les fiches gares de la SNCF." if SOURCE_KEY == "tt24" else f"Le code UIC d'une gare est indiqué sur {SRC_SITE}."), wraplength=400, justify="left").pack(anchor="w", padx=20)
+        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=(UI_FONT_SEMI, 13), foreground=C_NAVY).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur {SRC_SITE}.", wraplength=400, justify="left").pack(anchor="w", padx=20)
         var = tk.StringVar(value=self.tchoo_uic)
         ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
 
@@ -2902,14 +3151,7 @@ class App(tk.Tk):
         programme = []
         if self.schedule_date and self.schedule_date != date.today():
             return programme
-        for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in self.departure_source:
-            minutes = parse_clock(raw_time)
-            if minutes is None or not normalize_train(train_raw):
-                continue
-            programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
-        for arrival in self.arrivals:
-            programme.append({"kind": "Arrivée", "train": arrival["train"], "minutes": arrival["minutes"], "track": arrival["track"], "endpoint": arrival["endpoint"]})
-        return programme
+        return comparison_programme(self.departure_source, self.programme_rows)
 
     def _update_comparison(self):
         if not self.tchoo_board:
@@ -2964,16 +3206,14 @@ class App(tk.Tk):
         )
 
     def _open_tchoo_map(self):
-        """Ouvre la page de la gare (Carto Tchoo ou TrainTracker24) dans une fenêtre
-        intégrée (pywebview / WebView2) ou, à défaut, dans le navigateur."""
+        """Ouvre la page de la gare sur Carto Tchoo dans une fenêtre intégrée
+        (pywebview / WebView2) ou, à défaut, dans le navigateur."""
         self._open_live_page(live_map_url(self.tchoo_uic))
 
     def _open_compare_selection(self):
-        """Double-clic dans la comparaison : page du train sur TrainTracker24,
-        carte de la gare sur Carto Tchoo."""
-        selection = self.compare_tree.selection()
-        number = self.compare_tree.set(selection[0], "train") if selection else ""
-        self._open_live_page(live_train_url(normalize_train(number)) or live_map_url(self.tchoo_uic))
+        """Double-clic dans la comparaison : carte de la gare sur Carto Tchoo
+        (le site n'a pas de page par train)."""
+        self._open_live_page(live_map_url(self.tchoo_uic))
 
     def _open_live_page(self, url):
         if _webview_available():
@@ -2989,13 +3229,15 @@ class App(tk.Tk):
         webbrowser.open(url, new=2)
 
     def _stat_card(self, parent, column, label, value, accent, last=2):
-        card = ttk.Frame(parent, style="Card.TFrame", padding=(14, 10))
-        card.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else 7, 0 if column == last else 7))
-        tk.Frame(card, bg=accent, width=4).pack(side="left", fill="y", padx=(0, 12))
-        inner = ttk.Frame(card, style="Plain.TFrame")
-        inner.pack(side="left", fill="x", expand=True)
-        ttk.Label(inner, textvariable=value, style="StatValue.TLabel").pack(anchor="w")
-        ttk.Label(inner, text=label.upper(), style="StatLabel.TLabel").pack(anchor="w", pady=(1, 0))
+        """Case d'une bande de compteurs : étiquette en capitales, valeur grande."""
+        cell = tk.Frame(parent, bg=C_CARD)
+        cell.grid(row=0, column=column, sticky="nsew")
+        if column:
+            tk.Frame(cell, bg=C_SOFT_LINE, width=1).pack(side="left", fill="y")
+        inner = tk.Frame(cell, bg=C_CARD, padx=22, pady=11)
+        inner.pack(side="left", fill="both", expand=True)
+        tk.Label(inner, text=label.upper(), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8, "bold")).pack(anchor="w")
+        tk.Label(inner, textvariable=value, bg=C_CARD, fg=accent, font=(UI_FONT_SEMI, 21)).pack(anchor="w")
 
     def open_file(self):
         path = filedialog.askopenfilename(
@@ -3011,7 +3253,7 @@ class App(tk.Tk):
                 messagebox.showerror("Lecture du classeur impossible", str(exc))
                 return
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
-            self.occupations, self.occupation_rows = [], []
+            self.occupations, self.occupation_rows, self.programme_rows = [], [], []
             self.convergence_error = str(exc)
         else:
             self.convergence_error = None
@@ -3052,6 +3294,7 @@ class App(tk.Tk):
         self.schedule_date, self.arrivals, self.departures = data["date"], data["arrivals"], data["departures"]
         # Barres de matériel (réutilisation, mises en place, garage) : une fois
         # au chargement ; les saisies du jour sont appliquées ensuite.
+        self.programme_rows = data["occupations"]
         self.occupation_rows = link_material(data["occupations"])
         self.occupations = self._compute_occupations()
         return data["skipped"]
@@ -3105,6 +3348,8 @@ class App(tk.Tk):
             self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
 
     def _monitor(self):
+        if self.schedule_date == date.today():
+            self._monitor_voie_v(datetime.now())
         if self.schedule_date == date.today() and self.conflicts:
             now = datetime.now()
             for index, item in enumerate(self.conflicts):
@@ -3124,6 +3369,16 @@ class App(tk.Tk):
                     )
         self.after(15000, self._monitor)
 
+    def _monitor_voie_v(self, now):
+        """Alarme « itinéraire manuel » : 5 minutes avant chaque arrivée prévue
+        sur la voie V (saisies du jour comprises), une seule fois par train."""
+        alerts = voie_v_alerts(self.programme_rows, self.track_changes, self.cancelled)
+        for alert in voie_v_due(alerts, self.schedule_date, now):
+            key = ("voie_v", alert["id"])
+            if key not in self.alerted:
+                self.alerted.add(key)
+                self._show_alert("ITINÉRAIRE MANUEL · VOIE V", voie_v_message(alert), "voie_v")
+
 
 def _webview_available():
     """pywebview (fenêtre WebView2 de Windows) est-il installé ?"""
@@ -3134,7 +3389,7 @@ def _webview_available():
 
 
 def run_map_window(url):
-    """Fenêtre « Carte » (Carto Tchoo ou TrainTracker24) : lancée dans un processus séparé car
+    """Fenêtre « Carte » (Carto Tchoo) : lancée dans un processus séparé car
     pywebview doit occuper le fil principal (incompatible avec Tkinter)."""
     import webview  # dépendance facultative : pip install pywebview
     webview.create_window(f"{SRC_NAME} — Logi Reims", url, width=1320, height=860, min_size=(800, 560))

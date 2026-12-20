@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Logi Reims 1.4.0 — Notice de l'appli Android</title>
+<link rel="stylesheet" href="charte.css">
+</head>
+<body>
+
+<!-- ===================== COUVERTURE ===================== -->
+<div class="couverture">
+  <div class="bandeau">
+    <div class="repere">LR</div>
+    <div>
+      <div class="sur">Notice d'utilisation · appli Android</div>
+      <h1>LOGI REIMS</h1>
+      <div class="sous">Les départs, les alarmes et les voies de la gare de Reims dans la poche</div>
+    </div>
+    <div class="version">VERSION 1.4.0</div>
+  </div>
+  <div class="ecrans">
+    <figure><img src="tel/img/t01_departs.png" alt="Départs"></figure>
+    <figure><img src="tel/img/t05_voies.png" alt="Voies"></figure>
+    <figure><img src="tel/img/t12_alarme_voie_v.png" alt="Alarme voie V"></figure>
+  </div>
+  <p class="chapeau">L'appli Logi Reims pour Android reprend l'essentiel du logiciel PC : elle lit le même programme Excel du jour, suit les retards publiés par Carto Tchoo et <b>fait sonner le téléphone 5 minutes avant chaque départ, chaque convergence et chaque arrivée sur la voie V</b>, même appli fermée et écran verrouillé.</p>
+  <div class="encadre info"><b class="titre">Vous utilisez le logiciel sur PC ?</b>Il a sa propre notice : <b>Notice_Logi_Reims.pdf</b>, jointe à la même page de téléchargement.</div>
+  <div class="pied"><span>Logi Reims 1.4.0 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
+</div>
+
+<!-- ===================== SOMMAIRE ===================== -->
+<section class="sommaire">
+  <h2><span class="panneau">≡</span>Sommaire</h2>
+  <ol>
+    <li>Installer l'appli</li>
+    <li>Charger le programme du jour</li>
+    <li>L'écran principal et les départs</li>
+    <li>Corriger un train</li>
+    <li>Convergences</li>
+    <li>Voies</li>
+    <li>Comparaison avec Carto Tchoo</li>
+    <li>Les alarmes et ACQUITTER</li>
+    <li>Quitter : Garder actif ou Fin de service</li>
+    <li>Réglages pour des alarmes fiables</li>
+    <li>Mettre à jour l'appli</li>
+    <li>Limites et fiche mémo</li>
+  </ol>
+  <div class="encadre astuce"><b class="titre">Comment lire les images</b>Les cadres jaunes numérotés <span class="num">1</span> renvoient à la légende à côté de chaque écran. Les trains et les heures viennent du même programme d'exemple que la notice PC (2 décembre 2026, 8 h 30), comparé à un vrai relevé Carto Tchoo de ce jour-là. Pour l'exemple, le 839719 a 10 minutes de retard saisies à la main, le 2709 part voie C au lieu de D et le 839607 est annulé.</div>
+  <h3>Les quatre onglets du bas</h3>
+  <div class="quatre">
+    <div class="carte"><h4>Départs</h4><p>Les prochains départs, avec le retard retenu et sa cause.</p></div>
+    <div class="carte orange"><h4>Convergences</h4><p>Les arrivées et départs proches qui se croisent, à vérifier.</p></div>
+    <div class="carte quai"><h4>Voies</h4><p>Qui occupe quelle voie, et quand ; les chevauchements en rouge.</p></div>
+    <div class="carte vert"><h4>Comparaison</h4><p>Le programme face à Carto Tchoo : heure, voie, terminus, retard.</p></div>
+  </div>
+  <p>Le petit chiffre rouge sur chaque onglet compte ce qui demande votre attention : départs à venir, paires à examiner, chevauchements, écarts avec Carto Tchoo.</p>
+</section>
+
+<!-- ===================== 1 ===================== -->
+<section>
+  <h2><span class="panneau">1</span>Installer l'appli</h2>
+  <p>L'appli ne vient pas du Play Store : c'est un fichier <b>Logi_Reims_Android.apk</b>, à récupérer sur la page de téléchargement de Logi Reims (ou envoyé par mail, Drive, câble USB…).</p>
+  <ol class="etapes">
+    <li>Copiez <b>Logi_Reims_Android.apk</b> sur le téléphone, puis ouvrez-le (appli <b>Fichiers</b> › <b>Téléchargements</b>, ou depuis le mail).</li>
+    <li>Android demande d'<b>autoriser l'installation depuis cette source</b> : touchez <b>Paramètres</b>, activez l'autorisation pour l'appli qui ouvre le fichier (Fichiers, Gmail, Drive, Chrome…), puis revenez en arrière.</li>
+    <li>Touchez <b>Installer</b>. Si Google Play Protect affiche « Appli inconnue », choisissez <b>Installer quand même</b> : c'est normal pour une appli qui ne vient pas du Play Store.</li>
+    <li>Ouvrez <b>Logi Reims</b> et <b>autorisez les notifications</b> quand Android le demande. Sans elles, <b>aucune alarme ne peut sonner</b>.</li>
+    <li>Faites tout de suite les réglages du chapitre 10 (batterie « Non restreinte », essai d'alarme).</li>
+  </ol>
+  <div class="encadre info"><b class="titre">Une seule installation</b>Les versions suivantes s'installent par-dessus, en gardant le programme chargé et vos réglages (chapitre 11). Seule exception : une très ancienne version, d'avant la clé de signature fixe, doit être désinstallée une dernière fois (appui long sur l'icône › Désinstaller).</div>
+  <div class="encadre attention"><b class="titre">Les menus varient selon les téléphones</b>Samsung, Xiaomi, Huawei… n'écrivent pas tous les mêmes mots. Cherchez « Sources inconnues », « Installer des applis inconnues » ou « Autoriser depuis cette source ».</div>
+
+  <h2 class="suite"><span class="panneau">2</span>Charger le programme du jour</h2>
+  <ol class="etapes">
+    <li>Enregistrez le classeur Excel du jour sur le téléphone : pièce jointe d'un mail › <b>Télécharger</b>, ou dossier Drive.</li>
+    <li>Dans Logi Reims, touchez la <b>première icône en haut</b> (flèche vers le haut, « Charger le programme Excel » ; repère <span class="num">1</span> page suivante).</li>
+    <li>Choisissez le fichier. Son nom s'affiche à côté de <b>Programme</b> (repère <span class="num">3</span>) et les quatre onglets se remplissent.</li>
+  </ol>
+  <ul>
+    <li>Le programme <b>reste en mémoire</b> : inutile de le recharger en rouvrant l'appli. Un nouveau programme dans la journée remplace l'ancien.</li>
+    <li>Seule la <b>journée du programme</b> est surveillée : avec le classeur d'un autre jour, rien ne sonne.</li>
+    <li>Les <b>alarmes de la journée sont programmées aussitôt</b> dans le téléphone.</li>
+    <li>Le classeur attendu est le même que sur PC : Marche, Arrivée, Départ, Voie, Origine, Terminus, et si possible Evo Voie, Matériel, Réutilisation, Divers.</li>
+  </ul>
+</section>
+
+<!-- ===================== 3 ===================== -->
+<section>
+  <h2><span class="panneau">3</span>L'écran principal et les départs</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t01_departs.png" alt="Onglet Départs"></figure>
+    <div>
+      <div class="legende une">
+        <div><span class="num">1</span><span>Les quatre icônes, de gauche à droite : <b>charger le programme</b>, <b>actualiser Carto Tchoo</b>, <b>réglages et aide</b>, <b>quitter</b> (chapitre 9).</span></div>
+        <div><span class="num">2</span><span><b>Horloge du téléphone</b> : toutes les alarmes se basent sur elle.</span></div>
+        <div><span class="num">3</span><span><b>Voyants</b> : Carto Tchoo (heure du dernier relevé, nombre de retards) et Programme (nom du fichier). Point vert : tout va bien ; orange : des retards publiés, ou programme d'un autre jour ; rouge : Carto Tchoo « inaccessible » (les derniers retards connus restent) ; gris : en attente.</span></div>
+        <div><span class="num">4</span><span><b>Filtre</b> des destinations : Toutes, Zone 1, Zone 2.</span></div>
+        <div><span class="num">5</span><span><b>Compteurs</b> : départs à venir, trains en retard, retard maximal, écarts avec Carto Tchoo.</span></div>
+        <div><span class="num">6</span><span><b>Un départ en retard</b> : heure estimée en orange, heure prévue barrée, et la <b>cause</b> publiée par Carto Tchoo (« Réutilisation d'un train »).</span></div>
+        <div><span class="num">7</span><span><b>Les quatre onglets</b>, avec leur compteur.</span></div>
+      </div>
+      <h3>Lire une carte de départ</h3>
+      <p>À gauche l'<b>heure de départ estimée</b> (prévue + retard), au centre le <b>terminus</b>, le numéro du train et le temps restant, à droite la <b>voie</b>. Le retard retenu est le <b>plus grand</b> entre Carto Tchoo et votre saisie.</p>
+      <table>
+        <tr><th style="width:42%">Couleur</th><th>Signification</th></tr>
+        <tr><td><span class="couleur" style="background:#FDECEE;color:#A50E26">Rouge</span></td><td>Départ dans 5 minutes ou moins.</td></tr>
+        <tr><td><span class="couleur" style="background:#FFF5E8;color:#8A4500">Orange</span></td><td>Dans 15 minutes ou moins, ou train en retard.</td></tr>
+        <tr><td><span class="couleur" style="background:#F7F8FA;color:#6B7280;border:1px solid #E2E5EA">Gris barré</span></td><td>Train annulé (pas d'alarme).</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t02_departs_zone1.png" alt="Filtre Zone 1"></figure>
+    <div>
+      <h3 class="premier">Filtrer par zone</h3>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Zone 1</b> sélectionnée : seuls les départs vers les gares de la zone 1 restent (Sedan, Laon, Charleville…).</span></div>
+        <div><span class="num">2</span><span>Le <b>2709</b> part voie <b>C</b> : sa voie a été changée à la main (chapitre 4).</span></div>
+        <div><span class="num">3</span><span>Le <b>839607</b> est <b>annulé</b> : barré, grisé, il ne sonnera pas.</span></div>
+        <div><span class="num">4</span><span>Le <b>839719</b> a <b>+10 min</b> de retard <b>saisi à la main</b> (« Saisie manuelle ») : il part à 09:42 au lieu de 09:32.</span></div>
+      </div>
+      <p>Les compteurs suivent le filtre. Touchez <b>Toutes</b> pour revenir à la liste complète.</p>
+      <p>Un départ <b>disparaît de la liste</b> dès que son heure estimée est passée.</p>
+      <div class="encadre info"><b class="titre">Retards automatiques</b>Carto Tchoo est relevé <b>toutes les 60 secondes</b> quand l'appli est ouverte. Appli fermée, les alarmes gardent les <b>derniers retards connus</b> : rouvrez l'appli de temps en temps pendant le service.</div>
+    </div>
+  </div>
+
+<!-- ===================== 4 ===================== -->
+  <h2 class="suite"><span class="panneau">4</span>Corriger un train</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t03_saisie.png" alt="Fiche de saisie d'un départ"></figure>
+    <div>
+      <p><b>Touchez un départ</b> : sa fiche s'ouvre en bas de l'écran.</p>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Retard manuel (minutes)</b> : par exemple 10. Le plus grand retard connu est retenu ; vide ou 0 : aucune saisie.</span></div>
+        <div><span class="num">2</span><span><b>Voie modifiée</b> : touchez la nouvelle voie, ou <b>Programme</b> pour revenir à la voie prévue.</span></div>
+        <div><span class="num">3</span><span><b>Enregistrer</b> : la carte du départ et ses alarmes sont mises à jour.</span></div>
+        <div><span class="num">4</span><span><b>Annuler le train</b> : il est barré et ne sonne plus. Sur un train annulé, le même bouton le <b>rétablit</b>.</span></div>
+        <div><span class="num">5</span><span><b>Voir la gare sur Carto Tchoo</b> : ouvre la page de la gare dans le navigateur.</span></div>
+      </div>
+      <div class="encadre info"><b class="titre">Vos saisies valent partout</b>Une voie changée ou un train annulé ici se retrouve dans l'onglet <b>Voies</b>, et inversement.</div>
+      <div class="encadre attention"><b class="titre">Pour la journée seulement</b>Les saisies sont gardées si vous fermez l'appli, et <b>effacées au changement de jour</b> : un retard d'hier ne revient pas sur le train du lendemain.</div>
+      <p>Pour fermer la fiche sans rien changer, touchez la partie grise au-dessus ou glissez la fiche vers le bas.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5 ===================== -->
+<section>
+  <h2><span class="panneau">5</span>Convergences</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t04_convergences.png" alt="Onglet Convergences"></figure>
+    <div>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Écart maximal arrivée / départ</b> (5 min par défaut) : <b>−</b> et <b>+</b> pour le régler.</span></div>
+        <div><span class="num">2</span><span><b>Résumé</b> : arrivées et départs lus, paires à examiner, lignes ignorées, et le rappel « Alerte 5 min avant l'arrivée prévue ».</span></div>
+        <div><span class="num">3</span><span><b>Une paire</b> : l'heure d'arrivée, le sens des zones, l'<b>écart</b>, puis l'arrivée et le départ avec leur voie, et la table de la matrice utilisée.</span></div>
+      </div>
+      <p>Une paire est retenue comme sur PC : deux trains différents, des <b>zones opposées</b>, un écart inférieur ou égal à l'écart maximal, et des voies prévues par la <b>matrice A–G</b> du sens du train qui arrive (pair : table du haut ; impair : table du bas).</p>
+      <ul>
+        <li><b>Zone 1</b> : Dijon, Culmont-Chalindrey, Sedan, Charleville-Mézières, Laon, Saint-Dizier.</li>
+        <li><b>Zone 2</b> : Lunéville, Champagne-Ardenne TGV, Épernay, Paris Est, Fismes.</li>
+        <li>La <b>voie V</b> n'entre pas dans les convergences : elle a sa propre alarme (chapitre 8).</li>
+      </ul>
+      <div class="encadre securite"><b class="titre">Alerte indicative</b>L'analyse repose sur le programme Excel : elle ne lit ni les itinéraires ni le PAI. Vérifiez selon la consigne en vigueur.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 6 ===================== -->
+<section>
+  <h2><span class="panneau">6</span>Voies</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t05_voies.png" alt="Onglet Voies"></figure>
+    <div>
+      <p>Une ligne par voie (A à G, puis les autres voies du programme comme V), l'heure de gauche à droite : c'est l'<b>occupation théorique</b> d'après le programme et vos saisies (les retards n'y sont pas pris en compte). Faites glisser la frise du doigt pour avancer dans la journée.</p>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Nombre de trains</b> et, en rouge, de <b>chevauchements</b>.</span></div>
+        <div><span class="num">2</span><span><b>Loupes − et +</b> pour zoomer ; la cible revient à <b>maintenant</b>.</span></div>
+        <div><span class="num">3</span><span><b>Heure actuelle</b> (trait vertical, ici 09:12).</span></div>
+        <div><span class="num">4</span><span><b>⇄ 2709</b> : train déplacé à la main sur la voie C.</span></div>
+        <div><span class="num">5</span><span><b>Train annulé</b>, barré : il libère la voie.</span></div>
+        <div><span class="num">6</span><span><b>Chevauchement</b> sur la voie E (barres rouges, « ! » sur le panneau E) : le 839913 → 839918 et le 839915.</span></div>
+        <div><span class="num">7</span><span><b>Déjà passé</b> : occupation terminée, en bleu pâle.</span></div>
+        <div><span class="num">8</span><span><b>Voie V</b> : le 839610 y arrive et repart en 839609 (une seule barre « X → Y » quand le matériel est réutilisé).</span></div>
+        <div><span class="num">9</span><span><b>Légende</b> : touchez-la pour la déplier.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="ecrans petits">
+    <figure><img src="tel/img/t06_voies_legende.png" alt="Légende dépliée"><figcaption>La légende dépliée</figcaption></figure>
+    <figure><img src="tel/annot/t07_voies_fiche.png" alt="Fiche d'un train"><figcaption>La fiche d'un train (touchez sa barre)</figcaption></figure>
+  </div>
+  <div class="deux">
+    <div>
+      <h3 class="premier">La fiche d'un train</h3>
+      <div class="legende une">
+        <div><span class="num">1</span><span>Le train (ici une réutilisation : 839913 → 839918), sa voie et la voie du programme.</span></div>
+        <div><span class="num">2</span><span><b>Arrivée</b>, <b>départ</b> et durée <b>à quai</b>.</span></div>
+        <div><span class="num">3</span><span>Le <b>train avec lequel il chevauche</b>, s'il y en a un.</span></div>
+        <div><span class="num">4</span><span><b>Déplacer sur la voie</b> : touchez la nouvelle voie.</span></div>
+        <div><span class="num">5</span><span><b>Annuler le train</b> (ou le rétablir).</span></div>
+      </div>
+      <p>Le changement vaut pour l'arrivée et le départ du train, et se retrouve dans l'onglet Départs. Les chevauchements sont recalculés aussitôt.</p>
+    </div>
+    <div>
+      <h3 class="premier">Suivre le matériel</h3>
+      <table>
+        <tr><th style="width:46%">Sur la feuille</th><th>Sur la frise</th></tr>
+        <tr><td>Arrivée <b>SP</b> et départ <b>EP</b> du même matériel</td><td>Une seule barre « 839913 → 839918 ».</td></tr>
+        <tr><td>« <b>de GRIL</b> », « de 27B »…</td><td>Voie occupée dès l'heure de la manœuvre.</td></tr>
+        <tr><td>« <b>vers GRIL</b> » sans heure</td><td>10 minutes estimées (pointillés).</td></tr>
+        <tr><td><b>T PASS</b> / <b>Q SP</b></td><td>Pas d'alerte entre la tête et la queue d'un même train.</td></tr>
+        <tr><td>Arrivée seule / départ seul</td><td>Un trait vert / violet à son heure.</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 7 ===================== -->
+<section>
+  <h2><span class="panneau">7</span>Comparaison avec Carto Tchoo</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t08_comparaison.png" alt="Onglet Comparaison"></figure>
+    <div>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Écarts et retards uniquement</b> : n'affiche que les trains à vérifier.</span></div>
+        <div><span class="num">2</span><span><b>Compteurs</b> : concordants, écarts, alertes, trains en retard.</span></div>
+        <div><span class="num">3</span><span><b>État du relevé</b> : heure, nombre de circulations et de retards ; trains passés retirés.</span></div>
+        <div><span class="num">4</span><span><b>Alerte</b> (rouge) : le 2716 a +5 min et Carto Tchoo annonce la voie A au lieu de B ; la cause publiée est rappelée.</span></div>
+        <div><span class="num">5</span><span><b>Absent de Carto Tchoo</b> (orange) : le 839262 est au programme mais pas publié.</span></div>
+      </div>
+      <table>
+        <tr><th style="width:42%">Constat</th><th>Signification</th></tr>
+        <tr><td><span style="color:#15803D">✔</span> Concordant</td><td>Heure, voie et terminus (ou origine) identiques.</td></tr>
+        <tr><td>Horaire différent</td><td>L'heure publiée diffère d'au moins 1 min.</td></tr>
+        <tr><td>Voie différente (B → A)</td><td>La voie publiée n'est pas celle du programme.</td></tr>
+        <tr><td>Retard +N min</td><td>Retard publié ; à partir de 5 min, alerte.</td></tr>
+        <tr><td>Absent de Carto Tchoo</td><td>Train du programme non publié.</td></tr>
+        <tr><td>Absent du programme Excel</td><td>Train publié mais pas au programme.</td></tr>
+      </table>
+      <p>Les trains passés, ou dont l'arrivée est signalée, sont retirés. Toutes les arrivées sont comparées, voie V et gares hors zones comprises.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 8 ===================== -->
+<section>
+  <h2><span class="panneau">8</span>Les alarmes et ACQUITTER</h2>
+  <div class="ecrans mini">
+    <figure><img src="tel/annot/t11_alarme_depart.png" alt="Alarme départ"><figcaption>Départ (rouge)</figcaption></figure>
+    <figure><img src="tel/img/t12_alarme_voie_v.png" alt="Alarme voie V"><figcaption>Voie V (bleu)</figcaption></figure>
+    <figure><img src="tel/img/t13_alarme_convergence.png" alt="Alarme convergence"><figcaption>Convergence (orange)</figcaption></figure>
+  </div>
+  <table>
+    <tr><th style="width:30%">Alarme</th><th>Quand elle sonne</th></tr>
+    <tr><td><span class="couleur" style="background:#B0122C;color:#fff">DÉPART DANS 5 MINUTES</span></td><td>5 minutes avant chaque départ, <b>retard compris</b>. Elle donne le train, la voie, le terminus, l'heure et le retard.</td></tr>
+    <tr><td><span class="couleur" style="background:#2952A3;color:#fff">ITINÉRAIRE MANUEL · VOIE V</span></td><td>5 minutes avant chaque <b>arrivée prévue sur la voie V</b> (y compris une voie changée en V), quelle que soit la provenance : l'itinéraire est à ouvrir à la main. Elle rappelle la réutilisation du matériel.</td></tr>
+    <tr><td><span class="couleur" style="background:#9A4D00;color:#fff">CONVERGENCE POTENTIELLE</span></td><td>5 minutes avant l'arrivée d'un train qui croise un départ (chapitre 5).</td></tr>
+  </table>
+  <div class="deux etroit">
+    <div>
+      <ul>
+        <li>Le téléphone <b>sonne</b> (son des alarmes du téléphone) et <b>vibre</b>, même <b>appli fermée et écran verrouillé</b>, jusqu'à l'acquittement.</li>
+        <li>Touchez <b>ACQUITTER</b> <span class="num">1</span> sur l'écran plein, ou le bouton <b>ACQUITTER</b> de la notification.</li>
+        <li>Plusieurs alarmes en même temps sont <b>regroupées</b> : « 3 ALARMES À ACQUITTER » ; un seul appui les acquitte toutes.</li>
+        <li>Un train annulé ne sonne pas. Si un retard change l'heure de départ, l'alarme suit la nouvelle heure.</li>
+      </ul>
+      <div class="encadre astuce"><b class="titre">Vérifier en début de service</b>Réglages (troisième icône en haut) › <b>Essai d'alarme</b> : le téléphone doit sonner jusqu'à ACQUITTER.</div>
+    </div>
+    <figure><img src="tel/img/t14_alarmes_groupees.png" alt="Alarmes regroupées" style="height:74mm;border-radius:3.6mm;border:1.2mm solid #0B1F3A;box-shadow:none"><figcaption>Trois alarmes en même temps</figcaption></figure>
+  </div>
+</section>
+
+<!-- ===================== 9 ===================== -->
+<section>
+  <h2><span class="panneau">9</span>Quitter : Garder actif ou Fin de service</h2>
+  <p>Le bouton <b>Retour</b> d'Android, ou l'icône <b>marche / arrêt</b> en haut à droite, ouvre la fenêtre « Quitter Logi Reims ».</p>
+  <div class="ecrans petits">
+    <figure><img src="tel/annot/t15_quitter.png" alt="Quitter Logi Reims"><figcaption>La fenêtre « Quitter Logi Reims »</figcaption></figure>
+    <figure><img src="tel/annot/t16_hors_service.png" alt="Hors service"><figcaption>Après une fin de service</figcaption></figure>
+  </div>
+  <div class="legende">
+    <div><span class="num">1</span><span><b>Annuler</b> : on reste dans l'appli.</span></div>
+    <div><span class="num">2</span><span><b>Garder actif</b> : l'appli se ferme mais <b>les alarmes continuent de sonner</b>. C'est le choix pendant le service.</span></div>
+    <div><span class="num">3</span><span><b>Fin de service</b> : <b>toutes les alarmes sont coupées</b> (plus de sonnerie ni de vibration), puis l'appli se ferme.</span></div>
+    <div><span class="num">1</span><span>Au retour, le bandeau gris « <b>Hors service : aucune alarme ne sonnera</b> » le rappelle : touchez <b>Reprendre le service</b> pour réactiver les alarmes.</span></div>
+  </div>
+  <div class="encadre attention"><b class="titre">Balayer l'appli depuis les applis récentes</b>Revient à « Garder actif » : les alarmes restent programmées. Pour ne plus rien recevoir en fin de poste, utilisez <b>Fin de service</b>.</div>
+</section>
+
+<!-- ===================== 10 ===================== -->
+<section>
+  <h2><span class="panneau">10</span>Réglages pour des alarmes fiables</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t09_reglages.png" alt="Réglages"></figure>
+    <div>
+      <p>Touchez la troisième icône en haut (<b>Réglages et aide</b>).</p>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Alarmes départs, convergences et voie V</b> : à laisser activé.</span></div>
+        <div><span class="num">2</span><span><b>Essai d'alarme</b> : fait sonner une alarme tout de suite.</span></div>
+        <div><span class="num">3</span><span><b>Retards automatiques Carto Tchoo</b> : relevé toutes les 60 s, retards appliqués aux départs.</span></div>
+        <div><span class="num">4</span><span><b>Gare surveillée (code UIC)</b> : Reims = 87171009 ; à ne changer que pour suivre une autre gare.</span></div>
+      </div>
+      <h3>À faire une fois dans les paramètres Android</h3>
+      <ol class="etapes">
+        <li>Paramètres › Applis › <b>Logi Reims</b> › <b>Batterie</b> : choisissez <b>« Non restreinte »</b> (ou « Ne pas optimiser »). Sinon certains téléphones retardent ou bloquent les alarmes.</li>
+        <li>Toujours dans Logi Reims : <b>Notifications</b> autorisées.</li>
+        <li>Si l'appli l'affiche en rouge dans ses réglages : autorisez <b>« Alarmes et rappels »</b> (alarmes à la minute exacte).</li>
+        <li>Revenez dans Logi Reims, faites l'<b>Essai d'alarme</b>, écran verrouillé.</li>
+      </ol>
+      <div class="encadre attention"><b class="titre">Mode silencieux et « Ne pas déranger »</b>Le son utilisé est celui des alarmes du téléphone : il sonne en mode silencieux, sauf si « Ne pas déranger » bloque aussi les alarmes.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 11 ===================== -->
+<section>
+  <h2><span class="panneau">11</span>Mettre à jour l'appli</h2>
+  <div class="tel-texte petit">
+    <figure><img src="tel/annot/t17_mise_a_jour.png" alt="Bandeau de mise à jour"></figure>
+    <div>
+      <p>Au démarrage, l'appli regarde si une version plus récente est publiée. Si oui, un bandeau « <b>Version … disponible</b> » s'affiche en haut <span class="num">1</span> :</p>
+      <ol class="etapes">
+        <li>Touchez <b>Télécharger</b> (ou <b>Plus tard</b> pour y revenir au prochain démarrage).</li>
+        <li>Ouvrez le fichier téléchargé. La première fois, Android peut demander d'autoriser votre navigateur (Chrome…) à installer des applis : acceptez.</li>
+        <li>Touchez <b>Mettre à jour</b> : la nouvelle version s'installe <b>par-dessus l'ancienne</b>, programme et réglages conservés.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="tel-texte petit">
+    <figure><img src="tel/annot/t10_reglages_suite.png" alt="Réglages, mises à jour et mode d'emploi"></figure>
+    <div>
+      <h3 class="premier">Dans les réglages</h3>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Vérifier les mises à jour au démarrage</b> : peut être désactivé.</span></div>
+        <div><span class="num">2</span><span><b>Rechercher une mise à jour</b> : vérifier à tout moment ; la version installée est écrite dessous (1.4.0).</span></div>
+        <div><span class="num">3</span><span><b>Voir toutes les versions publiées</b> : ouvre la page de téléchargement, avec les notices.</span></div>
+        <div><span class="num">4</span><span><b>Mode d'emploi</b> intégré : le résumé de cette notice, toujours dans la poche.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 12 ===================== -->
+<section class="memo">
+  <h2><span class="panneau">12</span>Limites et fiche mémo — appli Android</h2>
+  <div class="encadre securite"><b class="titre">À retenir</b>
+    <ul class="serre">
+      <li>Logi Reims est une <b>aide</b> : il ne commande aucun itinéraire et ne remplace ni les enclenchements, ni l'IHM, ni les consignes.</li>
+      <li>Convergences, voies et alarme voie V sont calculées sur le <b>programme Excel</b> et vos saisies, pas sur la situation réelle.</li>
+      <li>Carto Tchoo est une source publique <b>indicative</b> ; elle ne signale pas les trains supprimés : annulez-les à la main.</li>
+      <li>Appli fermée, les retards ne sont plus relevés : les alarmes gardent les derniers retards connus.</li>
+    </ul>
+  </div>
+  <div class="deux">
+    <div>
+      <h3>Une fois pour toutes</h3>
+      <ol class="etapes">
+        <li>Installer l'APK, autoriser les <b>notifications</b>.</li>
+        <li>Batterie de Logi Reims : <b>Non restreinte</b>.</li>
+        <li>Réglages › <b>Essai d'alarme</b>.</li>
+      </ol>
+      <h3>À chaque prise de poste</h3>
+      <ol class="etapes">
+        <li>Enregistrer le programme Excel du jour sur le téléphone.</li>
+        <li>Icône de chargement (en haut) › choisir le fichier.</li>
+        <li>Vérifier les voyants : <span class="pastille" style="background:#2FBF71"></span>vert ou <span class="pastille" style="background:#F5A524"></span>orange.</li>
+        <li>S'il était « Hors service » : <b>Reprendre le service</b>.</li>
+      </ol>
+      <h3>En fin de poste</h3>
+      <p>Icône marche / arrêt › <b>Fin de service</b> : plus aucune alarme.</p>
+    </div>
+    <div>
+      <h3>Les trois alarmes</h3>
+      <table>
+        <tr><td><span class="couleur" style="background:#B0122C;color:#fff">Rouge</span></td><td><b>Départ</b> dans 5 minutes.</td></tr>
+        <tr><td><span class="couleur" style="background:#2952A3;color:#fff">Bleu</span></td><td><b>Voie V</b> : ouvrir l'itinéraire à la main.</td></tr>
+        <tr><td><span class="couleur" style="background:#9A4D00;color:#fff">Orange</span></td><td><b>Convergence</b> à vérifier.</td></tr>
+      </table>
+      <p>Toujours : <b>ACQUITTER</b> (écran plein ou notification).</p>
+      <h3>Pendant le service</h3>
+      <ul class="serre">
+        <li>Info terrain : toucher le départ › retard ou voie › Enregistrer.</li>
+        <li>Train supprimé : toucher le départ › Annuler le train.</li>
+        <li>Voie occupée en double : onglet Voies, barres <span class="couleur" style="background:#B0122C;color:#fff">rouges</span> ; toucher le train › Déplacer sur la voie.</li>
+        <li>Quitter pendant le service : <b>Garder actif</b>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

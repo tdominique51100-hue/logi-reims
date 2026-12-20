@@ -57,12 +57,12 @@ class ServiceAlarmes {
   }
 
   NotificationDetails _details(Alerte alerte) {
-    final convergence = alerte.type == TypeAlerte.convergence;
     return NotificationDetails(
       android: AndroidNotificationDetails(
         _canal,
         'Alarmes Logi Reims',
-        channelDescription: 'Départs dans 5 minutes et convergences à vérifier',
+        channelDescription:
+            'Départs dans 5 minutes, convergences et itinéraires voie V',
         importance: Importance.max,
         priority: Priority.max,
         category: AndroidNotificationCategory.alarm,
@@ -75,7 +75,12 @@ class ServiceAlarmes {
         visibility: NotificationVisibility.public,
         ongoing: true,
         autoCancel: false,
-        color: convergence ? const Color(0xFFB45309) : const Color(0xFFB91C1C),
+        color: switch (alerte.type) {
+          // Mêmes couleurs que les alarmes plein écran (charte 1.4.0).
+          TypeAlerte.convergence => const Color(0xFF9A4D00),
+          TypeAlerte.voieV => const Color(0xFF2952A3),
+          TypeAlerte.depart => const Color(0xFFB0122C),
+        },
         styleInformation: BigTextStyleInformation(alerte.texte),
         actions: const [
           AndroidNotificationAction(

@@ -1,0 +1,50 @@
+{
+ "saisies": {
+  "voies": {
+   "Programme:9:2720": "v",
+   "Programme:26:2721": "V",
+   "Programme:27:2721": "V"
+  },
+  "annules": [
+   "Programme:11:839653"
+  ]
+ },
+ "sans_saisies": [
+  {
+   "train": "839653",
+   "arrival": 532.0,
+   "alert_at": 527.0,
+   "clock": "08:52",
+   "origin": "CHAMP. TGV",
+   "message": "Train 839653 arrive voie V à 08:52 · provenance CHAMP. TGV\nRéutilisation : 720594 à 09:37\nOuvrir l'itinéraire manuellement vers la voie V. Alerte basée sur le programme : vérifier l'IHM selon la consigne en vigueur.",
+   "keys": [
+    "Programme:11:839653"
+   ]
+  }
+ ],
+ "avec_saisies": [
+  {
+   "train": "2720",
+   "arrival": 519.0,
+   "alert_at": 514.0,
+   "clock": "08:39",
+   "origin": "SEDAN",
+   "message": "Train 2720 arrive voie V à 08:39 · provenance SEDAN\nRéutilisation : 2720 à 08:45\nOuvrir l'itinéraire manuellement vers la voie V. Alerte basée sur le programme : vérifier l'IHM selon la consigne en vigueur.",
+   "keys": [
+    "Programme:9:2720"
+   ]
+  },
+  {
+   "train": "2721",
+   "arrival": 689.5,
+   "alert_at": 684.5,
+   "clock": "11:30",
+   "origin": "PARIS EST",
+   "message": "Train 2721 arrive voie V à 11:30 · provenance PARIS EST\nRéutilisation : 2721 à 11:38 · 2738 à 13:15\nOuvrir l'itinéraire manuellement vers la voie V. Alerte basée sur le programme : vérifier l'IHM selon la consigne en vigueur.",
+   "keys": [
+    "Programme:26:2721",
+    "Programme:27:2721"
+   ]
+  }
+ ]
+}
