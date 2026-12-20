@@ -81,10 +81,12 @@ jobs:
 
           **PC** : téléchargez Logi_Reims_Complet_Portable.exe, fermez Logi Reims et remplacez l'ancien fichier par le nouveau. Il n'y a plus qu'une version PC : si vous aviez la version TrainTracker24, prenez celle-ci, vos réglages sont gardés.
           **Android** : téléchargez Logi_Reims_Android.apk sur le téléphone et ouvrez-le : il s'installe par-dessus l'ancienne version.
+          **Notices** : Notice_Logi_Reims.pdf pour le PC, Notice_Logi_Reims_Android.pdf pour le téléphone (à lire à l'écran ou à imprimer).
           FIN
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Logi Reims $VERSION" --notes-file notes.md \
             paquets/Logi_Reims_Complet_Portable/Logi_Reims_Complet_Portable.exe \
             paquets/Logi_Reims_Android/Logi_Reims_Android.apk \
             paquets/Logi_Reims_Complet_Portable/Notice_Logi_Reims.pdf \
+            paquets/Logi_Reims_Android/Notice_Logi_Reims_Android.pdf \
             paquets/Logi_Reims_Android/LISEZ-MOI-ANDROID.txt

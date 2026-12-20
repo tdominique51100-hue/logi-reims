@@ -11,11 +11,15 @@ onglet **Actions** → « Logi Reims EXE » → dernière exécution → rubriqu
 **Artifacts** → `Logi_Reims_Complet_Portable`.
 
 ## Mode d'emploi
-Voir `LISEZ-MOI-SOURCE.txt` et l'aide intégrée au logiciel (touche F1).
+Notice illustrée : `docs/Notice_Logi_Reims.pdf` (PC) et
+`docs/Notice_Logi_Reims_Android.pdf` (téléphone), jointes à chaque version
+publiée. Voir aussi `LISEZ-MOI-SOURCE.txt` et l'aide intégrée au logiciel
+(touche F1). Refaire les notices : `docs/notice/LISEZ-MOI.md`.
 
 ## Appli Android
 Dossier `mobile/` (Flutter). L'APK est fabriqué par « Logi Reims Android »
-(onglet **Actions**), voir `mobile/LISEZ-MOI-ANDROID.txt`.
+(onglet **Actions**), voir `docs/Notice_Logi_Reims_Android.pdf` et, en
+résumé, `mobile/LISEZ-MOI-ANDROID.txt`.
 
 ## Publier une nouvelle version (mises à jour automatiques)
 Logi Reims PC et Android consultent au démarrage la dernière version publiée

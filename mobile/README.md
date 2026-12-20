@@ -22,4 +22,5 @@ TZ=Europe/Paris flutter test
 ```
 
 L'APK est fabriqué par GitHub Actions (`.github/workflows/appli-android.yml`).
-Mode d'emploi pour l'utilisateur : `LISEZ-MOI-ANDROID.txt`.
+Mode d'emploi pour l'utilisateur : `../docs/Notice_Logi_Reims_Android.pdf`
+(résumé : `LISEZ-MOI-ANDROID.txt`).

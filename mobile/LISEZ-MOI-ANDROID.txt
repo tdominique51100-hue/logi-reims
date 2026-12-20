@@ -1,96 +1,43 @@
-LOGI REIMS POUR ANDROID — INSTALLATION ET UTILISATION
-=====================================================
+LOGI REIMS POUR ANDROID — L'ESSENTIEL
+=====================================
+
+Le mode d'emploi complet, illustré, est dans Notice_Logi_Reims_Android.pdf
+(fourni à côté de l'APK, sur la page de téléchargement de la version).
+Ce fichier n'en garde que l'essentiel.
 
 INSTALLER L'APPLI (première fois)
-1. Copiez Logi_Reims_Android.apk sur le téléphone (envoi par mail à vous-même,
-   Google Drive, câble USB…).
-2. Sur le téléphone, ouvrez le fichier (appli « Fichiers » → Téléchargements).
-3. Android demande d'autoriser l'installation depuis cette source (« Sources
-   inconnues ») : acceptez pour l'appli qui ouvre le fichier (Fichiers, Gmail, Drive…).
-4. Si Google Play Protect affiche « Appli inconnue », choisissez « Installer quand même ».
-   C'est normal : l'appli ne vient pas du Play Store.
-5. Ouvrez Logi Reims et AUTORISEZ LES NOTIFICATIONS (sinon aucune alarme).
-
-METTRE À JOUR
-Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée.
-Si oui, un bandeau bleu « Version X disponible » s'affiche : touchez « Télécharger »,
-puis ouvrez le fichier téléchargé (la première fois, Android peut demander
-d'autoriser votre navigateur, par exemple Chrome, à installer des applis : acceptez).
-Réglages (roue dentée) → « Rechercher une mise à jour » pour vérifier à tout moment ;
-l'option « Vérifier les mises à jour au démarrage » peut être désactivée.
-Ouvrez simplement le nouvel APK : il s'installe par-dessus l'ancien, en gardant
-le programme chargé et les réglages (l'appli est signée avec une clé fixe).
-Exception : si vous aviez une version d'avant la clé fixe, désinstallez-la une
-dernière fois (appui long sur l'icône → Désinstaller) avant d'installer la nouvelle.
+1. Copiez Logi_Reims_Android.apk sur le téléphone (mail à vous-même, Drive, câble USB…)
+   et ouvrez-le (appli « Fichiers » → Téléchargements).
+2. Autorisez l'installation depuis cette source (« Sources inconnues ») quand Android
+   le demande. Si Play Protect affiche « Appli inconnue » : « Installer quand même ».
+3. Ouvrez Logi Reims et AUTORISEZ LES NOTIFICATIONS (sinon aucune alarme).
 
 POUR DES ALARMES FIABLES (à faire une fois)
-- Paramètres Android → Applis → Logi Reims → Batterie : « Non restreinte »
-  (ou « Ne pas optimiser »). Sinon certains téléphones (Samsung, Xiaomi, Huawei…)
-  retardent ou bloquent les alarmes.
+- Paramètres Android → Applis → Logi Reims → Batterie : « Non restreinte ».
 - Si Android le demande : autorisez « Alarmes et rappels ».
-- Faites un essai : Réglages (roue dentée) → « Essai d'alarme ». Le téléphone doit
-  sonner jusqu'à l'appui sur ACQUITTER, même verrouillé.
-- Le son utilisé est celui des alarmes du téléphone : il sonne même en mode
-  silencieux, sauf si « Ne pas déranger » bloque aussi les alarmes.
+- Essai : Réglages (troisième icône en haut) → « Essai d'alarme ». Le téléphone
+  doit sonner jusqu'à ACQUITTER, même verrouillé.
 
 CHAQUE JOUR
-1. Récupérez le programme Excel du jour sur le téléphone (pièce jointe → Enregistrer,
-   ou Drive).
-2. Dans Logi Reims, touchez l'icône de chargement (en haut) et choisissez le fichier.
-3. Les alarmes du jour sont programmées aussitôt :
-   - DÉPART DANS 5 MINUTES : 5 min avant chaque départ (retard compris) ;
-   - CONVERGENCE POTENTIELLE : 5 min avant l'arrivée concernée.
-4. Une alarme sonne et s'affiche en plein écran rouge : touchez ACQUITTER
-   (dans l'appli ou sur la notification).
+1. Enregistrez le programme Excel du jour sur le téléphone.
+2. Touchez la première icône en haut (Charger le programme Excel) et choisissez-le.
+3. Les alarmes sonnent 5 minutes avant : chaque départ (rouge), chaque arrivée
+   sur la voie V (bleu, itinéraire manuel), chaque convergence (orange).
+   Touchez ACQUITTER.
 
-QUITTER L'APPLI : GARDER ACTIF OU FIN DE SERVICE
-En touchant le bouton Retour d'Android, ou le bouton marche/arrêt (en haut à droite),
-Logi Reims demande :
-- « Garder actif » : l'appli se ferme mais les alarmes continuent de sonner ;
-- « Fin de service » : TOUTES les alarmes sont coupées (plus de sonnerie ni de
-  vibration), puis l'appli se ferme ;
-- « Annuler » : on reste dans l'appli.
-Après une fin de service, un bandeau gris « Hors service » s'affiche quand vous
-rouvrez l'appli : touchez « Reprendre le service » pour réactiver les alarmes.
-Attention : fermer l'appli en la balayant depuis la liste des applis récentes
-revient à « Garder actif » (les alarmes restent programmées).
+QUITTER
+Bouton Retour ou icône marche/arrêt : « Garder actif » (les alarmes continuent)
+ou « Fin de service » (plus aucune alarme ; « Reprendre le service » à la
+réouverture).
 
-ÉCRANS
-- Départs : prochains départs, retard retenu (le plus grand entre Carto Tchoo et
-  votre saisie, avec la cause quand Carto Tchoo la donne), voie. Touchez un départ
-  pour saisir un retard, changer la voie, annuler ou rétablir le train, ou ouvrir
-  la gare sur Carto Tchoo.
-- Convergences : paires arrivée / départ à examiner ; écart réglable avec − et +.
-- Voies : une ligne par voie (A à G, plus les autres voies du programme, ex. V),
-  l'heure de gauche à droite. Chaque train qui a une arrivée et un départ occupe sa
-  voie de l'une à l'autre (barre bleue) : durée d'occupation théorique du programme.
-  Un train qui n'a qu'une arrivée (terminus) ou qu'un départ (origine Reims) est
-  marqué par un trait à son heure. Si le programme a les colonnes « Evo Voie » et
-  « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même
-  matériel forment une seule barre (ex. « 839608 → 839256 ») ; une mise en place
-  depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l'heure de la
-  manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie
-  jusqu'à l'heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la
-  tête (T PASS) et la queue (Q SP) d'un même train ne déclenchent pas d'alerte entre
-  elles ; le matériel et la colonne Divers sont rappelés dans la fiche. En rouge :
-  deux trains prévus sur la même voie en même temps. Touchez un train pour son détail ;
-  loupes − et + pour zoomer, « Maintenant » pour revenir à l'heure actuelle.
-  Dans la fiche du train : choisissez une autre voie (A à G) ou « Annuler le train ».
-  Le changement vaut pour l'arrivée et le départ du train (les deux lignes Excel
-  d'une barre « X → Y ») : il est redessiné sur sa
-  nouvelle voie avec le repère ⇄ et les chevauchements sont recalculés ; un train
-  annulé reste visible, barré en gris, et libère la voie. Ce sont les mêmes saisies
-  que dans Départs (une voie changée là-bas apparaît ici, et inversement) ; elles
-  sont effacées au changement de jour.
-- Comparaison : programme Excel face à Carto Tchoo (heure, voie, terminus ou origine,
-  retard et sa cause). Les trains passés, ou dont l'arrivée est signalée, sont retirés.
+METTRE À JOUR
+Un bandeau « Version X disponible » s'affiche : touchez « Télécharger » et ouvrez
+le fichier. La nouvelle version s'installe par-dessus l'ancienne, réglages gardés.
 
 LIMITES
-- Les retards Carto Tchoo (carto.tchoo.net) sont relevés toutes les 60 s quand l'appli
-  est ouverte. Appli fermée, les alarmes gardent les derniers retards connus.
-- Carto Tchoo est une source publique indicative ; elle ne signale pas les trains
-  supprimés (à saisir à la main avec « Annuler le train »).
-- Depuis la version 1.1.1, l'appli lit Carto Tchoo au lieu de TrainTracker24 : ce site
-  a fermé son accès et interdit désormais la lecture automatique sans accord écrit.
-- L'analyse des convergences repose sur le planning Excel : elle ne lit ni les
-  itinéraires ni le PAI et ne remplace pas les consignes de sécurité.
+- Les retards Carto Tchoo sont relevés toutes les 60 s quand l'appli est ouverte ;
+  appli fermée, les alarmes gardent les derniers retards connus.
+- Carto Tchoo est une source publique indicative : elle ne signale pas les trains
+  supprimés (à saisir avec « Annuler le train »).
+- Les convergences et l'alarme voie V reposent sur le programme Excel : elles ne
+  lisent ni les itinéraires ni le PAI et ne remplacent pas les consignes de sécurité.
