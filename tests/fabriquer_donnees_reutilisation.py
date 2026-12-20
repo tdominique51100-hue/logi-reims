@@ -20,6 +20,12 @@ from openpyxl import Workbook
 RACINE = Path(__file__).resolve().parents[1]
 FEUILLE = RACINE / "mobile" / "test" / "donnees" / "programme_reutilisation.xlsx"
 ATTENDU = RACINE / "mobile" / "test" / "donnees" / "occupation_reutilisation_attendue.json"
+# Deux lignes dont la voie du train (B) diffère de la voie de la réutilisation (C).
+DEUX_VOIES = RACINE / "mobile" / "test" / "donnees" / "programme_deux_voies.xlsx"
+LIGNES_DEUX_VOIES = [
+    (839001, time(10, 0), None, "B", "LAON", "REIMS", "SP", 1, "X76500", "pr 839002", time(10, 30), "C", None),
+    (839002, None, time(10, 30), "B", "REIMS", "LAON", "EP", 1, "X76500", "du 839001", time(10, 0), "C", None),
+]
 
 TITRES = ["Marche", "Arrivée", "Départ", "Voie", "Origine", "Terminus", "Evo Voie",
           "Matériel", None, "Réutilisation", None, "Voie", "Divers"]
@@ -133,6 +139,7 @@ def ecrire_attendu():
 
 def main():
     ecrire_feuille()
+    ecrire_feuille(DEUX_VOIES, LIGNES_DEUX_VOIES)
     print(f"Feuille écrite : {FEUILLE.relative_to(RACINE)}")
     ecrire_attendu()
     print(f"Résultat attendu écrit : {ATTENDU.relative_to(RACINE)}")

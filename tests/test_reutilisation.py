@@ -2,7 +2,6 @@
 (colonnes Evo Voie, Matériel, Réutilisation et Divers ; version 1.3.0)."""
 import json
 import sys
-from datetime import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -40,10 +39,7 @@ def test_tete_et_queue_du_meme_train_gardees_toutes_les_deux():
 
 def test_premiere_colonne_voie_est_celle_du_train(tmp_path):
     chemin = tmp_path / "deux_voies.xlsx"
-    fabrique.ecrire_feuille(chemin, [
-        (839001, time(10, 0), None, "B", "LAON", "REIMS", "SP", 1, "X76500", "pr 839002", time(10, 30), "C", None),
-        (839002, None, time(10, 30), "B", "REIMS", "LAON", "EP", 1, "X76500", "du 839001", time(10, 0), "C", None),
-    ])
+    fabrique.ecrire_feuille(chemin, fabrique.LIGNES_DEUX_VOIES)
     rows = lc.workbook_schedule_full(chemin)["occupations"]
     assert [(r["track"], r["reuse_track"]) for r in rows] == [("B", "C"), ("B", "C")]
     # L'onglet Départs lit lui aussi la première colonne « Voie ».
