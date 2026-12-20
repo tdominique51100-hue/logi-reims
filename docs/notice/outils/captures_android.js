@@ -59,7 +59,7 @@ const ECRANS = [
     nom: 't03_saisie', q: PROG, gestes: [{ clic: { role: 'checkbox', t: 'Zone 1' } }, { clic: { role: 'button', t: 'Train 839719' } }],
     reperes: [
       [1, { t: 'Le plus grand retard connu', hmin: 40 }, 'haut'],
-      [2, { u: [{ t: 'Programme', exact: true }, { t: 'G', exact: true }] }, 'haut'],
+      [2, { u: [{ t: 'Programme (voie' }, { t: 'G', exact: true }] }, 'haut'],
       [3, { t: 'Enregistrer', exact: true }, 'haut'],
       [4, 'Annuler le train', 'haut'],
       [5, 'Voir la gare sur Carto Tchoo', 'haut'],
