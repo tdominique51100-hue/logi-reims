@@ -421,7 +421,8 @@ kbd {
 .ecrans figure { flex: 0 0 auto; margin: 0; }
 .ecrans figure img { height: 112mm; max-width: none; border-radius: 3.6mm; border: 1.2mm solid var(--nuit); box-shadow: none; }
 .ecrans.petits figure img { height: 92mm; }
+.ecrans.mini figure img { height: 80mm; }
 .tel-texte { display: grid; grid-template-columns: auto 1fr; gap: 6mm; align-items: start; margin-bottom: 3mm; }
 .tel-texte > figure { margin: 0; }
-.tel-texte > figure img { height: 118mm; max-width: none; border-radius: 3.6mm; border: 1.2mm solid var(--nuit); box-shadow: none; }
-.tel-texte.petit > figure img { height: 96mm; }
+.tel-texte > figure img { height: 108mm; max-width: none; border-radius: 3.6mm; border: 1.2mm solid var(--nuit); box-shadow: none; }
+.tel-texte.petit > figure img { height: 100mm; }
