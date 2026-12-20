@@ -1450,25 +1450,84 @@ def _legacy_departures(path, config=None):
     return rows
 
 
-# Palette de l'interface (fond clair, bandeau marine, couleurs d'état lisibles).
-C_BG = "#EEF2F7"
+# Charte graphique 1.4.0 (maquettes validées) : inspirée des tableaux
+# d'affichage et des panneaux de quai, sans élément de charte SNCF. Chaque
+# couleur a un sens ; l'appli Android utilise exactement les mêmes
+# (mobile/lib/ecrans/commun.dart, vérifié par tests/test_charte.py).
+CHARTE = {
+    "bleu_nuit": "#0B1F3A",      # bandeaux, panneaux de voie, bouton principal
+    "jaune_signal": "#FFC400",   # l'heure et le repère « maintenant », sur bleu nuit
+    "bleu_quai": "#2952A3",      # train présent sur sa voie
+    "rouge_alerte": "#B0122C",   # départ imminent, chevauchement : agir maintenant
+    "orange_retard": "#9A4D00",  # retard, départ proche
+    "gris_annule": "#E3E6EA",    # train annulé (barré)
+    "sarcelle": "#0F766E",       # arrivée seule (terminus)
+    "violet": "#6D28D9",         # départ seul (origine Reims)
+    "vert_source": "#2FBF71",    # source à jour (point du bandeau)
+    "fond": "#F2F3F5",           # fond de travail
+    "encre": "#13171F",          # texte principal
+    "encre_douce": "#5F6672",    # étiquettes et aides
+}
+C_BG = CHARTE["fond"]
 C_CARD = "#FFFFFF"
-C_NAVY = "#0F1E33"
-C_NAVY_2 = "#1A2F4C"
-C_TEXT = "#1E293B"
-C_MUTED = "#64748B"
-C_BORDER = "#DCE3EC"
-C_ACCENT = "#2563EB"
-C_ACCENT_DARK = "#1D4ED8"
-C_OK = "#15803D"
-C_WARN = "#B45309"
-C_DANGER = "#B91C1C"
-C_GREY = "#94A3B8"
+C_NAVY = CHARTE["bleu_nuit"]
+C_NAVY_2 = "#24395B"          # filets et survols dans le bandeau
+C_NAVY_TEXT = "#A9B6CB"       # texte secondaire sur bleu nuit
+C_SIGNAL = CHARTE["jaune_signal"]
+C_TEXT = CHARTE["encre"]
+C_MUTED = CHARTE["encre_douce"]
+C_LABEL = "#4B5563"           # en-têtes de colonnes, étiquettes de champ
+C_BORDER = "#E2E5EA"
+C_FIELD_BORDER = "#CDD2DA"    # bord des boutons blancs et des champs
+C_HEAD_BG = "#F6F7F9"         # en-têtes de tableaux
+C_SOFT_LINE = "#EEF0F3"       # séparations internes
+C_ACCENT = CHARTE["bleu_quai"]
+C_ACCENT_DARK = "#1F3B66"     # texte des boutons légers, liens
+C_GHOST_HOVER = "#EEF2F8"
+C_OK = "#15803D"              # texte « concordant » (vert lisible sur blanc)
+C_WARN = CHARTE["orange_retard"]
+C_WARN_TEXT = "#7A3D00"
+C_WARN_BG = "#FFE2BF"
+C_WARN_ROW = "#FFF5E8"
+C_WARN_ROW_TEXT = "#8A4500"
+C_DANGER = CHARTE["rouge_alerte"]
+C_DANGER_TEXT = "#A50E26"
+C_DANGER_ROW = "#FDECEE"
+C_CANCEL = CHARTE["gris_annule"]
+C_CANCEL_ROW = "#F7F8FA"
+C_CANCEL_TEXT = "#6B7280"
+C_GREY = "#8A919C"
+C_PAST = "#C9D4EA"            # séjour à quai déjà passé
+C_TEAL = CHARTE["sarcelle"]
+C_VIOLET = CHARTE["violet"]
+C_SOURCE = {"ok": CHARTE["vert_source"], "warn": "#F5A524", "error": "#F0525F", "idle": "#8A9BB5"}
+
+# Police de signalétique : Bahnschrift (fournie avec Windows 10 et 11), sinon
+# Segoe UI. Fixée au démarrage de la fenêtre (pick_ui_font).
+UI_FONT = "Segoe UI"
+UI_FONT_SEMI = "Segoe UI"
+
+
+def pick_ui_font(families):
+    """Police principale de l'interface selon les polices installées."""
+    return "Bahnschrift" if "Bahnschrift" in families else "Segoe UI"
+
+
+def pick_semibold_font(families, base):
+    """Variante semi-grasse de la police principale (titres, heures, numéros)."""
+    for name in (f"{base} SemiBold", f"{base} Semibold"):
+        if name in families:
+            return name
+    return base
 
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        global UI_FONT, UI_FONT_SEMI
+        families = set(tkfont.families(self))
+        UI_FONT = pick_ui_font(families)
+        UI_FONT_SEMI = pick_semibold_font(families, UI_FONT)
         self.title(f"Logi Reims {APP_VERSION} — départs, convergences et {SRC_NAME}")
         self.geometry("1440x880")
         self.minsize(1120, 700)
@@ -1576,7 +1635,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         body = ttk.Frame(dlg, style="Main.TFrame", padding=(22, 18, 22, 14))
         body.pack(fill="both", expand=True)
-        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=("Segoe UI", 14, "bold")).pack(anchor="w")
+        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=(UI_FONT, 14, "bold")).pack(anchor="w")
         ttk.Label(body, text=f"Vous utilisez la version {APP_VERSION}.", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 10))
         if update["notes"]:
             notes = update["notes"] if len(update["notes"]) < 900 else update["notes"][:900] + "…"
@@ -1608,34 +1667,55 @@ class App(tk.Tk):
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure(".", font=("Segoe UI", 10))
+        f, fs = UI_FONT, UI_FONT_SEMI
+        style.configure(".", font=(f, 10), background=C_BG, foreground=C_TEXT)
         style.configure("Main.TFrame", background=C_BG)
-        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER)
+        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER,
+                        lightcolor=C_BORDER, darkcolor=C_BORDER)
         style.configure("Plain.TFrame", background=C_CARD)
-        style.configure("Title.TLabel", background=C_NAVY, foreground="#FFFFFF", font=("Segoe UI Semibold", 21))
-        style.configure("Subtitle.TLabel", background=C_NAVY, foreground="#A9BCD6", font=("Segoe UI", 10))
-        style.configure("Section.TLabel", background=C_CARD, foreground=C_TEXT, font=("Segoe UI Semibold", 13))
-        style.configure("Muted.TLabel", background=C_CARD, foreground=C_MUTED, font=("Segoe UI", 9))
-        style.configure("BgMuted.TLabel", background=C_BG, foreground=C_MUTED, font=("Segoe UI", 9))
-        style.configure("Field.TLabel", background=C_CARD, foreground="#475569", font=("Segoe UI", 9, "bold"))
-        style.configure("StatLabel.TLabel", background=C_CARD, foreground=C_MUTED, font=("Segoe UI", 8, "bold"))
-        style.configure("StatValue.TLabel", background=C_CARD, foreground=C_TEXT, font=("Segoe UI Semibold", 22))
-        style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), padding=(16, 9), background=C_ACCENT, foreground="#FFFFFF", borderwidth=0, focuscolor=C_ACCENT)
-        style.map("Primary.TButton", background=[("active", C_ACCENT_DARK), ("pressed", "#1E40AF")], foreground=[("disabled", "#D8E1EB")])
-        style.configure("Secondary.TButton", font=("Segoe UI", 9, "bold"), padding=(11, 8), background="#E8EEF6", foreground="#1E3A5F", borderwidth=0, focuscolor="#E8EEF6")
-        style.map("Secondary.TButton", background=[("active", "#D9E4F2"), ("pressed", "#CBD8EA")])
-        style.configure("Map.TButton", font=("Segoe UI", 9, "bold"), padding=(11, 8), background="#E7F6EE", foreground="#14532D", borderwidth=0, focuscolor="#E7F6EE")
-        style.map("Map.TButton", background=[("active", "#D3EFDF"), ("pressed", "#BFE6CF")])
-        style.configure("TSpinbox", padding=6, font=("Segoe UI", 10))
-        style.configure("TCheckbutton", background=C_CARD, foreground=C_TEXT, font=("Segoe UI", 9, "bold"))
-        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=("Segoe UI", 10), rowheight=34, borderwidth=0)
-        style.configure("Treeview.Heading", background="#F1F5F9", foreground="#334155", font=("Segoe UI", 9, "bold"), padding=(9, 10), relief="flat")
-        style.map("Treeview.Heading", background=[("active", "#E2E8F0")])
-        style.map("Treeview", background=[("selected", "#DBEAFE")], foreground=[("selected", "#1E3A8A")])
-        style.configure("Vertical.TScrollbar", background="#E2E8F0", troughcolor="#F8FAFC", borderwidth=0, arrowsize=12)
+        style.configure("Title.TLabel", background=C_NAVY, foreground="#FFFFFF", font=(fs, 18))
+        style.configure("Subtitle.TLabel", background=C_NAVY, foreground=C_NAVY_TEXT, font=(f, 10))
+        style.configure("Section.TLabel", background=C_CARD, foreground=C_NAVY, font=(fs, 14))
+        style.configure("Muted.TLabel", background=C_CARD, foreground=C_MUTED, font=(f, 9))
+        style.configure("BgMuted.TLabel", background=C_BG, foreground=C_MUTED, font=(f, 9))
+        style.configure("Field.TLabel", background=C_CARD, foreground=C_LABEL, font=(f, 10))
+        style.configure("StatLabel.TLabel", background=C_CARD, foreground=C_MUTED, font=(f, 8, "bold"))
+        style.configure("StatValue.TLabel", background=C_CARD, foreground=C_TEXT, font=(fs, 22))
+        # Bouton principal bleu nuit, bouton secondaire blanc bordé, bouton léger (texte bleu).
+        style.configure("Primary.TButton", font=(fs, 10), padding=(16, 8), background=C_NAVY, foreground="#FFFFFF",
+                        borderwidth=0, focuscolor=C_NAVY, lightcolor=C_NAVY, darkcolor=C_NAVY)
+        style.map("Primary.TButton", background=[("active", "#16305A"), ("pressed", "#06142A")], foreground=[("disabled", "#D8E1EB")])
+        style.configure("Secondary.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
+                        borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.map("Secondary.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
+        style.configure("Ghost.TButton", font=(f, 10), padding=(9, 6), background=C_BG, foreground=C_ACCENT_DARK,
+                        borderwidth=0, lightcolor=C_BG, darkcolor=C_BG, focuscolor=C_BG)
+        style.map("Ghost.TButton", background=[("active", C_GHOST_HOVER), ("pressed", "#E1E7F1")])
+        style.configure("CardGhost.TButton", font=(f, 10), padding=(9, 6), background=C_CARD, foreground=C_ACCENT_DARK,
+                        borderwidth=0, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.map("CardGhost.TButton", background=[("active", C_GHOST_HOVER), ("pressed", "#E1E7F1")])
+        style.configure("Map.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
+                        borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.map("Map.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
+        style.configure("TSpinbox", padding=5, font=(fs, 11), arrowsize=12, bordercolor=C_FIELD_BORDER,
+                        lightcolor=C_CARD, darkcolor=C_CARD)
+        style.configure("TCombobox", padding=5, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, arrowsize=13)
+        style.configure("TCheckbutton", background=C_CARD, foreground=C_TEXT, font=(f, 10))
+        style.configure("TEntry", padding=5, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD)
+        # Tableaux : en-têtes en capitales sur gris très clair, lignes hautes et aérées.
+        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=(f, 11), rowheight=40,
+                        borderwidth=0, relief="flat")
+        style.configure("Treeview.Heading", background=C_HEAD_BG, foreground=C_LABEL, font=(f, 9, "bold"), padding=(9, 9),
+                        relief="flat", borderwidth=0, lightcolor=C_HEAD_BG, darkcolor=C_BORDER)
+        style.map("Treeview.Heading", background=[("active", "#ECEFF3")])
+        style.map("Treeview", background=[("selected", "#DCE5F5")], foreground=[("selected", C_NAVY)])
+        style.configure("Vertical.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=12,
+                        lightcolor="#D9DDE3", darkcolor="#D9DDE3")
+        style.configure("Horizontal.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=12,
+                        lightcolor="#D9DDE3", darkcolor="#D9DDE3")
         style.configure("TNotebook", background=C_BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
-        style.configure("TNotebook.Tab", background="#E2E8F0", foreground="#475569", padding=(20, 10), font=("Segoe UI", 10, "bold"), borderwidth=0)
-        style.map("TNotebook.Tab", background=[("selected", C_CARD), ("active", "#EDF2F7")], foreground=[("selected", C_ACCENT)])
+        style.configure("TNotebook.Tab", background=C_BG, foreground=C_LABEL, padding=(18, 10), font=(f, 11), borderwidth=0)
+        style.map("TNotebook.Tab", background=[("selected", C_BG), ("active", "#E8EBEF")], foreground=[("selected", C_NAVY)])
 
     def _build_ui(self):
         menubar = tk.Menu(self)
@@ -1687,8 +1767,8 @@ class App(tk.Tk):
         # Horloge + voyants des sources de données, à droite du bandeau.
         clock_block = tk.Frame(header, bg=C_NAVY)
         clock_block.pack(side="right", padx=(10, 24))
-        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg="#FFFFFF", font=("Consolas", 24, "bold")).pack(anchor="e")
-        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg="#A9BCD6", font=("Segoe UI", 9)).pack(anchor="e")
+        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT_SEMI, 24, "bold")).pack(anchor="e")
+        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg="#A9BCD6", font=(UI_FONT, 9)).pack(anchor="e")
         pills = tk.Frame(header, bg=C_NAVY)
         pills.pack(side="right", padx=8)
         self.pill_sncf = self._status_pill(pills, "SNCF Live")
@@ -1731,11 +1811,11 @@ class App(tk.Tk):
     def _status_pill(self, parent, label):
         pill = tk.Frame(parent, bg=C_NAVY_2, padx=10, pady=5)
         pill.pack(side="left", padx=4)
-        dot = tk.Label(pill, text="●", bg=C_NAVY_2, fg=C_GREY, font=("Segoe UI", 10))
+        dot = tk.Label(pill, text="●", bg=C_NAVY_2, fg=C_GREY, font=(UI_FONT, 10))
         dot.pack(side="left")
-        text = tk.Label(pill, text=label, bg=C_NAVY_2, fg="#E2E8F0", font=("Segoe UI", 9, "bold"))
+        text = tk.Label(pill, text=label, bg=C_NAVY_2, fg="#E2E8F0", font=(UI_FONT, 9, "bold"))
         text.pack(side="left", padx=(4, 0))
-        detail = tk.Label(pill, text="", bg=C_NAVY_2, fg="#94A3B8", font=("Segoe UI", 8))
+        detail = tk.Label(pill, text="", bg=C_NAVY_2, fg="#94A3B8", font=(UI_FONT, 8))
         detail.pack(side="left", padx=(6, 0))
         return dot, detail
 
@@ -1828,13 +1908,13 @@ class App(tk.Tk):
             swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
             swatch.create_rectangle(1, 1, 17, 11, fill=color, outline=outline)
             swatch.pack(side="left", padx=(0, 4))
-            tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
+            tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(side="left", padx=(0, 16))
         swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
         swatch.create_rectangle(1, 1, 17, 11, fill="#DBEAFE", outline=C_ACCENT, dash="-")
         swatch.pack(side="left", padx=(0, 4))
         tk.Label(legend, text=f"Durée estimée ({MATERIAL_DEFAULT_MIN} min)", bg=C_CARD, fg=C_MUTED,
-                 font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
-        tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9, "bold")).pack(side="left")
+                 font=(UI_FONT, 9)).pack(side="left", padx=(0, 16))
+        tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9, "bold")).pack(side="left")
 
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
@@ -1893,10 +1973,10 @@ class App(tk.Tk):
         for i, track in enumerate(tracks):
             y = top + i * row_h
             labels.create_rectangle(0, y + 4, 58, y + row_h - 4, fill="#F1F5F9", outline=C_BORDER)
-            labels.create_text(29, y + row_h / 2, text=f"Voie {track}", fill=C_TEXT, font=("Segoe UI", 10, "bold"))
+            labels.create_text(29, y + row_h / 2, text=f"Voie {track}", fill=C_TEXT, font=(UI_FONT, 10, "bold"))
         if not self.occupations:
             canvas.configure(scrollregion=(0, 0, 1, 1))
-            canvas.create_text(20, top + row_h * 2, anchor="w", fill=C_MUTED, font=("Segoe UI", 10),
+            canvas.create_text(20, top + row_h * 2, anchor="w", fill=C_MUTED, font=(UI_FONT, 10),
                                text="Aucune occupation de voie : chargez un programme Excel.")
             return
         first, last = self._track_range()
@@ -1907,8 +1987,8 @@ class App(tk.Tk):
 
         # Mise en page : les trains qui se toucheraient (numéros compris) sont
         # dessinés l'un sous l'autre ; une voie très chargée s'agrandit.
-        label_font = tkfont.Font(family="Segoe UI", size=9, weight="bold")
-        cancelled_font = tkfont.Font(family="Segoe UI", size=9, weight="bold", overstrike=1)
+        label_font = tkfont.Font(family=UI_FONT, size=9, weight="bold")
+        cancelled_font = tkfont.Font(family=UI_FONT, size=9, weight="bold", overstrike=1)
         self.track_items = {}
         layouts, y = [], top
         for track in tracks:
@@ -1924,7 +2004,7 @@ class App(tk.Tk):
         canvas.configure(height=height + 2)
         for track, ty, h, _placed, _count in layouts:
             labels.create_rectangle(0, ty + 4, 58, ty + h - 4, fill="#F1F5F9", outline=C_BORDER)
-            labels.create_text(29, ty + h / 2, text=f"Voie {track}", fill=C_TEXT, font=("Segoe UI", 10, "bold"))
+            labels.create_text(29, ty + h / 2, text=f"Voie {track}", fill=C_TEXT, font=(UI_FONT, 10, "bold"))
             canvas.create_line(0, ty, width + 60, ty, fill=C_BORDER)
         canvas.create_line(0, height, width + 60, height, fill=C_BORDER)
         # Lignes de voie et graduations (toutes les heures, et 15 min si la place le permet).
@@ -1936,7 +2016,7 @@ class App(tk.Tk):
             if major or zoom >= 6:
                 canvas.create_text(x(minute) + 3, 12, anchor="w", text=clock_text(minute),
                                    fill=C_TEXT if major else C_MUTED,
-                                   font=("Segoe UI", 9, "bold" if major else "normal"))
+                                   font=(UI_FONT, 9, "bold" if major else "normal"))
 
         for track, ty, h, placed, count in layouts:
             lane_h = (h - 12) / count
@@ -2006,7 +2086,7 @@ class App(tk.Tk):
         if first <= minute <= last:
             xn = (minute - first) * zoom
             canvas.create_line(xn, top - 10, xn, height, fill=C_DANGER, width=2, dash=(6, 3), tags=("now",))
-            canvas.create_text(xn + 4, top - 6, anchor="w", text="maintenant", fill=C_DANGER, font=("Segoe UI", 8, "bold"), tags=("now",))
+            canvas.create_text(xn + 4, top - 6, anchor="w", text="maintenant", fill=C_DANGER, font=(UI_FONT, 8, "bold"), tags=("now",))
 
     def _compute_occupations(self):
         """Occupation des voies avec les saisies du jour (voies modifiées,
@@ -2089,18 +2169,18 @@ class App(tk.Tk):
 
         header = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 16, 20, 10))
         header.pack(fill="x")
-        ttk.Label(header, text="Mode d’emploi", style="Section.TLabel", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(header, text="Mode d’emploi", style="Section.TLabel", font=(UI_FONT, 16, "bold")).pack(anchor="w")
         ttk.Label(header, text="Départs en direct, alertes et analyse indicative des convergences", style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
 
         frame = ttk.Frame(dlg, padding=(20, 0, 20, 12))
         frame.pack(fill="both", expand=True)
-        manual = tk.Text(frame, wrap="word", font=("Segoe UI", 10), bg="white", fg="#24364B", relief="flat", padx=18, pady=14, spacing3=4)
+        manual = tk.Text(frame, wrap="word", font=(UI_FONT, 10), bg="white", fg="#24364B", relief="flat", padx=18, pady=14, spacing3=4)
         scroll = ttk.Scrollbar(frame, orient="vertical", command=manual.yview)
         manual.configure(yscrollcommand=scroll.set)
         manual.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        manual.tag_configure("title", font=("Segoe UI", 11, "bold"), foreground="#1D5FA7", spacing1=10, spacing3=4)
-        manual.tag_configure("body", font=("Segoe UI", 10), foreground="#24364B", lmargin1=4, lmargin2=4, spacing3=5)
+        manual.tag_configure("title", font=(UI_FONT, 11, "bold"), foreground="#1D5FA7", spacing1=10, spacing3=4)
+        manual.tag_configure("body", font=(UI_FONT, 10), foreground="#24364B", lmargin1=4, lmargin2=4, spacing3=5)
 
         sections = [
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
@@ -2282,7 +2362,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Données temps réel SNCF", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=22, pady=(20, 8))
+        ttk.Label(dlg, text="Données temps réel SNCF", font=(UI_FONT, 14, "bold")).pack(anchor="w", padx=22, pady=(20, 8))
         ttk.Label(dlg, text="La clé est chiffrée dans le profil Windows de cet utilisateur. Elle n’est pas intégrée au code source ni à l’EXE.", wraplength=500, justify="left").pack(anchor="w", padx=22, pady=(0, 14))
         form = ttk.Frame(dlg, padding=(22, 4))
         form.pack(fill="x")
@@ -2345,7 +2425,7 @@ class App(tk.Tk):
         dlg.minsize(580, 480)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=(UI_FONT, 14, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
         ttk.Label(dlg, text="Les en-têtes reconnus sont détectés automatiquement. Ces colonnes servent de secours si leur nom ou leur emplacement change.", wraplength=560, justify="left").pack(anchor="w", padx=20, pady=(0, 12))
         tabs = ttk.Notebook(dlg)
         tabs.pack(fill="both", expand=True, padx=16, pady=(0, 10))
@@ -2362,7 +2442,7 @@ class App(tk.Tk):
         zone_combo.pack(anchor="w", pady=(4, 10))
         list_frame = ttk.Frame(dest_frame)
         list_frame.pack(fill="both", expand=True)
-        dest_list = tk.Listbox(list_frame, font=("Segoe UI", 10), activestyle="dotbox", selectmode="browse", height=10)
+        dest_list = tk.Listbox(list_frame, font=(UI_FONT, 10), activestyle="dotbox", selectmode="browse", height=10)
         dest_scroll = ttk.Scrollbar(list_frame, orient="vertical", command=dest_list.yview)
         dest_list.configure(yscrollcommand=dest_scroll.set)
         dest_list.pack(side="left", fill="both", expand=True)
@@ -2477,7 +2557,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=("Segoe UI", 11, "bold"), justify="center").pack(pady=(18, 12))
+        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=(UI_FONT, 11, "bold"), justify="center").pack(pady=(18, 12))
         form = ttk.Frame(dlg, padding=16)
         form.pack(fill="both", expand=True)
         ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=8)
@@ -2618,10 +2698,10 @@ class App(tk.Tk):
             popup.configure(bg=colors[0])
             popup.attributes("-topmost", True)
             popup.protocol("WM_DELETE_WINDOW", lambda cat=category: self._close_alarm_popups(cat))
-            header = tk.Label(popup, text=f"⚠  {title}", font=("Segoe UI", 20, "bold"), fg="white", bg=colors[0], pady=12)
+            header = tk.Label(popup, text=f"⚠  {title}", font=(UI_FONT, 20, "bold"), fg="white", bg=colors[0], pady=12)
             header.pack(fill="x")
-            body = tk.Label(popup, text=message, font=("Segoe UI", body_size, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
-            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=("Segoe UI", 12, "bold"), fg="#14253D", bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
+            body = tk.Label(popup, text=message, font=(UI_FONT, body_size, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
+            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=(UI_FONT, 12, "bold"), fg="#14253D", bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
             # Bouton placé avant le message : il reste visible même si le texte est long.
             acknowledge.pack(side="bottom", pady=(0, 14))
             body.pack(fill="both", expand=True)
@@ -2846,7 +2926,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=(UI_FONT, 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
         ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur {SRC_SITE}.", wraplength=400, justify="left").pack(anchor="w", padx=20)
         var = tk.StringVar(value=self.tchoo_uic)
         ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
