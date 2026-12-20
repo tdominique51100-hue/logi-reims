@@ -1565,6 +1565,12 @@ def track_bar_kind(o, now_minutes):
     return "estime" if o.get("estimated") else "sejour"
 
 
+def fit_dialog_height(requested, screen, minimum=520, margin=80):
+    """Hauteur d'une fenêtre secondaire : au moins « minimum », au plus la
+    hauteur de l'écran moins « margin » (barre des tâches) ; l'écran l'emporte."""
+    return min(max(minimum, requested), screen - margin)
+
+
 def pick_ui_font(families):
     """Police principale de l'interface selon les polices installées."""
     return "Bahnschrift" if "Bahnschrift" in families else "Segoe UI"
@@ -2059,14 +2065,38 @@ class App(tk.Tk):
         tk.Frame(area, bg=C_BORDER, width=1).pack(side="left", fill="y")
         self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
         self.track_canvas.pack(side="top", fill="both", expand=True)
-        self.track_canvas.configure(xscrollcommand=scroll.set)
+        # Barre verticale, montrée seulement si la fenêtre est trop basse pour
+        # toutes les voies : elle fait défiler les panneaux et la frise ensemble.
+        self.track_vscroll = ttk.Scrollbar(area, orient="vertical", command=self._tracks_yview)
+        self._track_vscroll_shown = False
+        self.track_canvas.configure(xscrollcommand=scroll.set, yscrollcommand=self.track_vscroll.set)
         scroll.configure(command=self.track_canvas.xview)
+        self.track_canvas.bind("<Configure>", lambda e: self._update_tracks_vscroll(), add="+")
         self.track_canvas.bind("<MouseWheel>", self._tracks_wheel)
         self.track_canvas.bind("<Shift-MouseWheel>", self._tracks_wheel)
         self.track_canvas.bind("<Control-MouseWheel>", lambda e: self._zoom_tracks(1 if e.delta > 0 else -1))
 
         self._track_selected = None
         self._render_tracks()
+
+    def _tracks_yview(self, *args):
+        self.track_canvas.yview(*args)
+        self.track_labels.yview(*args)
+
+    def _update_tracks_vscroll(self):
+        """Montre la barre verticale des voies seulement quand elles ne tiennent
+        pas dans la hauteur visible ; cachée, la vue revient en haut."""
+        geometry = getattr(self, "_track_geometry", None)
+        visible = self.track_canvas.winfo_height()
+        if not geometry or visible <= 1:  # onglet pas encore affiché
+            return
+        needed = visible < geometry[2] + 2
+        if needed and not self._track_vscroll_shown:
+            self.track_vscroll.pack(side="right", fill="y", before=self.track_canvas)
+        elif not needed and self._track_vscroll_shown:
+            self.track_vscroll.pack_forget()
+            self._tracks_yview("moveto", 0)
+        self._track_vscroll_shown = needed
 
     def _tracks_wheel(self, event):
         self.track_canvas.xview_scroll(-1 if event.delta > 0 else 1, "units")
@@ -2164,7 +2194,7 @@ class App(tk.Tk):
         height = y
         canvas.configure(scrollregion=(0, 0, width + 60, height + 2))
         labels.delete("all")
-        labels.configure(height=height + 2)
+        labels.configure(height=height + 2, scrollregion=(0, 0, 72, height + 2))
         canvas.configure(height=height + 2)
         labels.create_rectangle(0, 0, 72, top, fill=C_NAVY, outline="")
         for track, ty, h, placed, _count in layouts:
@@ -2223,6 +2253,7 @@ class App(tk.Tk):
                 canvas.tag_bind(tag, "<Double-Button-1>", lambda e, t=tag: self._track_menu(t, e))
 
         self._track_geometry = (first, last, height)
+        self._update_tracks_vscroll()
         self._track_passed = sum(1 for o in self.occupations if track_bar_kind(o, now_minutes) == "passe")
         self._draw_track_now()
         overlaps = sum(1 for o in self.occupations if o["conflict"] and not o["cancelled"])
@@ -2718,7 +2749,7 @@ class App(tk.Tk):
         ttk.Button(actions, text="Fermer", command=dlg.destroy).pack(side="right", padx=(8, 0))
         ttk.Button(actions, text="Enregistrer et actualiser", style="Primary.TButton", command=save_close).pack(side="right")
         dlg.update_idletasks()
-        dlg.geometry(f"610x{max(520, dlg.winfo_reqheight())}")
+        dlg.geometry(f"610x{fit_dialog_height(dlg.winfo_reqheight(), dlg.winfo_screenheight())}")
 
     def _reload_workbook(self):
         try:

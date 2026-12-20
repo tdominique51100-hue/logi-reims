@@ -85,3 +85,12 @@ def test_charte_identique_sur_le_telephone():
     texte = (Path(__file__).resolve().parents[1] / "mobile" / "lib" / "ecrans" / "commun.dart").read_text(encoding="utf-8")
     dart = {nom: "#" + valeur.upper() for nom, valeur in re.findall(r"const (c\w+) = Color\(0xFF([0-9A-Fa-f]{6})\);", texte)}
     assert {cle: dart.get(nom) for cle, nom in NOMS_TELEPHONE.items()} == lc.CHARTE
+
+
+def test_hauteur_fenetre_limitee_a_l_ecran():
+    """Fenêtre « Destinations et colonnes Excel » : au moins 520 px, au plus
+    la hauteur de l'écran moins 80 px (barre des tâches) ; l'écran l'emporte."""
+    assert lc.fit_dialog_height(600, 1080) == 600
+    assert lc.fit_dialog_height(400, 1080) == 520
+    assert lc.fit_dialog_height(900, 768) == 688
+    assert lc.fit_dialog_height(600, 560) == 480
