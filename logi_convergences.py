@@ -8,6 +8,7 @@ import importlib.util
 import webbrowser
 import ctypes
 from ctypes import wintypes
+import math
 import unicodedata
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -38,10 +39,16 @@ except ImportError:
 MATRIX_P = {("B", "C"), ("B", "D"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
 MATRIX_I = {("B", "A"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
 TRACKS = set("ABCDEFG")
+# Colonnes facultatives du programme, repérées par leur titre (feuille réelle :
+# Evo Voie, Matériel sur 2 cases, Réutilisation sur 3 cases, Divers).
+OPTIONAL_COLUMNS = ("evo voie", "materiel", "reutilisation", "divers")
+# Durée estimée d'une manœuvre de garage (mise en place sans heure, départ au
+# garage sans heure) : « dégare dans les 5-10 min max ».
+MATERIAL_DEFAULT_MIN = 10
 
 # Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
 # vérifié par les tests). À augmenter avant chaque publication.
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 # Les versions sont publiées sur la page « Releases » du dépôt GitHub (public).
 RELEASES_API = "https://api.github.com/repos/tdominique51100-hue/logi-reims/releases/latest"
 RELEASES_PAGE = "https://github.com/tdominique51100-hue/logi-reims/releases/latest"
@@ -201,6 +208,34 @@ def parse_track(value):
     return match.group(1) if match else None
 
 
+def parse_any_track(value):
+    """Voie écrite comme une lettre seule en tête de case, y compris hors A–G
+    (ex. « V ») ; None sinon (« voie 12 »)."""
+    text = str(value or "").strip().upper()
+    match = re.match(r"^([A-Z])(?:\s|$)", text)
+    return match.group(1) if match else None
+
+
+def cell_text(value):
+    """Texte d'une case Excel sur une seule ligne (« 27689\\n27923 » →
+    « 27689 27923 », 1.0 → « 1 »)."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return " ".join(str(value).split())
+
+
+def parse_reuse(value):
+    """Case « Réutilisation » : « du GR9855 » → (« du », « GR9855 »),
+    « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »)."""
+    text = cell_text(value)
+    match = re.fullmatch(r"(du|pr)\s+(.+)", text, re.I)
+    if match:
+        return match.group(1).lower(), match.group(2).strip()
+    return "", text
+
+
 def classify_zone(value):
     city = re.sub(r"[^a-z0-9]+", " ", plain(value)).strip()
     if not city:
@@ -254,8 +289,10 @@ def workbook_schedule_full(path, config=None):
             header_values = next(sheet.iter_rows(min_row=row_num, max_row=row_num, values_only=True, max_col=min(sheet.max_column, 100)))
             for col_num, value in enumerate(header_values):
                 label = plain(value)
-                if label in ("marche", "arrivee", "depart", "voie", "origine", "terminus"):
-                    found[label] = col_num
+                # Première occurrence : la feuille réelle a une 2e colonne « Voie »
+                # (celle de la réutilisation), qui ne doit pas remplacer la vraie.
+                if label in ("marche", "arrivee", "depart", "voie", "origine", "terminus") + OPTIONAL_COLUMNS:
+                    found.setdefault(label, col_num)
             if {"marche", "arrivee", "depart", "voie", "origine", "terminus"}.issubset(found):
                 header_row, columns = row_num, found
                 break
@@ -275,35 +312,59 @@ def workbook_schedule_full(path, config=None):
 
         seen_arrivals = set()
         seen_departures = set()
-        data_max_col = max(columns.values()) + 1
+        # Colonnes facultatives : Matériel (nombre, type), Réutilisation (texte,
+        # heure, voie) ; la feuille les a si elle a « Evo Voie » ou « Réutilisation ».
+        reuse_columns = "evo voie" in columns or "reutilisation" in columns
+        spans = {"materiel": 1, "reutilisation": 2}
+        data_max_col = max(col + spans.get(label, 0) for label, col in columns.items()) + 1
         for row_num, row in enumerate(sheet.iter_rows(min_row=header_row + 1, max_col=data_max_col, values_only=True), start=header_row + 1):
-            train_raw = row[columns["marche"]] if columns["marche"] < len(row) else None
-            arrival_raw = row[columns["arrivee"]] if columns["arrivee"] < len(row) else None
-            departure_raw = row[columns["depart"]] if columns["depart"] < len(row) else None
-            track_raw = row[columns["voie"]] if columns["voie"] < len(row) else None
-            origin_raw = row[columns["origine"]] if columns["origine"] < len(row) else None
-            destination_raw = row[columns["terminus"]] if columns["terminus"] < len(row) else None
+            def cell(label, offset=0):
+                col = columns.get(label)
+                return row[col + offset] if col is not None and col + offset < len(row) else None
+            train_raw = cell("marche")
+            arrival_raw = cell("arrivee")
+            departure_raw = cell("depart")
+            track_raw = cell("voie")
+            origin_raw = cell("origine")
+            destination_raw = cell("terminus")
             train_text, train_value = parse_train_number(train_raw)
             track = parse_track(track_raw)
+            any_track = parse_any_track(track_raw)
+            arrival_min, departure_min = parse_clock(arrival_raw), parse_clock(departure_raw)
+            # Le tableau d'occupation dessine aussi les voies hors A–G (ex. « V ») ;
+            # les convergences (plus bas) restent limitées aux voies A–G.
+            if train_value is not None and any_track is not None and (arrival_min is not None or departure_min is not None):
+                reuse_dir, reuse_train = parse_reuse(cell("reutilisation"))
+                extra = {
+                    "evo": cell_text(cell("evo voie")),
+                    "material": " · ".join(t for t in (cell_text(cell("materiel")), cell_text(cell("materiel", 1))) if t),
+                    "misc": cell_text(cell("divers")),
+                    "reuse_dir": reuse_dir, "reuse_train": reuse_train,
+                    "reuse_time": parse_clock(cell("reutilisation", 1)),
+                    "reuse_track": parse_any_track(cell("reutilisation", 2)) or "",
+                    "reuse_columns": reuse_columns,
+                }
+                # La tête et la queue d'un même train (T PASS / Q SP) ont les mêmes
+                # heures : la réutilisation les distingue.
+                occupation_key = (train_text, any_track, arrival_min, departure_min, extra["evo"], reuse_train, extra["reuse_time"])
+                if occupation_key not in seen_occupations:
+                    seen_occupations.add(occupation_key)
+                    occupations.append({
+                        "train": train_text, "track": any_track,
+                        "arrival": arrival_min, "departure": departure_min,
+                        "origin": "" if origin_raw is None else str(origin_raw).strip(),
+                        "destination": "" if destination_raw is None else str(destination_raw).strip(),
+                        "sheet": sheet.title, "row": row_num,
+                        # Même clé que l'onglet Départs : un changement de voie ou une
+                        # annulation saisi d'un côté vaut aussi de l'autre.
+                        "key": f"{sheet.title}:{row_num}:{train_text}",
+                        **extra,
+                    })
             if train_value is None or track not in TRACKS:
                 if arrival_raw is not None or departure_raw is not None:
                     skipped += 1
                 continue
             parity = "P" if train_value % 2 == 0 else "I"
-            arrival_min, departure_min = parse_clock(arrival_raw), parse_clock(departure_raw)
-            occupation_key = (train_text, track, arrival_min, departure_min)
-            if (arrival_min is not None or departure_min is not None) and occupation_key not in seen_occupations:
-                seen_occupations.add(occupation_key)
-                occupations.append({
-                    "train": train_text, "track": track,
-                    "arrival": arrival_min, "departure": departure_min,
-                    "origin": "" if origin_raw is None else str(origin_raw).strip(),
-                    "destination": "" if destination_raw is None else str(destination_raw).strip(),
-                    "sheet": sheet.title, "row": row_num,
-                    # Même clé que l'onglet Départs : un changement de voie ou une
-                    # annulation saisi d'un côté vaut aussi de l'autre.
-                    "key": f"{sheet.title}:{row_num}:{train_text}",
-                })
             for raw_time, bucket in ((arrival_raw, arrivals), (departure_raw, departures)):
                 minutes = parse_clock(raw_time)
                 if minutes is None:
@@ -380,7 +441,7 @@ def track_occupation_text(o):
     """Phrase de détail d'une occupation de voie (affichée au survol)."""
     if o["kind"] == "sejour":
         text = (f"Train {o['train']} · voie {o['track']} · {clock_text(o['start'])} → {clock_text(o['end'])} "
-                f"({o['duration']:.0f} min à quai)")
+                f"({round_minutes(o['duration'])} min à quai)")
     elif o["kind"] == "arrivee":
         text = f"Train {o['train']} · voie {o['track']} · arrivée à {clock_text(o['start'])} (pas de départ au programme)"
     else:
@@ -388,6 +449,8 @@ def track_occupation_text(o):
     route = " → ".join(p for p in (o.get("origin"), o.get("destination")) if p)
     if route:
         text += f" · {route}"
+    for detail in _material_details(o):
+        text += f" · {detail}"
     if o.get("track_changed"):
         text += f" · voie modifiée (programme : {o['planned_track']})"
     if o.get("requested_track"):
@@ -408,14 +471,23 @@ def apply_track_entries(rows, track_changes, cancelled):
     « track_changed », « cancelled » et, si la voie saisie n'est pas une des
     voies A à G, « requested_track » (le train reste alors sur sa voie du
     programme). Les lignes d'origine ne sont pas modifiées.
+
+    Une barre qui réunit deux lignes Excel (voir link_material) porte leurs deux
+    clés dans « parts » : la voie retenue est la première saisie en suivant
+    « parts » (le départ d'abord) ; la barre n'est annulée que si toutes ses
+    lignes le sont, sinon « cancelled_parts » liste les lignes annulées.
     """
     result = []
     for row in rows:
-        key = row.get("key")
+        parts = row.get("parts") or [{"key": row.get("key"), "role": "depart", "train": row["train"]}]
+        keys = [part["key"] for part in parts]
         planned = row.get("planned_track", row["track"])
+        all_cancelled = all(key in cancelled for key in keys)
         new = {**row, "track": planned, "planned_track": planned, "track_changed": False,
-               "requested_track": None, "cancelled": key in cancelled}
-        wanted = str(track_changes.get(key) or "").strip()
+               "requested_track": None, "cancelled": all_cancelled,
+               "cancelled_parts": [] if all_cancelled else [part for part in parts if part["key"] in cancelled]}
+        wanted = next((str(track_changes.get(key) or "").strip() for key in keys
+                       if str(track_changes.get(key) or "").strip()), "")
         if wanted:
             track = parse_track(wanted)
             if track is None or track not in TRACKS:
@@ -429,7 +501,12 @@ def apply_track_entries(rows, track_changes, cancelled):
 def track_label(o):
     """Texte écrit à côté d'un repère ou d'une barre de séjour (« ⇄ » : voie
     modifiée à la main)."""
-    train = f"⇄ {o['train']}" if o.get("track_changed") else o["train"]
+    mark = "⇄ " if o.get("track_changed") else ""
+    if o.get("placement") == "garage_in":
+        return f"{mark}{o['placement_text']} ▸ {o['train']}"
+    if o.get("placement") == "garage_out":
+        return f"{mark}{o['train']} ▸ {o['placement_text']}"
+    train = f"{mark}{o['train']}"
     return f"{train} ▸" if o["kind"] == "arrivee" else f"▸ {train}" if o["kind"] == "depart" else train
 
 
@@ -474,8 +551,10 @@ def track_occupations(rows):
     (« sejour »). Un train qui n'a qu'une arrivée (« arrivee ») ou qu'un départ
     (« depart ») n'a pas de durée connue : il est repéré à son heure seulement.
     Deux occupations d'une même voie qui se chevauchent sont marquées
-    « conflict » (un repère compte s'il tombe strictement pendant un séjour) ;
-    un train annulé (« cancelled », voir apply_track_entries) libère sa voie.
+    « conflict » (un repère compte s'il tombe strictement pendant un séjour),
+    sauf deux parties d'un même train (même « group_in » ou « group_out », voir
+    link_material) ; un train annulé (« cancelled », voir apply_track_entries)
+    libère sa voie.
     Renvoie une liste triée par voie puis par heure de début.
     """
     result = []
@@ -497,11 +576,215 @@ def track_occupations(rows):
                 break
             if a["cancelled"] or b["cancelled"]:
                 continue
+            if _same_train_parts(a, b):
+                continue
             if a["start"] < b["end"] and b["start"] < a["end"]:
                 a["conflict"] = b["conflict"] = True
                 a["conflicts_with"].append(b["train"])
                 b["conflicts_with"].append(a["train"])
     return result
+
+
+def _same_train_parts(a, b):
+    """Deux barres qui ont la même arrivée (tête et queue d'un même train) ou
+    le même départ (matériels accrochés ensemble) ne sont pas en conflit."""
+    return bool((a.get("group_in") and a.get("group_in") == b.get("group_in"))
+                or (a.get("group_out") and a.get("group_out") == b.get("group_out")))
+
+
+def _material_details(o):
+    """Mentions du détail venant des colonnes Evo Voie, Réutilisation, Matériel
+    et Divers (vide pour un programme sans ces colonnes)."""
+    details = []
+    placement, where = o.get("placement"), o.get("placement_text")
+    if placement == "garage_in":
+        if o.get("estimated"):
+            details.append(f"mise en place {where} (estimation : {MATERIAL_DEFAULT_MIN} min avant le départ)")
+        elif o.get("reuse_train"):
+            details.append(f"mise en place {where} ({o['reuse_train']} à quai à {clock_text(o['start'])})")
+        else:
+            details.append(f"mise en place {where} (à quai à {clock_text(o['start'])})")
+    elif placement == "garage_out":
+        if o.get("estimated"):
+            details.append(f"part au garage (estimation : {MATERIAL_DEFAULT_MIN} min après l'arrivée)")
+        elif o.get("reuse_train"):
+            details.append(f"part au garage en {o['reuse_train']} à {clock_text(o['end'])}")
+        else:
+            details.append(f"part au garage à {clock_text(o['end'])}")
+    reuse_track = o.get("reuse_track")
+    if reuse_track and reuse_track != o.get("planned_track", o["track"]):
+        details.append(f"réutilisation sur la voie {reuse_track}")
+    if o.get("material"):
+        details.append(f"matériel {o['material']}")
+    if o.get("misc"):
+        details.append(o["misc"])
+    for part in o.get("cancelled_parts") or []:
+        details.append(f"départ {part['train']} annulé" if part["role"] == "depart" else f"arrivée {part['train']} annulée")
+    return details
+
+
+def _group(train, minutes):
+    """Identifiant d'un passage (train + heure) pour la règle « même train »."""
+    return None if minutes is None else f"{train}@{minutes:g}"
+
+
+def _joined(*values):
+    """Valeurs distinctes non vides, jointes par « / »."""
+    seen = []
+    for value in values:
+        if value and value not in seen:
+            seen.append(value)
+    return " / ".join(seen)
+
+
+def _evo_stays(evo):
+    """Arrivée dont le matériel reste à quai (SP, Q SP) ou repart (T PASS)."""
+    words = plain(evo).split()
+    return "sp" in words or "pass" in words
+
+
+def _evo_from_garage(evo):
+    """Départ dont le matériel vient d'un garage par manœuvre (« de GRIL »,
+    « de 27B », « X », « Z »…) : tout sauf vide, EP ou SP."""
+    words = plain(evo).split()
+    return bool(words) and words[0] not in ("ep", "sp")
+
+
+def _placement_text(evo, placement):
+    """« de GRIL », « de 23B » (« de 23B à Raccoder »), « de Z », « vers 27B »,
+    « vers garage »."""
+    words = str(evo or "").split()
+    first = plain(words[0]) if words else ""
+    if placement == "garage_in":
+        return " ".join(words[:2]) if first == "de" else f"de {words[0]}"
+    return " ".join(words[:2]) if first == "vers" else "vers garage"
+
+
+def link_material(rows):
+    """Transforme les lignes du programme en barres d'occupation, en suivant le
+    matériel grâce aux colonnes Evo Voie et Réutilisation (spec du 20/12/2026) :
+
+    1. une ligne avec arrivée et départ : barre de l'une à l'autre ;
+    2. une arrivée SP « pr Y » et le départ EP « du X » du même matériel (même
+       voie, heures concordantes à 1 min près) : une seule barre « X → Y » ;
+    3. une arrivée non liée : jusqu'à l'heure de sa réutilisation si elle reste
+       à quai (SP, Q SP, T PASS), sinon départ au garage (« garage_out ») à
+       l'heure écrite ou estimé à MATERIAL_DEFAULT_MIN minutes ;
+    4. un départ non lié : depuis l'heure de sa réutilisation (mise en place
+       « garage_in » s'il vient d'un garage), ou estimé MATERIAL_DEFAULT_MIN
+       minutes avant le départ s'il vient d'un garage sans heure ;
+    5. sinon un simple repère (arrivée ou départ seul), comme avant.
+
+    Chaque barre reçoit « parts » (les lignes Excel réunies, départ d'abord),
+    « placement », « placement_text », « estimated », « group_in » et
+    « group_out » (règle « même train » de track_occupations). La fonction est
+    idempotente : une ligne qui a déjà « parts » est rendue telle quelle.
+    """
+    def part(row, role):
+        return {"key": row.get("key"), "role": role, "train": row["train"]}
+
+    def bar(row, **fields):
+        base = {"placement": "", "placement_text": "", "estimated": False,
+                "group_in": _group(row["train"], row.get("arrival")),
+                "group_out": _group(row["train"], row.get("departure"))}
+        return {**row, **base, **fields}
+
+    arrivals_only = [i for i, r in enumerate(rows) if "parts" not in r and r.get("arrival") is not None and r.get("departure") is None]
+    linked = {}   # indice de l'arrivée → indice du départ
+    for d, dep in enumerate(rows):
+        if "parts" in dep or dep.get("arrival") is not None or dep.get("departure") is None:
+            continue
+        source, when = dep.get("reuse_train"), dep.get("reuse_time")
+        if not source or when is None:
+            continue
+        for a in arrivals_only:
+            arr = rows[a]
+            if (a not in linked and arr["train"] == source and arr["track"] == dep["track"]
+                    and abs(arr["arrival"] - when) <= 1 and arr.get("reuse_train") in ("", None, dep["train"])):
+                linked[a] = d
+                break
+    linked_departures = set(linked.values())
+
+    result = []
+    for i, row in enumerate(rows):
+        if "parts" in row:
+            result.append(row)
+            continue
+        arrival, departure = row.get("arrival"), row.get("departure")
+        evo, reuse_train, reuse_time = row.get("evo", ""), row.get("reuse_train", ""), row.get("reuse_time")
+        if i in linked_departures:
+            continue
+        if i in linked:
+            dep = rows[linked[i]]
+            result.append(bar(
+                {**row, **dep}, train=f"{row['train']} → {dep['train']}",
+                arrival=arrival, departure=dep["departure"],
+                parts=[part(dep, "depart"), part(row, "arrivee")],
+                origin=row.get("origin", ""), destination=dep.get("destination", ""),
+                material=_joined(row.get("material"), dep.get("material")),
+                misc=_joined(row.get("misc"), dep.get("misc")),
+                group_in=_group(row["train"], arrival), group_out=_group(dep["train"], dep["departure"])))
+        elif arrival is not None and departure is not None:
+            result.append(bar(row, parts=[part(row, "depart")]))
+        elif arrival is not None:
+            if _evo_stays(evo) and reuse_time is not None:
+                result.append(bar(row, train=f"{row['train']} → {reuse_train}" if reuse_train else row["train"],
+                                  departure=reuse_time, parts=[part(row, "arrivee")],
+                                  group_out=_group(reuse_train or row["train"], reuse_time)))
+            elif row.get("reuse_columns") and not _evo_stays(evo):
+                result.append(bar(row, departure=reuse_time if reuse_time is not None else arrival + MATERIAL_DEFAULT_MIN,
+                                  estimated=reuse_time is None, placement="garage_out",
+                                  placement_text=_placement_text(evo, "garage_out"),
+                                  parts=[part(row, "arrivee")], group_out=None))
+            else:
+                result.append(bar(row, parts=[part(row, "arrivee")]))
+        else:
+            from_garage = bool(row.get("reuse_columns")) and _evo_from_garage(evo)
+            placement = {"placement": "garage_in", "placement_text": _placement_text(evo, "garage_in")} if from_garage else {}
+            if reuse_time is not None:
+                train = row["train"] if from_garage or not reuse_train else f"{reuse_train} → {row['train']}"
+                result.append(bar(row, train=train, arrival=reuse_time, parts=[part(row, "depart")],
+                                  group_in=_group(reuse_train or row["train"], reuse_time), **placement))
+            elif from_garage:
+                result.append(bar(row, arrival=departure - MATERIAL_DEFAULT_MIN, estimated=True,
+                                  parts=[part(row, "depart")], group_in=None, **placement))
+            else:
+                result.append(bar(row, parts=[part(row, "depart")]))
+    for linked_row in result:
+        linked_row["key"] = linked_row["parts"][0]["key"]
+    return result
+
+
+def occupation_keys(o):
+    """Clés (feuille:ligne:train) des lignes Excel qu'une barre réunit."""
+    return [part["key"] for part in o.get("parts") or [{"key": o.get("key")}] if part["key"]]
+
+
+def set_track_entry(track_changes, o, track):
+    """Voie choisie dans le tableau : écrite sur toutes les lignes de la barre
+    (effacée si c'est la voie du programme)."""
+    for key in occupation_keys(o):
+        if track == o["planned_track"]:
+            track_changes.pop(key, None)
+        else:
+            track_changes[key] = track
+
+
+def toggle_cancelled_entry(cancelled, o):
+    """Annule toutes les lignes de la barre, ou les rétablit toutes si elle est
+    annulée ; renvoie True si le train est maintenant annulé."""
+    keys = occupation_keys(o)
+    if o.get("cancelled"):
+        cancelled.difference_update(keys)
+        return False
+    cancelled.update(keys)
+    return True
+
+
+def track_rows(occupations):
+    """Lignes du tableau d'occupation : A à G, puis les autres voies trouvées
+    (ex. « V »), par ordre alphabétique."""
+    return sorted(TRACKS) + sorted({o["track"] for o in occupations} - TRACKS)
 
 
 def find_conflicts(arrivals, departures, max_gap):
@@ -815,10 +1098,16 @@ def minutes_diff(a, b):
     return diff - 1440 if diff > 720 else diff
 
 
+def round_minutes(minutes):
+    """Arrondi à la minute, 0,5 vers le haut comme l'appli Android (round() de
+    Python arrondit au pair : 10:36:30 donnait 10:36 au PC et 10:37 sur Android)."""
+    return int(math.floor(minutes + 0.5))
+
+
 def clock_text(minutes):
     if minutes is None:
         return "—"
-    minutes = int(round(minutes)) % 1440
+    minutes = round_minutes(minutes) % 1440
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
@@ -1166,7 +1455,10 @@ def _legacy_departures(path, config=None):
             header = None
             for row_num in range(1, min(sheet.max_row or 1, 12) + 1):
                 vals = [plain(c.value) for c in next(sheet.iter_rows(min_row=row_num, max_row=row_num, max_col=min(sheet.max_column, 100)))]
-                labels = {v: i for i, v in enumerate(vals) if v in ("marche", "depart", "voie", "terminus", "destination")}
+                labels = {}
+                for i, v in enumerate(vals):
+                    if v in ("marche", "depart", "voie", "terminus", "destination"):
+                        labels.setdefault(v, i)  # première colonne « Voie » : celle du train
                 if "marche" in labels and "depart" in labels and "voie" in labels and ("terminus" in labels or "destination" in labels):
                     header = (row_num, labels)
                     break
@@ -1567,11 +1859,16 @@ class App(tk.Tk):
             swatch.create_rectangle(1, 1, 17, 11, fill=color, outline=outline)
             swatch.pack(side="left", padx=(0, 4))
             tk.Label(legend, text=text, bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
+        swatch = tk.Canvas(legend, width=18, height=12, bg=C_CARD, highlightthickness=0)
+        swatch.create_rectangle(1, 1, 17, 11, fill="#DBEAFE", outline=C_ACCENT, dash="-")
+        swatch.pack(side="left", padx=(0, 4))
+        tk.Label(legend, text=f"Durée estimée ({MATERIAL_DEFAULT_MIN} min)", bg=C_CARD, fg=C_MUTED,
+                 font=("Segoe UI", 9)).pack(side="left", padx=(0, 16))
         tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_MUTED, font=("Segoe UI", 9, "bold")).pack(side="left")
 
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
-        height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(TRACKS) + 2
+        height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(track_rows(self.occupations)) + 2
         self.track_labels = tk.Canvas(area, width=64, height=height, bg=C_CARD, highlightthickness=0)
         self.track_labels.pack(side="left", fill="y")
         self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
@@ -1621,7 +1918,7 @@ class App(tk.Tk):
         labels, canvas = self.track_labels, self.track_canvas
         labels.delete("all")
         canvas.delete("all")
-        tracks = sorted(TRACKS)
+        tracks = track_rows(self.occupations)  # A à G, puis les voies hors plan (ex. V)
         top, row_h, zoom = self.TRACK_AXIS_H, self.TRACK_ROW_H, self.track_zoom
         for i, track in enumerate(tracks):
             y = top + i * row_h
@@ -1690,8 +1987,10 @@ class App(tk.Tk):
                         fill, outline, color = "#FEE2E2", C_DANGER, C_DANGER
                     else:
                         fill, outline, color = "#DBEAFE", C_ACCENT, C_ACCENT_DARK
+                    # Pointillés : train annulé, ou durée estimée (manœuvre de garage sans heure).
+                    # Motif « - » (et non un tuple) : seul rendu fiable à 1,5 px sous Windows et Linux.
                     canvas.create_rectangle(xa, ya, xb, yb, fill=fill, outline=outline, width=1.5,
-                                            dash=(4, 2) if o["cancelled"] else None, tags=(tag,))
+                                            dash="-" if o["cancelled"] or o.get("estimated") else None, tags=(tag,))
                     if p["inside"]:
                         canvas.create_text((xa + xb) / 2, ym, text=track_label(o), fill=color, font=font, tags=(tag,))
                     else:
@@ -1781,30 +2080,26 @@ class App(tk.Tk):
             menu.grab_release()
 
     def _set_train_track(self, o, track):
-        """Voie modifiée à la main, partagée avec l'onglet Départs."""
-        key = o.get("key")
-        if not key:
+        """Voie modifiée à la main, partagée avec l'onglet Départs (sur toutes
+        les lignes Excel de la barre)."""
+        if not occupation_keys(o):
             return
+        set_track_entry(self.track_changes, o, track)
         if track == o["planned_track"]:
-            self.track_changes.pop(key, None)
             message = f"Train {o['train']} remis sur sa voie du programme ({track})."
         else:
-            self.track_changes[key] = track
             message = f"Train {o['train']} déplacé sur la voie {track} (programme : {o['planned_track']})."
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed(message)
 
     def _toggle_train_cancelled(self, o):
-        key = o.get("key")
-        if not key:
+        if not occupation_keys(o):
             return
-        if key in self.cancelled:
-            self.cancelled.discard(key)
-            message = f"Train {o['train']} rétabli."
-        else:
-            self.cancelled.add(key)
+        if toggle_cancelled_entry(self.cancelled, o):
             message = f"Train {o['train']} annulé : sa voie est libérée."
+        else:
+            message = f"Train {o['train']} rétabli."
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed(message)
@@ -1841,7 +2136,7 @@ class App(tk.Tk):
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
-            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
+            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
             ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
@@ -2755,7 +3050,9 @@ class App(tk.Tk):
         nombre de lignes ignorées."""
         data = workbook_schedule_full(path, self.departure_settings["columns"])
         self.schedule_date, self.arrivals, self.departures = data["date"], data["arrivals"], data["departures"]
-        self.occupation_rows = data["occupations"]
+        # Barres de matériel (réutilisation, mises en place, garage) : une fois
+        # au chargement ; les saisies du jour sont appliquées ensuite.
+        self.occupation_rows = link_material(data["occupations"])
         self.occupations = self._compute_occupations()
         return data["skipped"]
 

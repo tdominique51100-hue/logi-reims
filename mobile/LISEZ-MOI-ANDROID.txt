@@ -61,14 +61,23 @@ revient à « Garder actif » (les alarmes restent programmées).
   pour saisir un retard, changer la voie, annuler ou rétablir le train, ou ouvrir
   la gare sur Carto Tchoo.
 - Convergences : paires arrivée / départ à examiner ; écart réglable avec − et +.
-- Voies : une ligne par voie (A à G), l'heure de gauche à droite. Chaque train qui a
-  une arrivée et un départ occupe sa voie de l'une à l'autre (barre bleue) : durée
-  d'occupation théorique du programme. Un train qui n'a qu'une arrivée (terminus) ou
-  qu'un départ (origine Reims) est marqué par un trait à son heure. En rouge : deux
-  trains prévus sur la même voie en même temps. Touchez un train pour son détail ;
+- Voies : une ligne par voie (A à G, plus les autres voies du programme, ex. V),
+  l'heure de gauche à droite. Chaque train qui a une arrivée et un départ occupe sa
+  voie de l'une à l'autre (barre bleue) : durée d'occupation théorique du programme.
+  Un train qui n'a qu'une arrivée (terminus) ou qu'un départ (origine Reims) est
+  marqué par un trait à son heure. Si le programme a les colonnes « Evo Voie » et
+  « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même
+  matériel forment une seule barre (ex. « 839608 → 839256 ») ; une mise en place
+  depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l'heure de la
+  manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie
+  jusqu'à l'heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la
+  tête (T PASS) et la queue (Q SP) d'un même train ne déclenchent pas d'alerte entre
+  elles ; le matériel et la colonne Divers sont rappelés dans la fiche. En rouge :
+  deux trains prévus sur la même voie en même temps. Touchez un train pour son détail ;
   loupes − et + pour zoomer, « Maintenant » pour revenir à l'heure actuelle.
   Dans la fiche du train : choisissez une autre voie (A à G) ou « Annuler le train ».
-  Le changement vaut pour l'arrivée et le départ du train : il est redessiné sur sa
+  Le changement vaut pour l'arrivée et le départ du train (les deux lignes Excel
+  d'une barre « X → Y ») : il est redessiné sur sa
   nouvelle voie avec le repère ⇄ et les chevauchements sont recalculés ; un train
   annulé reste visible, barré en gris, et libère la voie. Ce sont les mêmes saisies
   que dans Départs (une voie changée là-bas apparaît ici, et inversement) ; elles

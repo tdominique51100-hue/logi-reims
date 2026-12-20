@@ -154,6 +154,30 @@ String? parseTrack(Object? valeur) {
   return m?.group(1);
 }
 
+/// Voie écrite comme une lettre seule en tête de case, y compris hors A–G
+/// (ex. « V ») ; null sinon (« voie 12 »). Comme parse_any_track du PC.
+String? parseVoieQuelconque(Object? valeur) {
+  final m = RegExp(r'^([A-Z])(?:\s|$)')
+      .firstMatch(texteCellule(valeur).toUpperCase());
+  return m?.group(1);
+}
+
+/// Texte d'une case sur une seule ligne (« 27689\n27923 » → « 27689 27923 »).
+String texteUneLigne(Object? valeur) =>
+    texteCellule(valeur)
+        .split(RegExp(r'\s+'))
+        .where((m) => m.isNotEmpty)
+        .join(' ');
+
+/// Case « Réutilisation » : « du GR9855 » → (« du », « GR9855 »),
+/// « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »).
+(String, String) lireReutilisation(Object? valeur) {
+  final texte = texteUneLigne(valeur);
+  final m = RegExp(r'^(du|pr)\s+(.+)$', caseSensitive: false).firstMatch(texte);
+  if (m != null) return (m.group(1)!.toLowerCase(), m.group(2)!.trim());
+  return ('', texte);
+}
+
 String? classifyZone(Object? valeur) {
   final ville = plain(valeur).replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
   if (ville.isEmpty) return null;
@@ -231,8 +255,12 @@ class Programme {
   final List<LigneVoie> lignesVoies;
 }
 
+/// Ligne Excel réunie dans une barre d'occupation (voir lierMateriel) :
+/// sa clé de saisie, son rôle (« depart » ou « arrivee ») et son numéro.
+typedef Partie = ({String cle, String role, String train});
+
 /// Train sur une voie, tel qu'écrit dans le programme (une des deux heures
-/// peut manquer).
+/// peut manquer), ou barre d'occupation calculée par lierMateriel.
 class LigneVoie {
   const LigneVoie({
     required this.train,
@@ -245,6 +273,21 @@ class LigneVoie {
     String? voieProgramme,
     this.annule = false,
     this.voieDemandee,
+    this.evo = '',
+    this.materiel = '',
+    this.divers = '',
+    this.sensReutilisation = '',
+    this.trainReutilisation = '',
+    this.heureReutilisation,
+    this.voieReutilisation = '',
+    this.colonnesReutilisation = false,
+    this.parties = const [],
+    this.placement = '',
+    this.texteMiseEnPlace = '',
+    this.estime = false,
+    this.groupeArrivee,
+    this.groupeDepart,
+    this.annulesPartiels = const [],
   }) : voieProgramme = voieProgramme ?? voie;
   final String train;
   final String voie; // voie retenue (celle du programme ou celle saisie)
@@ -262,12 +305,49 @@ class LigneVoie {
   /// dessiné sur sa voie du programme).
   final String? voieDemandee;
 
+  // Colonnes facultatives du programme (feuille réelle, repérées par titre).
+  final String evo; // Evo Voie : SP, EP, T PASS, Q SP, de GRIL, de 27B…
+  final String materiel; // « 1 · X76500 »
+  final String divers;
+  final String sensReutilisation; // « du », « pr » ou vide
+  final String trainReutilisation; // « 839256 », « GR9855 »
+  final double? heureReutilisation; // minutes depuis minuit
+  final String voieReutilisation;
+
+  /// La feuille a les colonnes « Evo Voie » ou « Réutilisation ».
+  final bool colonnesReutilisation;
+
+  // Barre calculée par lierMateriel (mêmes champs que link_material du PC).
+  /// Lignes Excel réunies, départ d'abord (vide : la ligne elle-même).
+  final List<Partie> parties;
+  final String placement; // '', 'garage_in' (mise en place), 'garage_out'
+  final String texteMiseEnPlace; // « de GRIL », « vers 27B », « vers garage »
+  final bool estime; // durée estimée (manœuvre de garage sans heure)
+  /// Passage « train@heure » : deux barres du même passage (tête et queue,
+  /// matériels accrochés) ne sont pas en conflit.
+  final String? groupeArrivee;
+  final String? groupeDepart;
+
+  /// Lignes annulées d'une barre qui n'est pas annulée en entier.
+  final List<Partie> annulesPartiels;
+
+  /// Parties de la barre (la ligne elle-même si elle n'en réunit pas).
+  List<Partie> get partiesOuLigne =>
+      parties.isNotEmpty ? parties : [(cle: cle, role: 'depart', train: train)];
+
+  /// Clés des saisies de toutes les lignes Excel de la barre.
+  List<String> get cles => [
+    for (final p in partiesOuLigne)
+      if (p.cle.isNotEmpty) p.cle,
+  ];
+
   bool get voieModifiee => voie != voieProgramme;
 
   LigneVoie copier({
     required String voie,
     required bool annule,
     String? voieDemandee,
+    List<Partie> annulesPartiels = const [],
   }) => LigneVoie(
     train: train,
     voie: voie,
@@ -279,6 +359,21 @@ class LigneVoie {
     voieProgramme: voieProgramme,
     annule: annule,
     voieDemandee: voieDemandee,
+    evo: evo,
+    materiel: materiel,
+    divers: divers,
+    sensReutilisation: sensReutilisation,
+    trainReutilisation: trainReutilisation,
+    heureReutilisation: heureReutilisation,
+    voieReutilisation: voieReutilisation,
+    colonnesReutilisation: colonnesReutilisation,
+    parties: parties,
+    placement: placement,
+    texteMiseEnPlace: texteMiseEnPlace,
+    estime: estime,
+    groupeArrivee: groupeArrivee,
+    groupeDepart: groupeDepart,
+    annulesPartiels: annulesPartiels,
   );
 }
 
@@ -308,6 +403,16 @@ const colonnesParDefaut = {
   'terminus': 'H',
 };
 const premiereLigneParDefaut = 5;
+
+/// Colonnes facultatives repérées par leur titre (feuille réelle : Evo Voie,
+/// Matériel sur 2 cases, Réutilisation sur 3 cases — texte, heure, voie —,
+/// Divers), comme OPTIONAL_COLUMNS du PC.
+const colonnesFacultatives = {
+  'evo voie',
+  'materiel',
+  'reutilisation',
+  'divers',
+};
 
 Programme lireProgramme(Uint8List octets) {
   final feuilles = lireClasseur(octets);
@@ -348,7 +453,12 @@ Programme lireProgramme(Uint8List octets) {
       final ligne = f.lignes[l];
       for (var c = 0; c < ligne.length && c < 100; c++) {
         final libelle = plain(ligne[c]);
-        if (entetes.contains(libelle)) trouve[libelle] = c;
+        // Première occurrence : la feuille réelle a une 2e colonne « Voie »
+        // (celle de la réutilisation), qui ne doit pas remplacer la vraie.
+        if (entetes.contains(libelle) ||
+            colonnesFacultatives.contains(libelle)) {
+          trouve.putIfAbsent(libelle, () => c);
+        }
       }
       if (trouve.keys.toSet().containsAll(entetes)) {
         ligneEntete = l;
@@ -366,30 +476,60 @@ Programme lireProgramme(Uint8List octets) {
           premiereLigneParDefaut - 2; // données à partir de la ligne 5
     }
     final vusA = <String>{}, vusD = <String>{};
+    final colonnesReutilisation =
+        colonnes.containsKey('evo voie') ||
+        colonnes.containsKey('reutilisation');
     for (var l = ligneEntete + 1; l < f.lignes.length; l++) {
-      Object? v(String cle) => f.valeur(l, colonnes[cle]!);
+      Object? v(String cle, [int decalage = 0]) {
+        final c = colonnes[cle];
+        return c == null ? null : f.valeur(l, c + decalage);
+      }
+
       final train = parseTrainNumber(v('marche'));
       final voie = parseTrack(v('voie'));
+      final voieLue = parseVoieQuelconque(v('voie'));
+      final hArr = parseClock(v('arrivee')), hDep = parseClock(v('depart'));
+      // Le tableau d'occupation dessine aussi les voies hors A–G (ex. « V ») ;
+      // les convergences (plus bas) restent limitées aux voies A–G.
+      if (train != null && voieLue != null && (hArr != null || hDep != null)) {
+        final (sens, trainReutilise) = lireReutilisation(v('reutilisation'));
+        final evo = texteUneLigne(v('evo voie'));
+        final heureReutilisation = parseClock(v('reutilisation', 1));
+        // La tête et la queue d'un même train (T PASS / Q SP) ont les mêmes
+        // heures : la réutilisation les distingue.
+        if (vusVoies.add(
+          '${train.$1}|$voieLue|$hArr|$hDep|$evo|$trainReutilise|$heureReutilisation',
+        )) {
+          lignesVoies.add(
+            LigneVoie(
+              train: train.$1,
+              voie: voieLue,
+              arrivee: hArr,
+              depart: hDep,
+              origine: texteCellule(v('origine')).trim(),
+              terminus: texteCellule(v('terminus')).trim(),
+              cle: '${f.nom}:${l + 1}:${train.$1}',
+              evo: evo,
+              materiel: [
+                texteUneLigne(v('materiel')),
+                texteUneLigne(v('materiel', 1)),
+              ].where((t) => t.isNotEmpty).join(' · '),
+              divers: texteUneLigne(v('divers')),
+              sensReutilisation: sens,
+              trainReutilisation: trainReutilise,
+              heureReutilisation: heureReutilisation,
+              voieReutilisation:
+                  parseVoieQuelconque(v('reutilisation', 2)) ?? '',
+              colonnesReutilisation: colonnesReutilisation,
+            ),
+          );
+        }
+      }
       if (train == null || voie == null || !voies.contains(voie)) {
         if (v('arrivee') != null || v('depart') != null) ignorees++;
         continue;
       }
       final parite = train.$2 % 2 == 0 ? 'P' : 'I';
-      final hArr = parseClock(v('arrivee')), hDep = parseClock(v('depart'));
-      if ((hArr != null || hDep != null) &&
-          vusVoies.add('${train.$1}|$voie|$hArr|$hDep')) {
-        lignesVoies.add(
-          LigneVoie(
-            train: train.$1,
-            voie: voie,
-            arrivee: hArr,
-            depart: hDep,
-            origine: texteCellule(v('origine')).trim(),
-            terminus: texteCellule(v('terminus')).trim(),
-            cle: '${f.nom}:${l + 1}:${train.$1}',
-          ),
-        );
-      }
       for (final (brut, estArrivee) in [
         (v('arrivee'), true),
         (v('depart'), false),
@@ -435,7 +575,7 @@ Programme lireProgramme(Uint8List octets) {
           'terminus',
           'destination',
         }.contains(libelle)) {
-          trouve[libelle] = c;
+          trouve.putIfAbsent(libelle, () => c); // première colonne « Voie »
         }
       }
       if (trouve.containsKey('marche') &&

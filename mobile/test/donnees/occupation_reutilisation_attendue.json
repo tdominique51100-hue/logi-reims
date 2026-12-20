@@ -1,0 +1,666 @@
+{
+ "saisies": {
+  "voies": {
+   "Programme:16:839256": "D",
+   "Programme:18:839854": "B"
+  },
+  "annules": [
+   "Programme:14:839607",
+   "Programme:22:839917",
+   "Programme:24:839922"
+  ]
+ },
+ "sans_saisies": [
+  {
+   "train": "839855",
+   "track": "A",
+   "start": 453.0,
+   "end": 458.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de GRIL ▸ 839855",
+   "text": "Train 839855 · voie A · 07:33 → 07:38 (5 min à quai) · REIMS → CHAUMONT · mise en place de GRIL (GR9855 à quai à 07:33) · matériel 1 · B82505 · de 839764 J-1",
+   "keys": [
+    "Programme:5:839855"
+   ]
+  },
+  {
+   "train": "839722 → 839722",
+   "track": "A",
+   "start": 630.0,
+   "end": 636.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839722 → 839722",
+   "text": "Train 839722 → 839722 · voie A · 10:30 → 10:36 (6 min à quai) · SEDAN → CHAMP. TGV · matériel 1 · Z27500",
+   "keys": [
+    "Programme:21:839722",
+    "Programme:19:839722"
+   ]
+  },
+  {
+   "train": "2721 → 2721",
+   "track": "B",
+   "start": 689.5,
+   "end": 698.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "2721 → 2721",
+   "text": "Train 2721 → 2721 · voie B · 11:30 → 11:38 (9 min à quai) · PARIS EST → CHARLEVILLE · matériel 2 · TGV / 1 · TGV",
+   "keys": [
+    "Programme:29:2721",
+    "Programme:26:2721"
+   ]
+  },
+  {
+   "train": "2721 → 2738",
+   "track": "B",
+   "start": 689.5,
+   "end": 795.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "2721 → 2738",
+   "text": "Train 2721 → 2738 · voie B · 11:30 → 13:15 (106 min à quai) · PARIS EST → CHARLEVILLE · matériel 2 · TGV",
+   "keys": [
+    "Programme:27:2721"
+   ]
+  },
+  {
+   "train": "2720 → 2720",
+   "track": "C",
+   "start": 519.0,
+   "end": 525.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "2720 → 2720",
+   "text": "Train 2720 → 2720 · voie C · 08:39 → 08:45 (6 min à quai) · SEDAN → PARIS EST · matériel 1 · TGV",
+   "keys": [
+    "Programme:10:2720",
+    "Programme:9:2720"
+   ]
+  },
+  {
+   "train": "839259 → 839607",
+   "track": "C",
+   "start": 566.0,
+   "end": 575.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839259 → 839607",
+   "text": "Train 839259 → 839607 · voie C · 09:26 → 09:35 (9 min à quai) · LAON → CHALONS · matériel 1 · X76500",
+   "keys": [
+    "Programme:14:839607",
+    "Programme:13:839259"
+   ]
+  },
+  {
+   "train": "839999",
+   "track": "C",
+   "start": 760.0,
+   "end": 770.0,
+   "kind": "sejour",
+   "placement": "garage_out",
+   "estimated": true,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839999 ▸ vers 27B",
+   "text": "Train 839999 · voie C · 12:40 → 12:50 (10 min à quai) · LAON → REIMS · part au garage (estimation : 10 min après l'arrivée) · matériel 1 · X76500",
+   "keys": [
+    "Programme:32:839999"
+   ]
+  },
+  {
+   "train": "839917 → 839922",
+   "track": "D",
+   "start": 636.5,
+   "end": 679.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839917 → 839922",
+   "text": "Train 839917 → 839922 · voie D · 10:37 → 11:19 (43 min à quai) · EPERNAY → EPERNAY · matériel 2 · Z27500",
+   "keys": [
+    "Programme:24:839922",
+    "Programme:22:839917"
+   ]
+  },
+  {
+   "train": "839652",
+   "track": "E",
+   "start": 481.0,
+   "end": 486.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de GRIL ▸ 839652",
+   "text": "Train 839652 · voie E · 08:01 → 08:06 (5 min à quai) · REIMS → CHAMP. TGV · mise en place de GRIL (GR9652 à quai à 08:01) · matériel 1 · 27921 · de 839768 J-1",
+   "keys": [
+    "Programme:6:839652"
+   ]
+  },
+  {
+   "train": "839916",
+   "track": "E",
+   "start": 554.0,
+   "end": 559.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de 23B ▸ 839916",
+   "text": "Train 839916 · voie E · 09:14 → 09:19 (5 min à quai) · REIMS → EPERNAY · mise en place de 23B (CB9916 à quai à 09:14) · matériel 2 · 27689 27923 · T de Q839758 /Q de 839947 J-2",
+   "keys": [
+    "Programme:12:839916"
+   ]
+  },
+  {
+   "train": "770928",
+   "track": "E",
+   "start": 640.0,
+   "end": 645.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de 21B ▸ 770928",
+   "text": "Train 770928 · voie E · 10:40 → 10:45 (5 min à quai) · REIMS → EPERNAY · mise en place de 21B (CB0928 à quai à 10:40) · matériel 2 · 76591 76687 · T de 839868 et Q de 839275 J-1",
+   "keys": [
+    "Programme:23:770928"
+   ]
+  },
+  {
+   "train": "839608 → 839256",
+   "track": "F",
+   "start": 515.0,
+   "end": 581.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839608 → 839256",
+   "text": "Train 839608 → 839256 · voie F · 08:35 → 09:41 (66 min à quai) · CHALONS → LAON · matériel 1 · X76500",
+   "keys": [
+    "Programme:16:839256",
+    "Programme:8:839608"
+   ]
+  },
+  {
+   "train": "839854 → 839861",
+   "track": "F",
+   "start": 623.0,
+   "end": 695.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839854 → 839861",
+   "text": "Train 839854 → 839861 · voie F · 10:23 → 11:35 (72 min à quai) · CULMONT-CH. → CHAUMONT · matériel 1 · X76500",
+   "keys": [
+    "Programme:28:839861",
+    "Programme:18:839854"
+   ]
+  },
+  {
+   "train": "839715",
+   "track": "G",
+   "start": 505.0,
+   "end": 510.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de 27B ▸ 839715",
+   "text": "Train 839715 · voie G · 08:25 → 08:30 (5 min à quai) · REIMS → SEDAN · mise en place de 27B (CB9715 à quai à 08:25) · matériel 1 · B82515 · de 839860 J-1",
+   "keys": [
+    "Programme:7:839715"
+   ]
+  },
+  {
+   "train": "839723 → 839723",
+   "track": "G",
+   "start": 622.0,
+   "end": 630.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839723 → 839723",
+   "text": "Train 839723 → 839723 · voie G · 10:22 → 10:30 (8 min à quai) · CHAMP. TGV → CHARLEVILLE · matériel 1 · Z27500",
+   "keys": [
+    "Programme:20:839723",
+    "Programme:17:839723"
+   ]
+  },
+  {
+   "train": "839261 → 839258",
+   "track": "G",
+   "start": 681.0,
+   "end": 701.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839261 → 839258",
+   "text": "Train 839261 → 839258 · voie G · 11:21 → 11:41 (20 min à quai) · LAON → LAON · matériel 1 · X76500",
+   "keys": [
+    "Programme:30:839258",
+    "Programme:25:839261"
+   ]
+  },
+  {
+   "train": "839733 → 839733",
+   "track": "G",
+   "start": 742.0,
+   "end": 750.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839733 → 839733",
+   "text": "Train 839733 → 839733 · voie G · 12:22 → 12:30 (8 min à quai) · CHAMP. TGV → CHARLEVILLE · matériel 1 · Z27500",
+   "keys": [
+    "Programme:31:839733"
+   ]
+  },
+  {
+   "train": "839653 → 720594",
+   "track": "V",
+   "start": 532.0,
+   "end": 577.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839653 → 720594",
+   "text": "Train 839653 → 720594 · voie V · 08:52 → 09:37 (45 min à quai) · CHAMP. TGV → CHAMP. TGV · matériel 1 · Z27500",
+   "keys": [
+    "Programme:15:720594",
+    "Programme:11:839653"
+   ]
+  }
+ ],
+ "avec_saisies": [
+  {
+   "train": "839855",
+   "track": "A",
+   "start": 453.0,
+   "end": 458.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de GRIL ▸ 839855",
+   "text": "Train 839855 · voie A · 07:33 → 07:38 (5 min à quai) · REIMS → CHAUMONT · mise en place de GRIL (GR9855 à quai à 07:33) · matériel 1 · B82505 · de 839764 J-1",
+   "keys": [
+    "Programme:5:839855"
+   ]
+  },
+  {
+   "train": "839722 → 839722",
+   "track": "A",
+   "start": 630.0,
+   "end": 636.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839722 → 839722",
+   "text": "Train 839722 → 839722 · voie A · 10:30 → 10:36 (6 min à quai) · SEDAN → CHAMP. TGV · matériel 1 · Z27500",
+   "keys": [
+    "Programme:21:839722",
+    "Programme:19:839722"
+   ]
+  },
+  {
+   "train": "839854 → 839861",
+   "track": "B",
+   "start": 623.0,
+   "end": 695.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": true,
+   "conflicts_with": [
+    "2721 → 2721",
+    "2721 → 2738"
+   ],
+   "cancelled": false,
+   "label": "⇄ 839854 → 839861",
+   "text": "Train 839854 → 839861 · voie B · 10:23 → 11:35 (72 min à quai) · CULMONT-CH. → CHAUMONT · matériel 1 · X76500 · voie modifiée (programme : F) · ⚠ voie occupée en même temps par 2721 → 2721, 2721 → 2738",
+   "keys": [
+    "Programme:28:839861",
+    "Programme:18:839854"
+   ]
+  },
+  {
+   "train": "2721 → 2721",
+   "track": "B",
+   "start": 689.5,
+   "end": 698.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": true,
+   "conflicts_with": [
+    "839854 → 839861"
+   ],
+   "cancelled": false,
+   "label": "2721 → 2721",
+   "text": "Train 2721 → 2721 · voie B · 11:30 → 11:38 (9 min à quai) · PARIS EST → CHARLEVILLE · matériel 2 · TGV / 1 · TGV · ⚠ voie occupée en même temps par 839854 → 839861",
+   "keys": [
+    "Programme:29:2721",
+    "Programme:26:2721"
+   ]
+  },
+  {
+   "train": "2721 → 2738",
+   "track": "B",
+   "start": 689.5,
+   "end": 795.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": true,
+   "conflicts_with": [
+    "839854 → 839861"
+   ],
+   "cancelled": false,
+   "label": "2721 → 2738",
+   "text": "Train 2721 → 2738 · voie B · 11:30 → 13:15 (106 min à quai) · PARIS EST → CHARLEVILLE · matériel 2 · TGV · ⚠ voie occupée en même temps par 839854 → 839861",
+   "keys": [
+    "Programme:27:2721"
+   ]
+  },
+  {
+   "train": "2720 → 2720",
+   "track": "C",
+   "start": 519.0,
+   "end": 525.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "2720 → 2720",
+   "text": "Train 2720 → 2720 · voie C · 08:39 → 08:45 (6 min à quai) · SEDAN → PARIS EST · matériel 1 · TGV",
+   "keys": [
+    "Programme:10:2720",
+    "Programme:9:2720"
+   ]
+  },
+  {
+   "train": "839259 → 839607",
+   "track": "C",
+   "start": 566.0,
+   "end": 575.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839259 → 839607",
+   "text": "Train 839259 → 839607 · voie C · 09:26 → 09:35 (9 min à quai) · LAON → CHALONS · matériel 1 · X76500 · départ 839607 annulé",
+   "keys": [
+    "Programme:14:839607",
+    "Programme:13:839259"
+   ]
+  },
+  {
+   "train": "839999",
+   "track": "C",
+   "start": 760.0,
+   "end": 770.0,
+   "kind": "sejour",
+   "placement": "garage_out",
+   "estimated": true,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839999 ▸ vers 27B",
+   "text": "Train 839999 · voie C · 12:40 → 12:50 (10 min à quai) · LAON → REIMS · part au garage (estimation : 10 min après l'arrivée) · matériel 1 · X76500",
+   "keys": [
+    "Programme:32:839999"
+   ]
+  },
+  {
+   "train": "839608 → 839256",
+   "track": "D",
+   "start": 515.0,
+   "end": 581.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "⇄ 839608 → 839256",
+   "text": "Train 839608 → 839256 · voie D · 08:35 → 09:41 (66 min à quai) · CHALONS → LAON · matériel 1 · X76500 · voie modifiée (programme : F)",
+   "keys": [
+    "Programme:16:839256",
+    "Programme:8:839608"
+   ]
+  },
+  {
+   "train": "839917 → 839922",
+   "track": "D",
+   "start": 636.5,
+   "end": 679.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": true,
+   "label": "839917 → 839922",
+   "text": "Train 839917 → 839922 · voie D · 10:37 → 11:19 (43 min à quai) · EPERNAY → EPERNAY · matériel 2 · Z27500 · TRAIN ANNULÉ (voie libre)",
+   "keys": [
+    "Programme:24:839922",
+    "Programme:22:839917"
+   ]
+  },
+  {
+   "train": "839652",
+   "track": "E",
+   "start": 481.0,
+   "end": 486.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de GRIL ▸ 839652",
+   "text": "Train 839652 · voie E · 08:01 → 08:06 (5 min à quai) · REIMS → CHAMP. TGV · mise en place de GRIL (GR9652 à quai à 08:01) · matériel 1 · 27921 · de 839768 J-1",
+   "keys": [
+    "Programme:6:839652"
+   ]
+  },
+  {
+   "train": "839916",
+   "track": "E",
+   "start": 554.0,
+   "end": 559.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de 23B ▸ 839916",
+   "text": "Train 839916 · voie E · 09:14 → 09:19 (5 min à quai) · REIMS → EPERNAY · mise en place de 23B (CB9916 à quai à 09:14) · matériel 2 · 27689 27923 · T de Q839758 /Q de 839947 J-2",
+   "keys": [
+    "Programme:12:839916"
+   ]
+  },
+  {
+   "train": "770928",
+   "track": "E",
+   "start": 640.0,
+   "end": 645.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de 21B ▸ 770928",
+   "text": "Train 770928 · voie E · 10:40 → 10:45 (5 min à quai) · REIMS → EPERNAY · mise en place de 21B (CB0928 à quai à 10:40) · matériel 2 · 76591 76687 · T de 839868 et Q de 839275 J-1",
+   "keys": [
+    "Programme:23:770928"
+   ]
+  },
+  {
+   "train": "839715",
+   "track": "G",
+   "start": 505.0,
+   "end": 510.0,
+   "kind": "sejour",
+   "placement": "garage_in",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "de 27B ▸ 839715",
+   "text": "Train 839715 · voie G · 08:25 → 08:30 (5 min à quai) · REIMS → SEDAN · mise en place de 27B (CB9715 à quai à 08:25) · matériel 1 · B82515 · de 839860 J-1",
+   "keys": [
+    "Programme:7:839715"
+   ]
+  },
+  {
+   "train": "839723 → 839723",
+   "track": "G",
+   "start": 622.0,
+   "end": 630.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839723 → 839723",
+   "text": "Train 839723 → 839723 · voie G · 10:22 → 10:30 (8 min à quai) · CHAMP. TGV → CHARLEVILLE · matériel 1 · Z27500",
+   "keys": [
+    "Programme:20:839723",
+    "Programme:17:839723"
+   ]
+  },
+  {
+   "train": "839261 → 839258",
+   "track": "G",
+   "start": 681.0,
+   "end": 701.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839261 → 839258",
+   "text": "Train 839261 → 839258 · voie G · 11:21 → 11:41 (20 min à quai) · LAON → LAON · matériel 1 · X76500",
+   "keys": [
+    "Programme:30:839258",
+    "Programme:25:839261"
+   ]
+  },
+  {
+   "train": "839733 → 839733",
+   "track": "G",
+   "start": 742.0,
+   "end": 750.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839733 → 839733",
+   "text": "Train 839733 → 839733 · voie G · 12:22 → 12:30 (8 min à quai) · CHAMP. TGV → CHARLEVILLE · matériel 1 · Z27500",
+   "keys": [
+    "Programme:31:839733"
+   ]
+  },
+  {
+   "train": "839653 → 720594",
+   "track": "V",
+   "start": 532.0,
+   "end": 577.0,
+   "kind": "sejour",
+   "placement": "",
+   "estimated": false,
+   "conflict": false,
+   "conflicts_with": [],
+   "cancelled": false,
+   "label": "839653 → 720594",
+   "text": "Train 839653 → 720594 · voie V · 08:52 → 09:37 (45 min à quai) · CHAMP. TGV → CHAMP. TGV · matériel 1 · Z27500",
+   "keys": [
+    "Programme:15:720594",
+    "Programme:11:839653"
+   ]
+  }
+ ],
+ "lignes": [
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "V"
+ ]
+}

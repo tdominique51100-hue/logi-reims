@@ -1,12 +1,16 @@
-// Écran « Voies » : une ligne par voie (A à G) et, pour chaque train, une
-// barre de son arrivée à son départ (occupation théorique du programme).
+// Écran « Voies » : une ligne par voie (A à G, plus les autres voies du
+// programme, ex. V) et, pour chaque train, une barre de son arrivée à son
+// départ (occupation théorique du programme, matériel suivi d'un train à
+// l'autre quand la feuille a les colonnes Evo Voie et Réutilisation).
 import 'package:flutter/material.dart';
 
 import '../etat.dart';
 import '../logique/programme.dart';
+import '../logique/reutilisation.dart';
 import '../logique/voies.dart';
 import 'commun.dart';
 
+/// Voies proposées dans la fiche d'un train (changement de voie).
 const _voies = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const _zooms = [2.0, 3.0, 4.0, 6.0, 8.0]; // points par minute
 const _hauteurAxe = 26.0;
@@ -133,7 +137,7 @@ class _EcranVoiesState extends State<EcranVoies> {
               ),
               const SizedBox(height: 10),
               Text(
-                o.detail.split(' · ').skip(2).join('\n'),
+                o.partiesDetail.skip(2).join('\n'),
                 style: TextStyle(
                   fontSize: 16,
                   height: 1.5,
@@ -200,7 +204,7 @@ class _EcranVoiesState extends State<EcranVoies> {
                     ),
                   FilledButton.tonalIcon(
                     onPressed: () {
-                      etat.basculerAnnulation(l.cle);
+                      etat.basculerAnnulationTrain(l); // toutes ses lignes
                       fait(
                         o.annule
                             ? 'Train ${o.train} rétabli'
@@ -300,12 +304,13 @@ class _EcranVoiesState extends State<EcranVoies> {
             clipBehavior: Clip.antiAlias,
             child: LayoutBuilder(
               builder: (context, contraintes) {
+                final lignes = lignesDuTableau(occ); // A à G, puis V…
                 final base =
-                    ((contraintes.maxHeight - _hauteurAxe) / _voies.length)
+                    ((contraintes.maxHeight - _hauteurAxe) / lignes.length)
                         .clamp(44.0, 90.0);
                 final voies = <VoieDessinee>[];
                 var haut = _hauteurAxe;
-                for (final v in _voies) {
+                for (final v in lignes) {
                   final (places, nb) = disposer(
                     occ.where((o) => o.voie == v).toList(),
                     debut: debut,
@@ -390,6 +395,12 @@ class _EcranVoiesState extends State<EcranVoies> {
               _Legende(cArriveeSeule, cArriveeSeule, 'Arrivée seule'),
               _Legende(cDepartSeul, cDepartSeul, 'Départ seul'),
               _Legende(cAnnule, cGris, 'Train annulé (barré)'),
+              _Legende(
+                cSejour,
+                cBleu,
+                'Durée estimée ($dureeGarageParDefaut min)',
+                pointille: true,
+              ),
               Text(
                 '⇄ voie modifiée · touchez un train pour changer sa voie',
                 style: TextStyle(fontSize: 12, color: cGris),
@@ -403,30 +414,83 @@ class _EcranVoiesState extends State<EcranVoies> {
 }
 
 class _Legende extends StatelessWidget {
-  const _Legende(this.fond, this.bord, this.texte);
+  const _Legende(this.fond, this.bord, this.texte, {this.pointille = false});
   final Color fond;
   final Color bord;
   final String texte;
+  final bool pointille; // contour en pointillés (durée estimée)
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 16,
-          height: 10,
-          decoration: BoxDecoration(
-            color: fond,
-            border: Border.all(color: bord, width: 1.5),
-            borderRadius: BorderRadius.circular(2),
+        if (pointille)
+          CustomPaint(
+            size: const Size(16, 10),
+            painter: _CadrePointille(fond, bord),
+          )
+        else
+          Container(
+            width: 16,
+            height: 10,
+            decoration: BoxDecoration(
+              color: fond,
+              border: Border.all(color: bord, width: 1.5),
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
-        ),
         const SizedBox(width: 5),
         Text(texte, style: const TextStyle(fontSize: 12, color: cGris)),
       ],
     );
   }
+}
+
+/// Trace un chemin en pointillés (traits de [trait] points, espaces de
+/// [espace] points) : contour d'une barre dont la durée est estimée.
+void dessinerPointilles(
+  Canvas canvas,
+  Path chemin,
+  Paint pinceau, {
+  double trait = 4,
+  double espace = 3,
+}) {
+  for (final mesure in chemin.computeMetrics()) {
+    for (var d = 0.0; d < mesure.length; d += trait + espace) {
+      final finTrait = d + trait < mesure.length ? d + trait : mesure.length;
+      canvas.drawPath(mesure.extractPath(d, finTrait), pinceau);
+    }
+  }
+}
+
+/// Petit cadre de légende en pointillés.
+class _CadrePointille extends CustomPainter {
+  _CadrePointille(this.fond, this.bord);
+  final Color fond;
+  final Color bord;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cadre = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(cadre, Paint()..color = fond);
+    dessinerPointilles(
+      canvas,
+      Path()..addRRect(cadre),
+      Paint()
+        ..color = bord
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+      trait: 3,
+      espace: 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CadrePointille ancien) => false;
 }
 
 const _styleEtiquette = TextStyle(fontSize: 11, fontWeight: FontWeight.w800);
@@ -554,17 +618,20 @@ class DessinVoies extends CustomPainter {
                   ? const Color(0xFFFEE2E2)
                   : cSejour,
           );
-          canvas.drawRRect(
-            barre,
-            Paint()
-              ..color = o.annule
-                  ? cGris
-                  : o.conflit
-                  ? cRouge
-                  : cBleu
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = o.annule ? 1 : 1.5,
-          );
+          final contour = Paint()
+            ..color = o.annule
+                ? cGris
+                : o.conflit
+                ? cRouge
+                : cBleu
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = o.annule ? 1 : 1.5;
+          if (o.ligne.estime) {
+            // Durée estimée (manœuvre de garage sans heure) : pointillés.
+            dessinerPointilles(canvas, Path()..addRRect(barre), contour);
+          } else {
+            canvas.drawRRect(barre, contour);
+          }
           final style = _style(o, o.conflit ? cRouge : const Color(0xFF1D4ED8));
           if (p.texteDedans) {
             _texte(
