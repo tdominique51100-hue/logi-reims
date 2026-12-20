@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/ecrans/commun.dart';
 import 'package:logi_reims/ecrans/departs.dart';
+import 'package:logi_reims/ecrans/voies.dart';
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/logique/mises_a_jour.dart';
@@ -158,7 +159,8 @@ void main() {
     await preparer(tester);
     await tester.tap(find.text('Voies'));
     await tester.pump();
-    expect(find.text('52 trains · 6 ⚠ voie occupée'), findsOneWidget);
+    expect(find.text('52 trains'), findsOneWidget);
+    expect(find.text('6 chevauchements'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -187,7 +189,7 @@ void main() {
     await tester.tap(find.text('Voies'));
     await tester.pump();
     // Restent 839211, 839614, 839716 et 839725 (6 au programme).
-    expect(find.text('52 trains · 4 ⚠ voie occupée'), findsOneWidget);
+    expect(find.text('4 chevauchements'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -226,10 +228,59 @@ void main() {
     await preparer(tester, fichier: 'programme_reutilisation.xlsx');
     await tester.tap(find.text('Voies'));
     await tester.pump();
-    expect(find.text('18 trains · aucun chevauchement'), findsOneWidget);
+    expect(find.text('18 trains'), findsOneWidget);
+    expect(find.textContaining('chevauchement'), findsNothing);
     expect(find.text('V'), findsOneWidget); // ligne ajoutée après G
+    // Légende repliée : elle s'ouvre d'un appui.
+    expect(find.text('Durée estimée (10 min)'), findsNothing);
+    await tester.tap(find.text('Légende'));
+    await tester.pump();
     expect(find.text('Durée estimée (10 min)'), findsOneWidget);
+    expect(find.text('Déjà passé'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fiche d\'un train : voie, horaires, boutons de voie', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(
+      tester,
+      fichier: 'programme_reutilisation.xlsx',
+    );
+    final o = etat.occupations.firstWhere((o) => o.train == '839608 → 839256');
+    String? message;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FicheTrain(etat: etat, occupation: o, fait: (m) => message = m),
+        ),
+      ),
+    );
+    // Bouton (plein ou à contour) portant la lettre d'une voie.
+    Finder boutonVoie(String v) => find.ancestor(
+      of: find.text(v),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    expect(find.text('839608 → 839256'), findsOneWidget);
+    expect(find.text('voie F · prévue au programme : F'), findsOneWidget);
+    for (final titre in [
+      'ARRIVÉE',
+      'DÉPART',
+      'À QUAI',
+      'DÉPLACER SUR LA VOIE',
+    ]) {
+      expect(find.text(titre), findsOneWidget);
+    }
+    for (final v in 'ABCDEFG'.split('')) {
+      expect(boutonVoie(v), findsOneWidget);
+    }
+    expect(find.text('Annuler le train'), findsOneWidget);
+    await tester.tap(boutonVoie('D'));
+    expect(message, 'Train 839608 → 839256 déplacé sur la voie D');
+    expect(
+      etat.occupations.firstWhere((o) => o.train == '839608 → 839256').voie,
+      'D',
+    );
   });
 
   testWidgets('alarme en plein écran et bouton ACQUITTER', (tester) async {
