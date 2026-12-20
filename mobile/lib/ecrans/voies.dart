@@ -656,7 +656,7 @@ class FicheTrain extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(left: v == _voies.first ? 0 : 6),
-                    child: _BoutonVoie(
+                    child: BoutonVoie(
                       v,
                       actuelle: v == o.voie,
                       onPressed: () {
@@ -827,52 +827,6 @@ class _Mention extends StatelessWidget {
 }
 
 /// Bouton d'une voie dans la fiche : bleu nuit pour la voie actuelle.
-class _BoutonVoie extends StatelessWidget {
-  const _BoutonVoie(
-    this.voie, {
-    required this.actuelle,
-    required this.onPressed,
-  });
-  final String voie;
-  final bool actuelle;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final forme = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
-    );
-    final texte = Text(
-      voie,
-      style: texteSignal(18, couleur: actuelle ? Colors.white : cEncre),
-    );
-    return SizedBox(
-      height: 44,
-      child: actuelle
-          ? FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: cBleuNuit,
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                shape: forme,
-              ),
-              onPressed: onPressed,
-              child: texte,
-            )
-          : OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                side: const BorderSide(color: cBordChamp),
-                shape: forme,
-              ),
-              onPressed: onPressed,
-              child: texte,
-            ),
-    );
-  }
-}
-
 class _Legende extends StatelessWidget {
   const _Legende(this.genre, this.texte);
   final GenreBarre genre;

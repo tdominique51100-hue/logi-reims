@@ -22,14 +22,12 @@ class TrainPublie {
     required this.minutes,
     required this.voie,
     required this.lieu,
-    this.supprime = false,
     this.arrive = false,
   });
   final String train;
   final int minutes; // heure prévue, minutes depuis minuit
   final String voie;
   final String lieu; // terminus (départ) ou origine (arrivée)
-  final bool supprime; // Carto Tchoo ne signale pas les suppressions
   final bool arrive; // arrivée déjà signalée en gare
   String get heure => clockText(minutes.toDouble());
 }
@@ -364,10 +362,6 @@ ResultatComparaison comparer(
           niveau = Niveau.avertissement;
         }
       }
-      if (publie.supprime) {
-        constats.insert(0, 'Supprimé');
-        niveau = Niveau.alerte;
-      }
       lignes.add(
         LigneComparaison(
           sens: sens,
@@ -388,10 +382,9 @@ ResultatComparaison comparer(
         passes++;
         return;
       }
-      final debut = [
-        if (publie.supprime) 'Supprimé',
-        if (retard > 0) 'Retard +$retard min',
-      ];
+      // Carto Tchoo ne signale pas les trains supprimés : ils se saisissent
+      // avec « Annuler le train ».
+      final debut = [if (retard > 0) 'Retard +$retard min'];
       if (!programmeCharge) {
         lignes.add(
           LigneComparaison(
@@ -415,9 +408,7 @@ ResultatComparaison comparer(
           publie: publie,
           retard: retard,
           constat: [...debut, 'Absent du programme Excel'].join(' · '),
-          niveau: retard >= 5 || publie.supprime
-              ? Niveau.alerte
-              : Niveau.avertissement,
+          niveau: retard >= 5 ? Niveau.alerte : Niveau.avertissement,
           relatif: rel,
         ),
       );

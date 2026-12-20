@@ -142,6 +142,60 @@ void main() {
     expect((voie.decoration as BoxDecoration?)?.color, cBleuNuit);
   });
 
+  testWidgets('fiche de correction d\'un départ : charte de la fiche Voies', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    final cle = etat.departs.firstWhere((d) => d.train == '2716').cle;
+    Future<void> ouvrir() async {
+      await tester.tap(find.textContaining('2716').first);
+      await tester.pumpAndSettle();
+    }
+
+    await ouvrir();
+    final fiche = find.byType(BottomSheet);
+    Finder dans(Finder f) => find.descendant(of: fiche, matching: f);
+    expect(dans(find.byType(PanneauVoie)), findsOneWidget);
+    expect(dans(find.text('RETARD MANUEL (MINUTES)')), findsOneWidget);
+    expect(dans(find.text('VOIE MODIFIÉE')), findsOneWidget);
+    expect(dans(find.textContaining('Programme')), findsOneWidget);
+    expect(dans(find.byType(BoutonVoie)), findsNWidgets(7));
+    expect(dans(find.text('Annuler le train')), findsOneWidget);
+    expect(dans(find.text('Voir la gare sur Carto Tchoo')), findsOneWidget);
+    await tester.enterText(dans(find.byType(TextField)), '10');
+    await tester.tap(dans(find.widgetWithText(BoutonVoie, 'C')));
+    await tester.pump();
+    await tester.tap(dans(find.text('Enregistrer')));
+    await tester.pumpAndSettle();
+    expect(etat.saisies.retards[cle], 10);
+    expect(etat.saisies.voies[cle], 'C');
+    // Annulé : la fiche propose de le rétablir.
+    await ouvrir();
+    await tester.tap(dans(find.text('Annuler le train')));
+    await tester.pumpAndSettle();
+    await ouvrir();
+    expect(dans(find.text('Rétablir le train')), findsOneWidget);
+  });
+
+  testWidgets('fiche de correction : petit écran et grande police', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    // Premier départ de la liste, amené à l'écran (petit écran).
+    final carte = find.textContaining(etat.departs.first.train).first;
+    await tester.ensureVisible(carte);
+    await tester.pumpAndSettle();
+    await tester.tap(carte);
+    await tester.pumpAndSettle();
+    expect(find.text('RETARD MANUEL (MINUTES)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('les trois onglets s\'affichent', (tester) async {
     await preparer(tester);
     expect(find.text('Paris Est'), findsWidgets);

@@ -49,6 +49,7 @@ class LigneDepart {
     required this.retard,
     required this.origineRetard,
     required this.voie,
+    required this.voieProgramme,
     required this.terminus,
     required this.etat,
     required this.minutesRestantes,
@@ -59,7 +60,8 @@ class LigneDepart {
   final DateTime estime;
   final int retard;
   final String origineRetard; // « cause (Carto Tchoo) », « Carto Tchoo », « Saisie manuelle » ou ''
-  final String voie;
+  final String voie; // voie retenue : saisie, sinon celle du programme
+  final String voieProgramme; // voie du programme Excel ('—' si vide)
   final String terminus;
   final EtatDepart etat;
   final int minutesRestantes;
@@ -121,9 +123,10 @@ List<LigneDepart> calculerDeparts({
     );
     final estime = prevu.add(Duration(minutes: retard));
     final annule = saisies.annules.contains(cle);
-    final voie =
-        saisies.voies[cle] ??
-        (texteCellule(d.voie).isEmpty ? '—' : texteCellule(d.voie));
+    final voieProgramme = texteCellule(d.voie).isEmpty
+        ? '—'
+        : texteCellule(d.voie);
+    final voie = saisies.voies[cle] ?? voieProgramme;
     final restant = estime.difference(maintenant).inSeconds / 60;
     EtatDepart etat;
     if (annule) {
@@ -147,6 +150,7 @@ List<LigneDepart> calculerDeparts({
         retard: annule ? 0 : retard,
         origineRetard: annule ? '' : origine,
         voie: voie,
+        voieProgramme: voieProgramme,
         terminus: terminus,
         etat: etat,
         minutesRestantes: restant.floor(),

@@ -2,6 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// « 1 alerte », « 3 alertes » : singulier pour 0 et 1, comme en français.
+String nombre(int n, String singulier, [String? pluriel]) =>
+    '$n ${n < 2 ? singulier : (pluriel ?? '${singulier}s')}';
+
 // Charte graphique 1.4.0 (maquettes validées) : mêmes couleurs que le PC
 // (CHARTE dans logi_convergences.py, vérifié par tests/test_charte.py).
 // Bleu nuit : bandeaux, panneaux de voie, bouton principal.
@@ -373,4 +377,52 @@ ThemeData themeLogiReims() {
     ),
     snackBarTheme: const SnackBarThemeData(backgroundColor: cBleuNuit),
   );
+}
+
+/// Bouton d'une voie (A à G) des fiches : bleu nuit pour la voie choisie.
+class BoutonVoie extends StatelessWidget {
+  const BoutonVoie(
+    this.voie, {
+    super.key,
+    required this.actuelle,
+    required this.onPressed,
+  });
+  final String voie;
+  final bool actuelle;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final forme = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    );
+    final texte = Text(
+      voie,
+      style: texteSignal(18, couleur: actuelle ? Colors.white : cEncre),
+    );
+    return SizedBox(
+      height: 44,
+      child: actuelle
+          ? FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: cBleuNuit,
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                shape: forme,
+              ),
+              onPressed: onPressed,
+              child: texte,
+            )
+          : OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                side: const BorderSide(color: cBordChamp),
+                shape: forme,
+              ),
+              onPressed: onPressed,
+              child: texte,
+            ),
+    );
+  }
 }
