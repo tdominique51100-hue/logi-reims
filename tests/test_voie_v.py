@@ -78,3 +78,14 @@ def test_feuille_reelle_et_pas_de_convergence_en_v():
     data = lc.workbook_schedule_full(RACINE / "mobile/test/donnees/programme_reutilisation.xlsx")
     assert [a["train"] for a in lc.voie_v_alerts(data["occupations"], {}, set())] == ["839653"]
     assert all(c["arrival"]["track"] != "V" for c in lc.find_conflicts(data["arrivals"], data["departures"], 60))
+
+
+# --- Fenêtres d'alarme : départ en haut, voie V au milieu, convergence en bas ---
+
+def test_trois_alarmes_sans_chevauchement():                       # Review Focus 4
+    for sw, sh in ((1920, 1040), (1366, 728), (2560, 1400)):
+        boites = {c: lc.alarm_popup_geometry(c, 0, 0, sw, sh) for c in ("departure", "voie_v", "convergence")}
+        haut, milieu, bas = boites["departure"], boites["voie_v"], boites["convergence"]
+        assert haut[3] + haut[1] <= milieu[3] and milieu[3] + milieu[1] <= bas[3]
+        assert bas[3] + bas[1] <= sh
+    assert set(lc.ALARM_COLORS) == {"departure", "convergence", "voie_v"}

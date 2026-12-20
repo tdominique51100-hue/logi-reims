@@ -879,6 +879,31 @@ def voie_v_due(alerts, schedule_date, now):
             if base + timedelta(minutes=a["alert_at"]) <= now <= base + timedelta(minutes=a["arrival"])]
 
 
+# Couleurs des fenêtres d'alarme (deux teintes qui alternent pour clignoter).
+ALARM_COLORS = {
+    "departure": ("#A71920", "#D12B32"),    # rouge
+    "convergence": ("#A53A16", "#C45120"),  # orange
+    "voie_v": ("#1D3F8C", "#2952A3"),       # bleu
+}
+
+
+def alarm_popup_geometry(category, left, top, screen_width, screen_height):
+    """Place d'une fenêtre d'alarme sur un écran : (largeur, hauteur, x, y).
+    Départ en haut, voie V au milieu, convergence en bas ; chaque fenêtre fait
+    au plus un tiers de la hauteur, pour que les trois tiennent ensemble sans
+    cacher le bouton d'acquittement d'une autre."""
+    width = min(760, max(320, screen_width - 32))
+    height = min(430, max(180, (screen_height - 48) // 3))
+    x = left + max(0, (screen_width - width) // 2)
+    if category == "departure":
+        y = top + 12
+    elif category == "voie_v":
+        y = top + (screen_height - height) // 2
+    else:
+        y = top + screen_height - height - 12
+    return width, height, x, y
+
+
 def _settings_path():
     base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "LogiReims"
     try:
@@ -1584,6 +1609,7 @@ class App(tk.Tk):
         self.conflicts = []
         self.occupations = []
         self.occupation_rows = []  # lignes du programme, avant les saisies du jour
+        self.programme_rows = []  # mêmes lignes, avant link_material (alertes voie V)
         self.track_zoom = 6  # pixels par minute dans l'onglet Occupation des voies
         self.alerted = set()
         self.departure_alerted = set()
@@ -2206,7 +2232,7 @@ class App(tk.Tk):
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
             ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait rouge pointillé). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
-            ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté; les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
+            ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté, les alertes Voie V (itinéraire à ouvrir à la main, 5 minutes avant chaque arrivée prévue sur la voie V, voie saisie à la main comprise) au milieu, les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
             ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
             (f"8. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
@@ -2545,7 +2571,7 @@ class App(tk.Tk):
             self.convergence_error = None
         except Exception as exc:
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
-            self.occupations, self.occupation_rows = [], []
+            self.occupations, self.occupation_rows, self.programme_rows = [], [], []
             self.convergence_error = str(exc)
         self.alerted.clear()
         self._analyze(skipped)
@@ -2701,16 +2727,14 @@ class App(tk.Tk):
                 self._play_alarm_sound()
             return
 
-        colors = ("#A53A16", "#C45120") if category == "convergence" else ("#A71920", "#D12B32")
+        colors = ALARM_COLORS.get(category, ALARM_COLORS["departure"])
         group = {"title": title, "messages": [message], "widgets": [], "colors": colors}
         self.alarmes_actives[category] = group
         monitors = monitor_work_areas(self)
         key_label = {"Return": "ENTRÉE", "space": "ESPACE", "Escape": "ÉCHAP"}.get(self.var_touche.get(), self.var_touche.get().upper())
         for left, top, screen_width, screen_height in monitors:
-            width = min(760, max(320, screen_width - 32))
-            height = min(430, max(180, (screen_height - 36) // 2))
-            x = left + max(0, (screen_width - width) // 2)
-            y = top + 12 if category == "departure" else top + screen_height - height - 12
+            width, height, x, y = alarm_popup_geometry(category, left, top, screen_width, screen_height)
+            body_size = 15 if height >= 400 else 13
             geometry = f"{width}x{height}{x:+d}{y:+d}"
             popup = tk.Toplevel(self)
             popup.title(title)
@@ -2721,10 +2745,11 @@ class App(tk.Tk):
             popup.protocol("WM_DELETE_WINDOW", lambda cat=category: self._close_alarm_popups(cat))
             header = tk.Label(popup, text=f"⚠  {title}", font=("Segoe UI", 20, "bold"), fg="white", bg=colors[0], pady=12)
             header.pack(fill="x")
-            body = tk.Label(popup, text=message, font=("Segoe UI", 15, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
-            body.pack(fill="both", expand=True)
+            body = tk.Label(popup, text=message, font=("Segoe UI", body_size, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
             acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=("Segoe UI", 12, "bold"), fg="#14253D", bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
-            acknowledge.pack(pady=(0, 14))
+            # Bouton placé avant le message : il reste visible même si le texte est long.
+            acknowledge.pack(side="bottom", pady=(0, 14))
+            body.pack(fill="both", expand=True)
             for key in {f"<{self.var_touche.get()}>", "<Return>", "<space>", "<Escape>"}:
                 popup.bind(key, lambda _event, cat=category: self._close_alarm_popups(cat))
             group["widgets"].append((popup, header, body))
@@ -3080,7 +3105,7 @@ class App(tk.Tk):
                 messagebox.showerror("Lecture du classeur impossible", str(exc))
                 return
             self.schedule_date, self.arrivals, self.departures, skipped = None, [], [], 0
-            self.occupations, self.occupation_rows = [], []
+            self.occupations, self.occupation_rows, self.programme_rows = [], [], []
             self.convergence_error = str(exc)
         else:
             self.convergence_error = None
@@ -3121,6 +3146,7 @@ class App(tk.Tk):
         self.schedule_date, self.arrivals, self.departures = data["date"], data["arrivals"], data["departures"]
         # Barres de matériel (réutilisation, mises en place, garage) : une fois
         # au chargement ; les saisies du jour sont appliquées ensuite.
+        self.programme_rows = data["occupations"]
         self.occupation_rows = link_material(data["occupations"])
         self.occupations = self._compute_occupations()
         return data["skipped"]
@@ -3174,6 +3200,8 @@ class App(tk.Tk):
             self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
 
     def _monitor(self):
+        if self.schedule_date == date.today():
+            self._monitor_voie_v(datetime.now())
         if self.schedule_date == date.today() and self.conflicts:
             now = datetime.now()
             for index, item in enumerate(self.conflicts):
@@ -3192,6 +3220,16 @@ class App(tk.Tk):
                         , "convergence"
                     )
         self.after(15000, self._monitor)
+
+    def _monitor_voie_v(self, now):
+        """Alarme « itinéraire manuel » : 5 minutes avant chaque arrivée prévue
+        sur la voie V (saisies du jour comprises), une seule fois par train."""
+        alerts = voie_v_alerts(self.programme_rows, self.track_changes, self.cancelled)
+        for alert in voie_v_due(alerts, self.schedule_date, now):
+            key = ("voie_v", alert["id"])
+            if key not in self.alerted:
+                self.alerted.add(key)
+                self._show_alert("ITINÉRAIRE MANUEL · VOIE V", voie_v_message(alert), "voie_v")
 
 
 def _webview_available():
