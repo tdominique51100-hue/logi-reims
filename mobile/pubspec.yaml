@@ -64,6 +64,29 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Police de signalétique de la charte 1.4.0 : Barlow et Barlow Semi
+  # Condensed (licence libre SIL OFL 1.1, texte joint dans assets/polices).
+  assets:
+    - assets/polices/OFL.txt
+  fonts:
+    - family: Barlow
+      fonts:
+        - asset: assets/polices/Barlow-Regular.ttf
+        - asset: assets/polices/Barlow-Medium.ttf
+          weight: 500
+        - asset: assets/polices/Barlow-SemiBold.ttf
+          weight: 600
+        - asset: assets/polices/Barlow-Bold.ttf
+          weight: 700
+    - family: BarlowSemiCondensed
+      fonts:
+        - asset: assets/polices/BarlowSemiCondensed-Medium.ttf
+          weight: 500
+        - asset: assets/polices/BarlowSemiCondensed-SemiBold.ttf
+          weight: 600
+        - asset: assets/polices/BarlowSemiCondensed-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

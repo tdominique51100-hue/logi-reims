@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -17,6 +18,12 @@ import 'logique/gare_en_direct.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // La police Barlow est sous licence libre OFL : on l'affiche dans
+  // « Licences » (Réglages), comme le demande la licence.
+  LicenseRegistry.addLicense(() async* {
+    final texte = await rootBundle.loadString('assets/polices/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Barlow'], texte);
+  });
   final etat = EtatAppli();
   runApp(AppliLogiReims(etat: etat));
   etat.demarrer();
@@ -31,18 +38,7 @@ class AppliLogiReims extends StatelessWidget {
     return MaterialApp(
       title: 'Logi Reims',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: cBleu,
-          surface: Colors.white,
-        ),
-        scaffoldBackgroundColor: cFond,
-        cardTheme: const CardThemeData(
-          elevation: 0.5,
-          surfaceTintColor: Colors.transparent,
-        ),
-        useMaterial3: true,
-      ),
+      theme: themeLogiReims(),
       home: Accueil(etat: etat),
     );
   }

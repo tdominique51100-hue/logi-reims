@@ -69,3 +69,19 @@ def test_couleurs_des_alarmes():
     assert lc.ALARM_COLORS["departure"][0] == lc.CHARTE["rouge_alerte"]
     assert lc.ALARM_COLORS["voie_v"][0] == lc.CHARTE["bleu_quai"]
     assert lc.ALARM_COLORS["convergence"][0] == lc.CHARTE["orange_retard"]
+
+
+# Nom de chaque couleur de la charte dans l'appli Android (mobile/lib/ecrans/commun.dart).
+NOMS_TELEPHONE = {
+    "bleu_nuit": "cBleuNuit", "jaune_signal": "cJauneSignal", "bleu_quai": "cBleuQuai",
+    "rouge_alerte": "cRougeAlerte", "orange_retard": "cOrangeRetard", "gris_annule": "cGrisAnnule",
+    "sarcelle": "cSarcelle", "violet": "cViolet", "vert_source": "cVertSource",
+    "fond": "cFond", "encre": "cEncre", "encre_douce": "cEncreDouce",
+}
+
+
+def test_charte_identique_sur_le_telephone():
+    import re
+    texte = (Path(__file__).resolve().parents[1] / "mobile" / "lib" / "ecrans" / "commun.dart").read_text(encoding="utf-8")
+    dart = {nom: "#" + valeur.upper() for nom, valeur in re.findall(r"const (c\w+) = Color\(0xFF([0-9A-Fa-f]{6})\);", texte)}
+    assert {cle: dart.get(nom) for cle, nom in NOMS_TELEPHONE.items()} == lc.CHARTE

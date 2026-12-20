@@ -2,15 +2,71 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const cMarine = Color(0xFF0F1E33);
-const cMarine2 = Color(0xFF1A2F4C);
-const cFond = Color(0xFFEEF2F7);
-const cTexte = Color(0xFF1E293B);
-const cGris = Color(0xFF64748B);
-const cBleu = Color(0xFF2563EB);
-const cVert = Color(0xFF15803D);
-const cOrange = Color(0xFFB45309);
-const cRouge = Color(0xFFB91C1C);
+// Charte graphique 1.4.0 (maquettes validées) : mêmes couleurs que le PC
+// (CHARTE dans logi_convergences.py, vérifié par tests/test_charte.py).
+// Bleu nuit : bandeaux, panneaux de voie, bouton principal.
+const cBleuNuit = Color(0xFF0B1F3A);
+// Jaune signal : l'heure et « maintenant », sur bleu nuit.
+const cJauneSignal = Color(0xFFFFC400);
+const cBleuQuai = Color(0xFF2952A3); // train présent sur sa voie
+const cRougeAlerte = Color(0xFFB0122C); // départ imminent, chevauchement
+const cOrangeRetard = Color(0xFF9A4D00); // retard, départ proche
+const cGrisAnnule = Color(0xFFE3E6EA); // train annulé (barré)
+const cSarcelle = Color(0xFF0F766E); // arrivée seule
+const cViolet = Color(0xFF6D28D9); // départ seul
+const cVertSource = Color(0xFF2FBF71); // source à jour (point de l'en-tête)
+const cFond = Color(0xFFF2F3F5); // fond de travail
+const cEncre = Color(0xFF13171F); // texte principal
+const cEncreDouce = Color(0xFF5F6672); // étiquettes et aides
+
+// Teintes dérivées (fonds clairs, bordures, textes sur fond clair).
+const cBord = Color(0xFFE2E5EA);
+const cBordChamp = Color(0xFFCDD2DA);
+const cFiletDoux = Color(0xFFEEF0F3);
+const cEtiquette = Color(0xFF4B5563);
+const cTexteBleu = Color(0xFF1F3B66);
+const cFondBleuClair = Color(0xFFEEF2F8);
+const cIndicateur = Color(0xFFE3E9F4);
+const cTexteSurNuit = Color(0xFFA9B6CB);
+const cSourcePartielle = Color(0xFFF5A524);
+const cSourceEnPanne = Color(0xFFF0525F);
+const cFondRouge = Color(0xFFFDECEE);
+const cBordRouge = Color(0xFFF3C3CB);
+const cTexteRouge = Color(0xFFA50E26);
+const cFondOrange = Color(0xFFFFE2BF);
+const cLigneOrange = Color(0xFFFFF5E8);
+const cBordOrange = Color(0xFFF6D9B5);
+const cTexteOrange = Color(0xFF7A3D00);
+const cHeureOrange = Color(0xFF8A4500);
+const cFondAnnule = Color(0xFFF7F8FA);
+const cTexteAnnule = Color(0xFF6B7280);
+const cVoieAnnulee = Color(0xFF8A919C);
+const cDejaPasse = Color(0xFFC9D4EA);
+
+// Anciens noms, gardés pour les écrans : ils prennent les couleurs de la charte.
+const cMarine = cBleuNuit;
+const cMarine2 = Color(0xFF24395B);
+const cTexte = cEncre;
+const cGris = cEncreDouce;
+const cBleu = cBleuQuai;
+const cVert = Color(0xFF15803D); // « concordant » : vert lisible sur blanc
+const cOrange = cOrangeRetard;
+const cRouge = cRougeAlerte;
+
+/// Police des heures, numéros et titres : chiffres de même largeur.
+const policeSignal = 'BarlowSemiCondensed';
+const chiffres = [FontFeature.tabularFigures()];
+TextStyle texteSignal(
+  double taille, {
+  Color couleur = cEncre,
+  FontWeight graisse = FontWeight.w600,
+}) => TextStyle(
+  fontFamily: policeSignal,
+  fontSize: taille,
+  fontWeight: graisse,
+  color: couleur,
+  fontFeatures: chiffres,
+);
 
 /// Pastille de couleur avec texte (voie, état, retard…).
 class Pastille extends StatelessWidget {
@@ -128,3 +184,94 @@ Future<void> ouvrirPage(BuildContext context, String url) async {
 
 String hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// Thème de l'appli : police Barlow, couleurs de la charte, cartes à bord fin.
+ThemeData themeLogiReims() {
+  final schema = ColorScheme.fromSeed(
+    seedColor: cBleuNuit,
+    primary: cBleuNuit,
+    onPrimary: Colors.white,
+    secondary: cBleuQuai,
+    error: cRougeAlerte,
+    surface: Colors.white,
+    onSurface: cEncre,
+  );
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: schema,
+    fontFamily: 'Barlow',
+    scaffoldBackgroundColor: cFond,
+    cardTheme: const CardThemeData(
+      elevation: 0,
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+        side: BorderSide(color: cBord),
+      ),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: cBleuNuit,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: cIndicateur,
+      elevation: 0,
+      height: 72,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (etats) => TextStyle(
+          fontSize: 12,
+          fontWeight: etats.contains(WidgetState.selected)
+              ? FontWeight.w600
+              : FontWeight.w500,
+          color: etats.contains(WidgetState.selected) ? cBleuNuit : cEtiquette,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (etats) => IconThemeData(
+          color: etats.contains(WidgetState.selected) ? cBleuNuit : cEtiquette,
+        ),
+      ),
+    ),
+    chipTheme: const ChipThemeData(
+      backgroundColor: Colors.white,
+      selectedColor: cBleuNuit,
+      side: BorderSide(color: cBordChamp),
+      shape: StadiumBorder(),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: cBleuNuit,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: cEncre,
+        side: const BorderSide(color: cBordChamp),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: cTexteBleu),
+    ),
+    dividerTheme: const DividerThemeData(color: cFiletDoux, space: 1),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      showDragHandle: true,
+      dragHandleColor: cBordChamp,
+    ),
+    snackBarTheme: const SnackBarThemeData(backgroundColor: cBleuNuit),
+  );
+}
