@@ -1,14 +1,11 @@
 LOGI REIMS — VERSION PORTABLE SSO NAVIGATEUR
 
-NOTICE ILLUSTRÉE : ouvrez la notice PDF du même dossier (Notice_Logi_Reims.pdf ou Notice_Logi_Reims_TrainTracker.pdf) pour le mode d'emploi complet, avec captures d'écran.
+NOTICE ILLUSTRÉE : ouvrez la notice PDF du même dossier (Notice_Logi_Reims.pdf) pour le mode d'emploi complet, avec captures d'écran.
 
-DEUX VERSIONS
+UNE SEULE VERSION PC
 - Logi_Reims_Complet_Portable.exe : retards publics et comparaison avec Carto Tchoo (carto.tchoo.net).
-- Logi_Reims_TrainTracker_Portable.exe : les mêmes fonctions avec TrainTracker24 (www.traintracker24.com).
-  TrainTracker24 signale aussi les trains supprimés (constat « Supprimé ») mais ne donne pas la cause des retards.
-  Un double-clic sur un train de la comparaison ouvre sa page, par exemple https://www.traintracker24.com/?train=839277&op=sncf
-Les deux versions partagent les mêmes réglages et saisies (profil Windows) : n'en lancez qu'une à la fois.
-Sur un poste d'entreprise filtré, l'adresse à faire autoriser est www.traintracker24.com pour la version TrainTracker24.
+- Depuis la version 1.4.0, il n'y a plus de version TrainTracker24 : ce site interdit désormais l'accès automatisé.
+  Si vous l'utilisiez, remplacez-la par Logi_Reims_Complet_Portable.exe ; vos réglages et saisies (profil Windows) sont gardés.
 
 DÉMARRAGE
 1. Lancez Logi_Reims_Complet_Portable.exe et ouvrez le programme Excel du jour.
