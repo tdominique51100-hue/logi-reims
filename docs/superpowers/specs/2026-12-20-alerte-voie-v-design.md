@@ -1,4 +1,7 @@
-# Version 1.4.0 (avec la refonte graphique) : alerte voie V et vraie cause du retard
+# Version 1.4.0 (avec la refonte graphique) : alerte voie V, vraie cause du retard, fin de la version TrainTracker24, nouveau tuto PDF
+
+Les deux dernières parties (« Fin de la version TrainTracker24 » et
+« Nouveau tuto PDF ») sont en bas du document.
 
 ## Pourquoi
 
@@ -74,3 +77,64 @@ décalage de l'alerte par les retards.
 - Téléphone : les mêmes cas, et la même liste d'alertes que le PC sur la
   feuille d'essai.
 - Cause du retard : tests sur le texte d'origine, avec et sans cause.
+
+## Fin de la version TrainTracker24 (demandée par l'utilisateur)
+
+Pourquoi : TrainTracker24 a fermé son interface et interdit l'accès
+automatisé sans accord écrit (déjà constaté pour l'appli téléphone en 1.1.1).
+La version PC TrainTracker ne peut plus marcher. Il ne reste qu'une version
+PC : « Complet » (Carto Tchoo).
+
+- Plus d'EXE « Logi_Reims_TrainTracker_Portable.exe » ni de notice
+  TrainTracker dans la publication.
+- Le code TrainTracker24 est retiré du logiciel PC : lecture du site, choix de
+  la source, lanceur `logi_traintracker.py`, ses tests, la vérification réseau
+  de la fabrication, les outils de la notice TrainTracker. Le logiciel n'a plus
+  qu'une source en direct : Carto Tchoo.
+- Le constat « Supprimé » de la comparaison venait seulement de TrainTracker24
+  (Carto Tchoo ne publie pas les suppressions) : il disparaît. Les annulations
+  saisies à la main ne changent pas.
+- Le nom « Logi_Reims_Complet_Portable.exe » ne change pas : la vérification
+  des mises à jour des postes actuels trouve toujours le lien direct.
+- Postes qui ont la version TrainTracker 1.3.0 : elle annoncera la 1.4.0 ;
+  comme son fichier n'existe plus, le bouton ouvre la page de la publication
+  (comportement actuel, déjà testé). Les notes de version disent de prendre
+  « Logi_Reims_Complet_Portable.exe ». Les réglages sont gardés : les deux
+  versions utilisent le même dossier (`%LOCALAPPDATA%\LogiReims`).
+- LISEZ-MOI, README, aide du logiciel et notes de version ne parlent plus que
+  d'une version PC.
+
+Vérification : tests PC verts après le retrait ; un test vérifie que le
+fichier de mise à jour est celui de la version Complet ; la fabrication ne
+produit plus qu'un EXE ; la publication ne contient plus de fichier
+TrainTracker.
+
+## Nouveau tuto PDF (demandé par l'utilisateur)
+
+Constat sur le tuto actuel (`docs/Notice_Logi_Reims.pdf`, 27 pages, fait le
+2 décembre pour la première version) :
+- il ne montre ni l'onglet « Occupation des voies » (1.2.0), ni la
+  vérification des mises à jour (1.2.0), ni la réutilisation du matériel
+  (1.3.0), ni l'appli téléphone ;
+- avec la refonte 1.4.0, toutes ses captures seront fausses, et il ne parle
+  pas de l'alerte voie V ;
+- plusieurs pages sont à moitié vides et les captures sont petites.
+
+Décidé :
+- un seul tuto (celui de TrainTracker disparaît), refait entièrement à partir
+  de captures du logiciel 1.4.0 au nouveau look, avec la même démonstration
+  figée (2 décembre 2026, 8 h 30, programme et relevé Carto Tchoo d'essai) ;
+- même habillage que le logiciel (bleu nuit, jaune signal, mêmes polices) ;
+- toutes les fonctions de la 1.4.0 ;
+- fait en dernier, une fois la refonte codée.
+
+Proposé (à confirmer) :
+- plan : couverture ; « Logi Reims en une page » ; installer et mettre à
+  jour ; prise de poste pas à pas ; un chapitre par onglet (Départs,
+  Convergences, Occupation des voies, Comparaison Carto Tchoo) ; corriger un
+  train ; les trois alarmes (départ, convergence, voie V) ; réglages ;
+  dépannage ; raccourcis ; fiche mémo d'une page à imprimer ;
+- une grande capture annotée par page, un sujet par page, pas de page à
+  moitié vide ;
+- question ouverte : l'appli téléphone dans le même tuto (un chapitre) ou
+  dans un tuto à part.
