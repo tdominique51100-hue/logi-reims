@@ -255,8 +255,12 @@ class Programme {
   final List<LigneVoie> lignesVoies;
 }
 
+/// Ligne Excel réunie dans une barre d'occupation (voir lierMateriel) :
+/// sa clé de saisie, son rôle (« depart » ou « arrivee ») et son numéro.
+typedef Partie = ({String cle, String role, String train});
+
 /// Train sur une voie, tel qu'écrit dans le programme (une des deux heures
-/// peut manquer).
+/// peut manquer), ou barre d'occupation calculée par lierMateriel.
 class LigneVoie {
   const LigneVoie({
     required this.train,
@@ -277,6 +281,13 @@ class LigneVoie {
     this.heureReutilisation,
     this.voieReutilisation = '',
     this.colonnesReutilisation = false,
+    this.parties = const [],
+    this.placement = '',
+    this.texteMiseEnPlace = '',
+    this.estime = false,
+    this.groupeArrivee,
+    this.groupeDepart,
+    this.annulesPartiels = const [],
   }) : voieProgramme = voieProgramme ?? voie;
   final String train;
   final String voie; // voie retenue (celle du programme ou celle saisie)
@@ -306,12 +317,37 @@ class LigneVoie {
   /// La feuille a les colonnes « Evo Voie » ou « Réutilisation ».
   final bool colonnesReutilisation;
 
+  // Barre calculée par lierMateriel (mêmes champs que link_material du PC).
+  /// Lignes Excel réunies, départ d'abord (vide : la ligne elle-même).
+  final List<Partie> parties;
+  final String placement; // '', 'garage_in' (mise en place), 'garage_out'
+  final String texteMiseEnPlace; // « de GRIL », « vers 27B », « vers garage »
+  final bool estime; // durée estimée (manœuvre de garage sans heure)
+  /// Passage « train@heure » : deux barres du même passage (tête et queue,
+  /// matériels accrochés) ne sont pas en conflit.
+  final String? groupeArrivee;
+  final String? groupeDepart;
+
+  /// Lignes annulées d'une barre qui n'est pas annulée en entier.
+  final List<Partie> annulesPartiels;
+
+  /// Parties de la barre (la ligne elle-même si elle n'en réunit pas).
+  List<Partie> get partiesOuLigne =>
+      parties.isNotEmpty ? parties : [(cle: cle, role: 'depart', train: train)];
+
+  /// Clés des saisies de toutes les lignes Excel de la barre.
+  List<String> get cles => [
+    for (final p in partiesOuLigne)
+      if (p.cle.isNotEmpty) p.cle,
+  ];
+
   bool get voieModifiee => voie != voieProgramme;
 
   LigneVoie copier({
     required String voie,
     required bool annule,
     String? voieDemandee,
+    List<Partie> annulesPartiels = const [],
   }) => LigneVoie(
     train: train,
     voie: voie,
@@ -331,6 +367,13 @@ class LigneVoie {
     heureReutilisation: heureReutilisation,
     voieReutilisation: voieReutilisation,
     colonnesReutilisation: colonnesReutilisation,
+    parties: parties,
+    placement: placement,
+    texteMiseEnPlace: texteMiseEnPlace,
+    estime: estime,
+    groupeArrivee: groupeArrivee,
+    groupeDepart: groupeDepart,
+    annulesPartiels: annulesPartiels,
   );
 }
 

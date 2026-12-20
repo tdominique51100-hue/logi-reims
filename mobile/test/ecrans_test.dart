@@ -33,13 +33,20 @@ void main() {
     File('test/donnees/carto_tchoo_demo_2026-12-02.json').readAsStringSync(),
   ) as Map<String, dynamic>;
 
-  Future<(EtatAppli, AlarmesFausses)> preparer(WidgetTester tester) async {
+  Future<(EtatAppli, AlarmesFausses)> preparer(
+    WidgetTester tester, {
+    String fichier = 'programme_demo.xlsx',
+  }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
-      'programme_b64': base64Encode(xlsx),
-      'programme_nom': 'programme_demo.xlsx',
+      'programme_b64': base64Encode(
+        fichier == 'programme_demo.xlsx'
+            ? xlsx
+            : File('test/donnees/$fichier').readAsBytesSync(),
+      ),
+      'programme_nom': fichier,
     });
     final alarmes = AlarmesFausses();
     final etat = EtatAppli(
@@ -105,6 +112,35 @@ void main() {
     // Restent 839211, 839614, 839716 et 839725 (6 au programme).
     expect(find.text('52 trains · 4 ⚠ voie occupée'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('onglet Voies : barre de matériel réunissant deux lignes', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(
+      tester,
+      fichier: 'programme_reutilisation.xlsx',
+    );
+    Occupation occ(String train) =>
+        etat.occupations.firstWhere((o) => o.train == train);
+    final barre = occ('839608 → 839256');
+    final (depart, arrivee) = (barre.ligne.cles[0], barre.ligne.cles[1]);
+    // Le changement de voie vaut pour les deux lignes Excel de la barre.
+    etat.changerVoieTrain(barre.ligne, 'D');
+    expect(etat.saisies.voies, {depart: 'D', arrivee: 'D'});
+    expect(occ('839608 → 839256').voie, 'D');
+    etat.changerVoieTrain(occ('839608 → 839256').ligne, 'F');
+    expect(etat.saisies.voies, isEmpty);
+    // Départ seul annulé (onglet Départs) : la barre reste, le détail le dit.
+    etat.basculerAnnulation(depart);
+    expect(occ('839608 → 839256').annule, isFalse);
+    expect(occ('839608 → 839256').detail, contains('départ 839256 annulé'));
+    // Annuler depuis l'onglet Voies annule toute la barre, puis la rétablit.
+    etat.basculerAnnulationTrain(occ('839608 → 839256').ligne);
+    expect(etat.saisies.annules, {depart, arrivee});
+    expect(occ('839608 → 839256').annule, isTrue);
+    etat.basculerAnnulationTrain(occ('839608 → 839256').ligne);
+    expect(etat.saisies.annules, isEmpty);
   });
 
   testWidgets('alarme en plein écran et bouton ACQUITTER', (tester) async {

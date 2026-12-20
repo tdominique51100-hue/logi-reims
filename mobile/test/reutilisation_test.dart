@@ -1,10 +1,14 @@
 // Occupation des voies avec réutilisation du matériel et mises en place
 // (colonnes Evo Voie, Matériel, Réutilisation et Divers ; version 1.3.0) :
 // mêmes résultats que le logiciel Windows (tests/test_reutilisation.py).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logi_reims/logique/departs.dart';
 import 'package:logi_reims/logique/programme.dart';
+import 'package:logi_reims/logique/reutilisation.dart';
+import 'package:logi_reims/logique/voies.dart';
 
 Programme _lire(String nom) =>
     lireProgramme(File('test/donnees/$nom').readAsBytesSync());
@@ -96,5 +100,103 @@ void main() {
     expect(parseVoieQuelconque('V'), 'V');
     expect(parseVoieQuelconque('A '), 'A');
     expect(parseVoieQuelconque('voie 12'), isNull);
+  });
+
+  group('barres de matériel identiques au PC', () {
+    final attendu = jsonDecode(
+      File('test/donnees/occupation_reutilisation_attendue.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final lignes = lierMateriel(
+      _lire('programme_reutilisation.xlsx').lignesVoies,
+    );
+
+    void comparer(List<Occupation> occ, List<dynamic> attendues) {
+      expect(occ.map((o) => o.train).toList(), [
+        for (final a in attendues) (a as Map)['train'],
+      ]);
+      for (var i = 0; i < occ.length; i++) {
+        final a = attendues[i] as Map<String, dynamic>;
+        final o = occ[i];
+        expect(
+          [
+            o.train,
+            o.voie,
+            o.debut,
+            o.fin,
+            o.type.name,
+            o.ligne.placement,
+            o.ligne.estime,
+            o.conflit,
+            o.conflitsAvec,
+            o.annule,
+            etiquette(o),
+            o.detail,
+            o.ligne.cles,
+          ],
+          [
+            a['train'],
+            a['track'],
+            (a['start'] as num).toDouble(),
+            (a['end'] as num).toDouble(),
+            a['kind'],
+            a['placement'],
+            a['estimated'],
+            a['conflict'],
+            a['conflicts_with'],
+            a['cancelled'],
+            a['label'],
+            a['text'],
+            a['keys'],
+          ],
+          reason: 'occupation ${o.train}',
+        );
+      }
+    }
+
+    test('sans saisies', () {
+      final occ = occupationsVoies(appliquerSaisies(lignes, Saisies()));
+      comparer(occ, attendu['sans_saisies'] as List<dynamic>);
+      expect(lignesDuTableau(occ), attendu['lignes']);
+    });
+
+    test('avec les saisies du jour (voie, annulations partielles)', () {
+      final s = attendu['saisies'] as Map<String, dynamic>;
+      final saisies = Saisies(
+        voies: {
+          for (final e in (s['voies'] as Map).entries) '${e.key}': '${e.value}',
+        },
+        annules: {for (final c in s['annules'] as List) '$c'},
+      );
+      comparer(
+        occupationsVoies(appliquerSaisies(lignes, saisies)),
+        attendu['avec_saisies'] as List<dynamic>,
+      );
+    });
+
+    test('lierMateriel ne change rien au programme de démonstration', () {
+      final brutes = _lire('programme_demo.xlsx').lignesVoies;
+      final avant = occupationsVoies(brutes);
+      final apres = occupationsVoies(lierMateriel(brutes));
+      expect(
+        [for (final o in apres) (o.train, o.voie, o.debut, o.fin, o.conflit)],
+        [for (final o in avant) (o.train, o.voie, o.debut, o.fin, o.conflit)],
+      );
+      expect(lignesDuTableau(apres), ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    });
+
+    test('lierMateriel est idempotent', () {
+      final deux = lierMateriel(lignes);
+      expect(
+        [
+          for (final l in deux)
+            (l.train, l.arrivee, l.depart, l.cles.join('|')),
+        ],
+        [
+          for (final l in lignes)
+            (l.train, l.arrivee, l.depart, l.cles.join('|')),
+        ],
+      );
+    });
   });
 }

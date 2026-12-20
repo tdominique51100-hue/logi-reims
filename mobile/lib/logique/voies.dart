@@ -2,6 +2,7 @@
 // son départ (même calcul que l'onglet « Occupation des voies » sur Windows).
 import 'departs.dart';
 import 'programme.dart';
+import 'reutilisation.dart';
 
 enum TypeOccupation {
   sejour, // arrivée et départ : la voie est occupée entre les deux
@@ -51,6 +52,9 @@ class Occupation {
       ligne.terminus,
     ].where((t) => t.isNotEmpty).join(' → ');
     if (trajet.isNotEmpty) buffer.write(' · $trajet');
+    for (final d in _detailsMateriel()) {
+      buffer.write(' · $d');
+    }
     if (ligne.voieModifiee) {
       buffer.write(' · voie modifiée (programme : ${ligne.voieProgramme})');
     }
@@ -68,25 +72,110 @@ class Occupation {
     }
     return buffer.toString();
   }
+
+  /// Mentions venant des colonnes Evo Voie, Réutilisation, Matériel et Divers
+  /// (vide pour un programme sans ces colonnes) ; mêmes textes que le PC.
+  List<String> _detailsMateriel() {
+    final l = ligne, ou = l.texteMiseEnPlace, d = <String>[];
+    if (l.placement == 'garage_in') {
+      if (l.estime) {
+        d.add(
+          'mise en place $ou (estimation : $dureeGarageParDefaut min avant '
+          'le départ)',
+        );
+      } else if (l.trainReutilisation.isNotEmpty) {
+        d.add(
+          'mise en place $ou (${l.trainReutilisation} à quai à '
+          '${clockText(debut)})',
+        );
+      } else {
+        d.add('mise en place $ou (à quai à ${clockText(debut)})');
+      }
+    } else if (l.placement == 'garage_out') {
+      if (l.estime) {
+        d.add(
+          'part au garage (estimation : $dureeGarageParDefaut min après '
+          "l'arrivée)",
+        );
+      } else if (l.trainReutilisation.isNotEmpty) {
+        d.add('part au garage en ${l.trainReutilisation} à ${clockText(fin)}');
+      } else {
+        d.add('part au garage à ${clockText(fin)}');
+      }
+    }
+    if (l.voieReutilisation.isNotEmpty &&
+        l.voieReutilisation != l.voieProgramme) {
+      d.add('réutilisation sur la voie ${l.voieReutilisation}');
+    }
+    if (l.materiel.isNotEmpty) d.add('matériel ${l.materiel}');
+    if (l.divers.isNotEmpty) d.add(l.divers);
+    for (final p in l.annulesPartiels) {
+      d.add(
+        p.role == 'depart'
+            ? 'départ ${p.train} annulé'
+            : 'arrivée ${p.train} annulée',
+      );
+    }
+    return d;
+  }
 }
 
 /// Applique aux lignes du programme les saisies manuelles du jour (les mêmes
 /// que l'onglet Départs) : voie modifiée et train annulé. Même règle que
 /// `apply_track_entries` du logiciel Windows : une voie saisie hors A–G est
-/// signalée mais le train reste sur sa voie du programme.
+/// signalée mais le train reste sur sa voie du programme. Une barre qui
+/// réunit deux lignes Excel (voir lierMateriel) prend la première voie saisie
+/// en suivant ses parties (le départ d'abord) ; elle n'est annulée que si
+/// toutes ses lignes le sont, sinon les lignes annulées sont précisées.
 List<LigneVoie> appliquerSaisies(List<LigneVoie> lignes, Saisies saisies) => [
   for (final l in lignes)
     () {
       final prevue = l.voieProgramme;
-      final voulue = (saisies.voies[l.cle] ?? '').trim();
-      final annule = saisies.annules.contains(l.cle);
-      if (voulue.isEmpty) return l.copier(voie: prevue, annule: annule);
+      final parties = l.partiesOuLigne;
+      final annule = parties.every((p) => saisies.annules.contains(p.cle));
+      final partiels = annule
+          ? const <Partie>[]
+          : [
+              for (final p in parties)
+                if (saisies.annules.contains(p.cle)) p,
+            ];
+      final voulue = parties
+          .map((p) => (saisies.voies[p.cle] ?? '').trim())
+          .firstWhere((v) => v.isNotEmpty, orElse: () => '');
+      if (voulue.isEmpty) {
+        return l.copier(
+          voie: prevue,
+          annule: annule,
+          annulesPartiels: partiels,
+        );
+      }
       final voie = parseTrack(voulue);
       if (voie == null || !voies.contains(voie)) {
-        return l.copier(voie: prevue, annule: annule, voieDemandee: voulue);
+        return l.copier(
+          voie: prevue,
+          annule: annule,
+          voieDemandee: voulue,
+          annulesPartiels: partiels,
+        );
       }
-      return l.copier(voie: voie, annule: annule);
+      return l.copier(voie: voie, annule: annule, annulesPartiels: partiels);
     }(),
+];
+
+/// Deux barres qui ont la même arrivée (tête et queue d'un même train) ou le
+/// même départ (matériels accrochés ensemble) ne sont pas en conflit.
+bool _memeTrain(Occupation a, Occupation b) {
+  final ga = a.ligne.groupeArrivee, gd = a.ligne.groupeDepart;
+  return (ga != null && ga == b.ligne.groupeArrivee) ||
+      (gd != null && gd == b.ligne.groupeDepart);
+}
+
+/// Lignes du tableau d'occupation : A à G, puis les autres voies trouvées
+/// (ex. « V »), par ordre alphabétique.
+List<String> lignesDuTableau(List<Occupation> occupations) => [
+  ...(voies.toList()..sort()),
+  ...(occupations.map((o) => o.voie).toSet().difference(voies).toList()
+    ..sort()),
 ];
 
 /// Calcule les occupations, triées par voie puis par heure de début, et
@@ -126,6 +215,7 @@ List<Occupation> occupationsVoies(List<LigneVoie> lignes) {
       final b = resultat[j];
       if (b.voie != a.voie) break;
       if (a.annule || b.annule) continue; // un train annulé libère la voie
+      if (_memeTrain(a, b)) continue; // parties d'un même train
       if (a.debut < b.fin && b.debut < a.fin) {
         a.conflit = b.conflit = true;
         a.conflitsAvec.add(b.train);
@@ -151,7 +241,14 @@ class Placement {
 /// Texte affiché à côté d'un repère ou dans une barre (« ⇄ » : voie
 /// modifiée à la main).
 String etiquette(Occupation o) {
-  final train = o.ligne.voieModifiee ? '⇄ ${o.train}' : o.train;
+  final marque = o.ligne.voieModifiee ? '⇄ ' : '';
+  if (o.ligne.placement == 'garage_in') {
+    return '$marque${o.ligne.texteMiseEnPlace} ▸ ${o.train}';
+  }
+  if (o.ligne.placement == 'garage_out') {
+    return '$marque${o.train} ▸ ${o.ligne.texteMiseEnPlace}';
+  }
+  final train = '$marque${o.train}';
   return switch (o.type) {
     TypeOccupation.arrivee => '$train ▸',
     TypeOccupation.depart => '▸ $train',

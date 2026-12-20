@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'logique/departs.dart';
 import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
+import 'logique/reutilisation.dart';
 import 'logique/gare_en_direct.dart';
 import 'logique/voies.dart';
 import 'services/alarmes.dart';
@@ -224,13 +225,35 @@ class EtatAppli extends ChangeNotifier {
     _recalculer();
   }
 
-  /// Change la voie d'un train depuis l'onglet Voies (vaut pour son arrivée
-  /// et son départ). Revenir à la voie du programme efface la saisie.
-  void changerVoieTrain(LigneVoie ligne, String voie) =>
-      modifierDepart(ligne.cle, voie: voie == ligne.voieProgramme ? '' : voie);
+  /// Change la voie d'un train depuis l'onglet Voies : la saisie vaut pour
+  /// toutes les lignes Excel de la barre (arrivée et départ du même matériel).
+  /// Revenir à la voie du programme efface la saisie.
+  void changerVoieTrain(LigneVoie ligne, String voie) {
+    for (final cle in ligne.cles) {
+      if (voie == ligne.voieProgramme) {
+        saisies.voies.remove(cle);
+      } else {
+        saisies.voies[cle] = voie.trim().toUpperCase();
+      }
+    }
+    _enregistrerSaisies();
+    _recalculer();
+  }
 
   void basculerAnnulation(String cle) {
     if (!saisies.annules.remove(cle)) saisies.annules.add(cle);
+    _enregistrerSaisies();
+    _recalculer();
+  }
+
+  /// Annule depuis l'onglet Voies toutes les lignes Excel d'une barre, ou les
+  /// rétablit toutes si elle est déjà annulée.
+  void basculerAnnulationTrain(LigneVoie ligne) {
+    if (ligne.annule) {
+      saisies.annules.removeAll(ligne.cles);
+    } else {
+      saisies.annules.addAll(ligne.cles);
+    }
     _enregistrerSaisies();
     _recalculer();
   }
@@ -379,7 +402,11 @@ class EtatAppli extends ChangeNotifier {
         maintenant: now,
       );
       convergences = trouverConvergences(p.arrivees, p.departs, ecartMax);
-      occupations = occupationsVoies(appliquerSaisies(p.lignesVoies, saisies));
+      // Barres de matériel (réutilisation, mises en place, garage), puis
+      // saisies du jour : même chaîne que le logiciel Windows.
+      occupations = occupationsVoies(
+        appliquerSaisies(lierMateriel(p.lignesVoies), saisies),
+      );
     } else {
       departs = const [];
       convergences = const [];
