@@ -818,6 +818,67 @@ def find_conflicts(arrivals, departures, max_gap):
     return conflicts
 
 
+# Voie V : l'itinéraire d'arrivée s'ouvre à la main. Pas de convergence sur
+# cette voie (find_conflicts ne voit que les voies A à G), mais une alarme
+# 5 minutes avant chaque arrivée prévue (spec du 20/12/2026, version 1.4.0).
+MANUAL_TRACK = "V"
+
+
+def voie_v_alerts(rows, track_changes, cancelled):
+    """Alertes « itinéraire manuel » des arrivées sur la voie V.
+
+    « rows » : lignes du programme telles que workbook_schedule_full les lit
+    (« occupations », avant link_material). Une ligne compte si elle a une
+    heure d'arrivée et si sa voie retenue est V : la voie saisie à la main
+    (« track_changes », clé → voie, lue comme parse_any_track) si elle se lit,
+    sinon celle du programme ; une ligne annulée (« cancelled ») ne compte pas.
+    Les lignes d'un même train à la même heure (tête et queue) ne donnent
+    qu'une alerte, avec leurs réutilisations et leurs clés réunies.
+    Renvoie une liste triée par heure d'arrivée puis par train.
+    """
+    alerts = {}
+    for row in rows:
+        arrival = row.get("arrival")
+        if arrival is None or row.get("key") in cancelled:
+            continue
+        wanted = str(track_changes.get(row.get("key")) or "").strip()
+        track = (parse_any_track(wanted) if wanted else None) or row.get("track")
+        if track != MANUAL_TRACK:
+            continue
+        alert = alerts.setdefault((row["train"], arrival), {
+            "id": f"voie_v:{row['train']}:{arrival}", "train": row["train"], "arrival": arrival,
+            "alert_at": arrival - ALERT_LEAD_MINUTES, "clock": clock_text(arrival),
+            "origin": str(row.get("origin") or "").strip(), "reuses": [], "keys": []})
+        if row.get("reuse_train"):
+            alert["reuses"].append({"train": row["reuse_train"], "time": row.get("reuse_time")})
+        alert["keys"].append(row.get("key"))
+    return sorted(alerts.values(), key=lambda a: (a["arrival"], a["train"]))
+
+
+def voie_v_message(alert):
+    """Texte de l'alarme voie V (le même sur le téléphone, voir texteVoieV)."""
+    first = f"Train {alert['train']} arrive voie V à {alert['clock']}"
+    if alert["origin"]:
+        first += f" · provenance {alert['origin']}"
+    lines = [first]
+    reuses = [r["train"] + (f" à {clock_text(r['time'])}" if r["time"] is not None else "") for r in alert["reuses"]]
+    if reuses:
+        lines.append("Réutilisation : " + " · ".join(reuses))
+    lines.append("Ouvrir l'itinéraire manuellement vers la voie V. Alerte basée sur le programme : "
+                 "vérifier l'IHM selon la consigne en vigueur.")
+    return "\n".join(lines)
+
+
+def voie_v_due(alerts, schedule_date, now):
+    """Alertes voie V dont la fenêtre (5 minutes avant l'arrivée prévue jusqu'à
+    l'arrivée, bornes comprises) contient « now », pour le jour du programme."""
+    if schedule_date is None:
+        return []
+    base = datetime.combine(schedule_date, time())
+    return [a for a in alerts
+            if base + timedelta(minutes=a["alert_at"]) <= now <= base + timedelta(minutes=a["arrival"])]
+
+
 def _settings_path():
     base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "LogiReims"
     try:
