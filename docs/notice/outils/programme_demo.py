@@ -48,6 +48,11 @@ by["839257"][3] = "F"                      # convergence : arrivée Laon voie F 
 by["839914"][3] = "E"                      # … départ Épernay voie E à 08:49
 by["839653"][3] = "B"                      # arrivée Champagne TGV voie B …
 by["839610"][3] = "C"
+# Un seul chevauchement dans la démonstration (voie E, ci-dessous) : ces
+# arrivées vont sur une voie libre.
+by["839211"][3] = "F"
+by["839612"][3] = "C"
+by["839614"][3] = "C"
 # Trains de début de matinée (déjà passés à l'heure de la démonstration)
 rows += [["839908", time(6, 36), time(6, 49), "E", "Épernay", "Épernay"],
          ["839701", None, time(7, 30), "D", "", "Sedan"],

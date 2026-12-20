@@ -34,6 +34,7 @@ def test_programme_demo_illustre_la_notice(tmp_path):
     assert estime["estimated"] and (estime["start"], estime["end"]) == (8 * 60 + 49, 8 * 60 + 59)
     # Chevauchement : 839915 arrive sur la voie E occupée par 839913 → 839918.
     assert barres["839915 ▸ vers GRIL"]["conflict"] and sejour["conflict"]
+    assert {o["track"] for o in barres.values() if o["conflict"]} == {"E"}
     # Voie V : réutilisation sur la voie V et alarme « itinéraire manuel ».
     assert barres["839610 → 839609"]["track"] == "V"
     alertes = lc.voie_v_alerts(programme["occupations"], {}, set())
