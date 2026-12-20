@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logi_reims/ecrans/commun.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/logique/programme.dart';
 
@@ -32,5 +33,12 @@ void main() {
         .where((t) => t.sens == 'Départ')
         .map((t) => t.train);
     expect(departs, containsAll(['839855', '720594', '839256']));
+  });
+
+  test('compteurs : singulier pour 0 et 1, pluriel au-delà', () {
+    expect(nombre(1, 'alerte'), '1 alerte');
+    expect(nombre(0, 'écart'), '0 écart');
+    expect(nombre(2, 'concordant'), '2 concordants');
+    expect(nombre(3, 'alerte'), '3 alertes');
   });
 }

@@ -2,6 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// « 1 alerte », « 3 alertes » : singulier pour 0 et 1, comme en français.
+String nombre(int n, String singulier, [String? pluriel]) =>
+    '$n ${n < 2 ? singulier : (pluriel ?? '${singulier}s')}';
+
 // Charte graphique 1.4.0 (maquettes validées) : mêmes couleurs que le PC
 // (CHARTE dans logi_convergences.py, vérifié par tests/test_charte.py).
 // Bleu nuit : bandeaux, panneaux de voie, bouton principal.

@@ -67,19 +67,19 @@ class _EcranComparaisonState extends State<EcranComparaison> {
                   children: [
                     Pastille(
                       avecProgramme
-                          ? '${compte(Niveau.ok)} concordants'
+                          ? nombre(compte(Niveau.ok), 'concordant')
                           : '— concordants',
                       couleur: cVert,
                     ),
                     Pastille(
                       avecProgramme
-                          ? '${compte(Niveau.avertissement)} écarts'
+                          ? nombre(compte(Niveau.avertissement), 'écart')
                           : '— écarts',
                       couleur: cOrangeRetard,
                     ),
                     Pastille(
                       avecProgramme
-                          ? '${compte(Niveau.alerte)} alertes'
+                          ? nombre(compte(Niveau.alerte), 'alerte')
                           : '— alertes',
                       couleur: cRougeAlerte,
                     ),
