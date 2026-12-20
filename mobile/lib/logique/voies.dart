@@ -30,47 +30,43 @@ class Occupation {
   double get duree => fin - debut;
 
   /// Phrase de détail (même texte que sur Windows).
-  String get detail {
-    final buffer = StringBuffer('Train $train · voie $voie · ');
+  String get detail => partiesDetail.join(' · ');
+
+  /// Morceaux de la phrase de détail (la fiche d'un train les affiche un par
+  /// ligne ; « matériel 1 · X76500 » reste d'un seul tenant).
+  List<String> get partiesDetail {
+    final d = <String>['Train $train', 'voie $voie'];
     switch (type) {
       case TypeOccupation.sejour:
-        buffer.write(
+        d.add(
           '${clockText(debut)} → ${clockText(fin % 1440)} '
           '(${duree.round()} min à quai)',
         );
       case TypeOccupation.arrivee:
-        buffer.write(
-          'arrivée à ${clockText(debut)} (pas de départ au programme)',
-        );
+        d.add('arrivée à ${clockText(debut)} (pas de départ au programme)');
       case TypeOccupation.depart:
-        buffer.write(
-          'départ à ${clockText(debut)} (pas d\'arrivée au programme)',
-        );
+        d.add('départ à ${clockText(debut)} (pas d\'arrivée au programme)');
     }
     final trajet = [
       ligne.origine,
       ligne.terminus,
     ].where((t) => t.isNotEmpty).join(' → ');
-    if (trajet.isNotEmpty) buffer.write(' · $trajet');
-    for (final d in _detailsMateriel()) {
-      buffer.write(' · $d');
-    }
+    if (trajet.isNotEmpty) d.add(trajet);
+    d.addAll(_detailsMateriel());
     if (ligne.voieModifiee) {
-      buffer.write(' · voie modifiée (programme : ${ligne.voieProgramme})');
+      d.add('voie modifiée (programme : ${ligne.voieProgramme})');
     }
     if (ligne.voieDemandee != null) {
-      buffer.write(
-        ' · voie saisie « ${ligne.voieDemandee} » hors voies A–G : '
+      d.add(
+        'voie saisie « ${ligne.voieDemandee} » hors voies A–G : '
         'dessiné sur la voie du programme',
       );
     }
-    if (ligne.annule) buffer.write(' · TRAIN ANNULÉ (voie libre)');
+    if (ligne.annule) d.add('TRAIN ANNULÉ (voie libre)');
     if (conflit) {
-      buffer.write(
-        ' · ⚠ voie occupée en même temps par ${conflitsAvec.join(', ')}',
-      );
+      d.add('⚠ voie occupée en même temps par ${conflitsAvec.join(', ')}');
     }
-    return buffer.toString();
+    return d;
   }
 
   /// Mentions venant des colonnes Evo Voie, Réutilisation, Matériel et Divers

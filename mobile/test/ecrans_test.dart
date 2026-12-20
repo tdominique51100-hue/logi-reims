@@ -143,6 +143,18 @@ void main() {
     expect(etat.saisies.annules, isEmpty);
   });
 
+  testWidgets('onglet Voies : feuille avec réutilisation et voie V', (
+    tester,
+  ) async {
+    await preparer(tester, fichier: 'programme_reutilisation.xlsx');
+    await tester.tap(find.text('Voies'));
+    await tester.pump();
+    expect(find.text('18 trains · aucun chevauchement'), findsOneWidget);
+    expect(find.text('V'), findsOneWidget); // ligne ajoutée après G
+    expect(find.text('Durée estimée (10 min)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('alarme en plein écran et bouton ACQUITTER', (tester) async {
     final (etat, alarmes) = await preparer(tester);
     etat.alarmesEnCours = [

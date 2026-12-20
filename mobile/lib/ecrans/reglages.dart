@@ -198,12 +198,18 @@ class _Aide extends StatelessWidget {
     ),
     (
       '4. Voies',
-      'Une ligne par voie (A à G), l\'heure de gauche à droite. Un train qui a une arrivée et un départ occupe '
-          'sa voie de l\'une à l\'autre (barre bleue) : c\'est l\'occupation théorique du programme. Un train qui n\'a '
-          'qu\'une arrivée ou qu\'un départ est marqué par un trait à son heure. En rouge : deux trains sur la même '
+      'Une ligne par voie (A à G, plus les autres voies du programme, ex. V), l\'heure de gauche à droite. Un train '
+          'qui a une arrivée et un départ occupe sa voie de l\'une à l\'autre (barre bleue) : c\'est l\'occupation '
+          'théorique du programme. Un train qui n\'a qu\'une arrivée ou qu\'un départ est marqué par un trait à son '
+          'heure. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP '
+          'et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 ») ; une mise en place depuis '
+          'un garage (« de GRIL », « de 27B »…) occupe la voie depuis l\'heure de la manœuvre (« de GRIL ▸ 839855 ») ; une '
+          'arrivée qui part au garage occupe la voie jusqu\'à l\'heure écrite, sinon 10 minutes (estimation, contour en '
+          'pointillés) ; la tête (T PASS) et la queue (Q SP) d\'un même train ne déclenchent pas d\'alerte entre elles ; '
+          'le matériel et la colonne Divers sont rappelés dans la fiche. En rouge : deux trains sur la même '
           'voie en même temps. Touchez un train pour son détail ; loupes pour zoomer, « Maintenant » pour l\'heure actuelle. '
           'Depuis la fiche d\'un train, choisissez une autre voie (A à G) ou annulez le train : le changement vaut pour '
-          'son arrivée et son départ, le train est redessiné sur sa nouvelle voie (repère ⇄) et les chevauchements sont '
+          'son arrivée et son départ (les deux lignes Excel d\'une barre « X → Y »), le train est redessiné sur sa nouvelle voie (repère ⇄) et les chevauchements sont '
           'recalculés. Un train annulé reste visible, barré en gris, et libère la voie. Ce sont les mêmes saisies que '
           'dans l\'onglet Départs (dans les deux sens), effacées au changement de jour.',
     ),

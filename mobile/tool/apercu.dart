@@ -3,6 +3,8 @@
 // et relevé Carto Tchoo de démonstration servis à côté de la page.
 // flutter build web -t tool/apercu.dart, puis copier programme_demo.xlsx et
 // carto_tchoo.json (test/donnees/carto_tchoo_demo_2026-12-02.json) dans build/web.
+// ?fichier=programme_reutilisation.xlsx : autre programme copié dans build/web
+// (ex. la feuille du 20 décembre 2026 avec Evo Voie et Réutilisation).
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,7 +21,8 @@ Future<void> main() async {
   final depart = DateTime.parse(params['heure'] ?? '2026-12-02T08:30:00');
   final lancement = DateTime.now();
   DateTime horloge() => depart.add(DateTime.now().difference(lancement));
-  final xlsx = await http.readBytes(Uri.base.resolve('programme_demo.xlsx'));
+  final fichier = params['fichier'] ?? 'programme_demo.xlsx';
+  final xlsx = await http.readBytes(Uri.base.resolve(fichier));
   final releve = jsonDecode(
     await http.read(Uri.base.resolve('carto_tchoo.json')),
   ) as Map<String, dynamic>;
@@ -27,8 +30,8 @@ Future<void> main() async {
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({
     'programme_b64': base64Encode(xlsx),
-    'programme_nom': 'programme_demo.xlsx',
-    'saisies_jour': '2026-12-2',
+    'programme_nom': fichier,
+    'saisies_jour': '${depart.year}-${depart.month}-${depart.day}',
     'saisies': jsonEncode({
       'retards': {'Programme:${params['ligne'] ?? '0'}:839719': 10},
       // ?voie=Programme:28:839612=A&annule=Programme:29:839721 : saisies

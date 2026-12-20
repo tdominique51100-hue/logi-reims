@@ -185,6 +185,19 @@ void main() {
       expect(lignesDuTableau(apres), ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
     });
 
+    test('fiche : le matériel « 1 · X76500 » reste sur une ligne', () {
+      final o = occupationsVoies(appliquerSaisies(lignes, Saisies()))
+          .firstWhere((o) => o.train == '839855');
+      expect(o.partiesDetail.skip(2).toList(), [
+        '07:33 → 07:38 (5 min à quai)',
+        'REIMS → CHAUMONT',
+        'mise en place de GRIL (GR9855 à quai à 07:33)',
+        'matériel 1 · B82505',
+        'de 839764 J-1',
+      ]);
+      expect(o.detail, o.partiesDetail.join(' · '));
+    });
+
     test('lierMateriel est idempotent', () {
       final deux = lierMateriel(lignes);
       expect(
