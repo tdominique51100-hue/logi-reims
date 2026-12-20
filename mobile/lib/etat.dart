@@ -430,19 +430,7 @@ class EtatAppli extends ChangeNotifier {
   List<TrainProgramme> _programmePourComparaison() {
     final p = programme;
     if (p == null || !programmeDuJour) return const [];
-    return [
-      for (final d in p.listeDeparts)
-        if (parseClock(d.heure) != null && normalizeTrain(d.train) != null)
-          TrainProgramme(
-            'Départ',
-            texteCellule(d.train),
-            parseClock(d.heure)!,
-            texteCellule(d.voie),
-            texteCellule(d.terminus),
-          ),
-      for (final a in p.arrivees)
-        TrainProgramme('Arrivée', a.train, a.minutes, a.voie, a.lieu),
-    ];
+    return programmePourComparaison(p);
   }
 
   bool _synchroEnCours = false;

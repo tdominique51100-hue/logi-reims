@@ -1294,6 +1294,27 @@ def reset_entries_for_new_day(settings, day):
     return had_entries
 
 
+def comparison_programme(departure_source, rows):
+    """Trains du programme Excel comparés à Carto Tchoo : tous les départs lus
+    (« departure_source ») et toutes les arrivées du programme (« rows », lignes
+    « occupations » de workbook_schedule_full), quelles que soient la voie (V
+    comprise) et la gare d'origine (même hors des zones de convergence).
+    Une seule arrivée par train et par heure (tête et queue d'un même train)."""
+    programme = []
+    for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in departure_source:
+        minutes = parse_clock(raw_time)
+        if minutes is None or not normalize_train(train_raw):
+            continue
+        programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
+    seen = set()
+    for row in rows:
+        if row.get("arrival") is None or (row["train"], row["arrival"]) in seen:
+            continue
+        seen.add((row["train"], row["arrival"]))
+        programme.append({"kind": "Arrivée", "train": row["train"], "minutes": row["arrival"], "track": row["track"], "endpoint": row.get("origin", "")})
+    return programme
+
+
 def compare_with_tchoo(programme, board, now_minutes, tolerance=1, programme_loaded=True):
     """Compare les trains du programme Excel avec ceux publiés par la source en
     direct (Carto Tchoo).
@@ -2021,10 +2042,13 @@ class App(tk.Tk):
         self.track_sign = tk.Canvas(strip, width=34, height=34, bg="#FAFBFC", highlightthickness=0)
         self.track_sign.pack(side="left", padx=(0, 14))
         self.track_info = tk.StringVar(value="Chargez un programme Excel pour afficher l’occupation des voies.")
-        tk.Label(strip, textvariable=self.track_info, bg="#FAFBFC", fg=C_TEXT, font=(UI_FONT_SEMI, 11),
-                 anchor="w", justify="left").pack(side="left", fill="x", expand=True)
+        # L'aide est placée d'abord (elle garde sa place) ; un détail long passe à la ligne.
         tk.Label(strip, text="Clic : détail · clic droit ou double-clic : changer de voie ou annuler · Ctrl + molette : zoom",
-                 bg="#FAFBFC", fg=C_MUTED, font=(UI_FONT, 9)).pack(side="right")
+                 bg="#FAFBFC", fg=C_MUTED, font=(UI_FONT, 9), wraplength=300, justify="right").pack(side="right", padx=(16, 0))
+        info = tk.Label(strip, textvariable=self.track_info, bg="#FAFBFC", fg=C_TEXT, font=(UI_FONT_SEMI, 11),
+                        anchor="w", justify="left")
+        info.pack(side="left", fill="x", expand=True)
+        info.bind("<Configure>", lambda event: info.configure(wraplength=max(200, event.width - 4)))
         scroll = ttk.Scrollbar(card, orient="horizontal")
         scroll.pack(side="bottom", fill="x", padx=(78, 6), pady=(2, 2))
         area = tk.Frame(card, bg=C_CARD)
@@ -3123,14 +3147,7 @@ class App(tk.Tk):
         programme = []
         if self.schedule_date and self.schedule_date != date.today():
             return programme
-        for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in self.departure_source:
-            minutes = parse_clock(raw_time)
-            if minutes is None or not normalize_train(train_raw):
-                continue
-            programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
-        for arrival in self.arrivals:
-            programme.append({"kind": "Arrivée", "train": arrival["train"], "minutes": arrival["minutes"], "track": arrival["track"], "endpoint": arrival["endpoint"]})
-        return programme
+        return comparison_programme(self.departure_source, self.programme_rows)
 
     def _update_comparison(self):
         if not self.tchoo_board:
