@@ -1508,6 +1508,14 @@ UI_FONT = "Segoe UI"
 UI_FONT_SEMI = "Segoe UI"
 
 
+def round_rect(canvas, x1, y1, x2, y2, r, **options):
+    """Rectangle à coins arrondis sur un Canvas (polygone lissé)."""
+    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    points = (x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
+              x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1)
+    return canvas.create_polygon(points, smooth=True, **options)
+
+
 def pick_ui_font(families):
     """Police principale de l'interface selon les polices installées."""
     return "Bahnschrift" if "Bahnschrift" in families else "Segoe UI"
@@ -1716,6 +1724,9 @@ class App(tk.Tk):
         style.configure("TNotebook", background=C_BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
         style.configure("TNotebook.Tab", background=C_BG, foreground=C_LABEL, padding=(18, 10), font=(f, 11), borderwidth=0)
         style.map("TNotebook.Tab", background=[("selected", C_BG), ("active", "#E8EBEF")], foreground=[("selected", C_NAVY)])
+        style.configure("Hidden.TNotebook", background=C_BG, borderwidth=0, tabmargins=0, padding=0,
+                        bordercolor=C_BG, lightcolor=C_BG, darkcolor=C_BG)
+        style.layout("Hidden.TNotebook.Tab", [])
 
     def _build_ui(self):
         menubar = tk.Menu(self)
@@ -1751,54 +1762,67 @@ class App(tk.Tk):
         menubar.add_cascade(label="Aide", menu=help_menu)
         self.configure(menu=menubar)
         self.bind_all("<F1>", lambda _event: self._open_user_manual())
-        header = tk.Frame(self, bg=C_NAVY, height=92)
+        # Bandeau bleu nuit : repère LR, nom, sources de données, heure en jaune.
+        header = tk.Frame(self, bg=C_NAVY, height=76)
         header.pack(fill="x")
         header.pack_propagate(False)
-        try:
-            self.header_icon = tk.PhotoImage(file=str(resource_path(Path("assets") / "logi_reims_icon.png"))).subsample(9, 9)
-            tk.Label(header, image=self.header_icon, bg=C_NAVY, borderwidth=0).pack(side="left", padx=(22, 14), pady=12)
-        except tk.TclError:
-            self.header_icon = None
+        mark = tk.Canvas(header, width=42, height=42, bg=C_NAVY, highlightthickness=0)
+        round_rect(mark, 0, 0, 42, 42, 6, fill=C_SIGNAL, outline="")
+        mark.create_text(21, 22, text="LR", fill=C_NAVY, font=(UI_FONT_SEMI, 14, "bold"))
+        mark.pack(side="left", padx=(28, 16))
         title_block = tk.Frame(header, bg=C_NAVY)
-        title_block.pack(side="left", padx=(0, 18), pady=14)
+        title_block.pack(side="left", padx=(0, 18))
         ttk.Label(title_block, text="LOGI REIMS", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(title_block, text=f"Départs · convergences · retards en direct (SNCF Live + {SRC_NAME})", style="Subtitle.TLabel").pack(anchor="w", pady=(2, 0))
+        ttk.Label(title_block, text="Gare de Reims · départs, convergences, occupation des voies",
+                  style="Subtitle.TLabel").pack(anchor="w")
 
-        # Horloge + voyants des sources de données, à droite du bandeau.
+        # Heure + sources de données, à droite du bandeau.
         clock_block = tk.Frame(header, bg=C_NAVY)
-        clock_block.pack(side="right", padx=(10, 24))
-        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT_SEMI, 24, "bold")).pack(anchor="e")
-        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg="#A9BCD6", font=(UI_FONT, 9)).pack(anchor="e")
+        clock_block.pack(side="right", padx=(0, 28))
+        tk.Frame(header, bg=C_NAVY_2, width=1, height=44).pack(side="right", padx=(0, 22))
+        tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg=C_SIGNAL, font=(UI_FONT_SEMI, 26),
+                 borderwidth=0, pady=0).pack(anchor="e")
+        tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9)).pack(anchor="e")
         pills = tk.Frame(header, bg=C_NAVY)
-        pills.pack(side="right", padx=8)
+        pills.pack(side="right", padx=(0, 4))
         self.pill_sncf = self._status_pill(pills, "SNCF Live")
-        self.pill_tchoo = self._status_pill(pills, f"{SRC_NAME}")
-        self.pill_excel = self._status_pill(pills, "Programme")
+        self.pill_tchoo = self._status_pill(pills, f"{SRC_NAME}", separator=True)
+        self.pill_excel = self._status_pill(pills, "Programme", separator=True)
 
-        content = ttk.Frame(self, style="Main.TFrame", padding=(18, 14, 18, 12))
+        content = ttk.Frame(self, style="Main.TFrame", padding=(24, 16, 24, 10))
         content.pack(fill="both", expand=True)
 
-        controls = ttk.Frame(content, style="Card.TFrame", padding=(14, 11))
-        controls.pack(fill="x", pady=(0, 12))
-        ttk.Button(controls, text="＋  Ouvrir le programme Excel", style="Primary.TButton", command=self.open_file).pack(side="left")
+        # Carte des commandes.
+        controls = ttk.Frame(content, style="Card.TFrame", padding=(11, 10))
+        controls.pack(fill="x", pady=(0, 10))
+        ttk.Button(controls, text="Ouvrir le programme Excel", style="Primary.TButton", command=self.open_file).pack(side="left")
         ttk.Label(controls, text="Écart maximal arrivée / départ", style="Field.TLabel").pack(side="left", padx=(20, 8))
-        ttk.Spinbox(controls, from_=0, to=60, width=5, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
-        ttk.Label(controls, text="min", style="Muted.TLabel").pack(side="left", padx=(5, 14))
+        ttk.Spinbox(controls, from_=0, to=60, width=4, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
+        ttk.Label(controls, text="min", style="Field.TLabel").pack(side="left", padx=(6, 14))
         ttk.Button(controls, text="Actualiser", style="Secondary.TButton", command=self.reanalyze).pack(side="left")
-        ttk.Button(controls, text=f"🗺  Carte {SRC_NAME}", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
-        self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Muted.TLabel")
-        self.file_label.pack(side="left", padx=(18, 4), fill="x", expand=True)
+        ttk.Button(controls, text=f"Carte {SRC_NAME}", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
+        tk.Frame(controls, bg=C_BORDER, width=1, height=28).pack(side="left", padx=(16, 0))
+        self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Field.TLabel")
+        self.file_label.pack(side="left", padx=(12, 4), fill="x", expand=True)
 
-        notebook = ttk.Notebook(content)
+        # Onglets soulignés : barre dessinée au-dessus d'un Notebook sans onglets visibles.
+        tab_bar = tk.Frame(content, bg=C_BG)
+        tab_bar.pack(fill="x")
+        tk.Frame(content, bg="#DCE0E6", height=1).pack(fill="x")
+        notebook = ttk.Notebook(content, style="Hidden.TNotebook")
         notebook.pack(fill="both", expand=True)
+        self.notebook = notebook
         convergence_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         tracks_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
-        notebook.add(departure_tab, text="  🚆  Départs en direct  ")
-        notebook.add(convergence_tab, text="  ⇄  Convergences  ")
-        notebook.add(tracks_tab, text="  🛤  Occupation des voies  ")
-        notebook.add(compare_tab, text=f"  🗺  Comparaison {SRC_NAME}  ")
+        self.tab_buttons = []
+        for frame, text in ((departure_tab, "Départs en direct"), (convergence_tab, "Convergences"),
+                            (tracks_tab, "Occupation des voies"), (compare_tab, f"Comparaison {SRC_NAME}")):
+            notebook.add(frame, text=text)
+            self.tab_buttons.append(self._tab_button(tab_bar, text, len(self.tab_buttons)))
+        notebook.bind("<<NotebookTabChanged>>", lambda _e: self._refresh_tab_bar())
+        self._refresh_tab_bar()
         self._build_convergence_tab(convergence_tab)
         self._build_departures_tab(departure_tab)
         self._build_tracks_tab(tracks_tab)
@@ -1808,22 +1832,54 @@ class App(tk.Tk):
         self._set_pill(self.pill_tchoo, "idle", "en attente")
 
     # -- Bandeau : voyants et horloge ---------------------------------------
-    def _status_pill(self, parent, label):
-        pill = tk.Frame(parent, bg=C_NAVY_2, padx=10, pady=5)
-        pill.pack(side="left", padx=4)
-        dot = tk.Label(pill, text="●", bg=C_NAVY_2, fg=C_GREY, font=(UI_FONT, 10))
-        dot.pack(side="left")
-        text = tk.Label(pill, text=label, bg=C_NAVY_2, fg="#E2E8F0", font=(UI_FONT, 9, "bold"))
-        text.pack(side="left", padx=(4, 0))
-        detail = tk.Label(pill, text="", bg=C_NAVY_2, fg="#94A3B8", font=(UI_FONT, 8))
-        detail.pack(side="left", padx=(6, 0))
+    def _status_pill(self, parent, label, separator=False):
+        if separator:
+            tk.Frame(parent, bg=C_NAVY_2, width=1, height=22).pack(side="left")
+        pill = tk.Frame(parent, bg=C_NAVY, padx=16)
+        pill.pack(side="left")
+        dot = tk.Canvas(pill, width=9, height=9, bg=C_NAVY, highlightthickness=0)
+        dot.create_oval(0, 0, 8, 8, fill=C_SOURCE["idle"], outline="", tags=("dot",))
+        dot.pack(side="left", pady=(2, 0))
+        tk.Label(pill, text=label, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT, 10, "bold")).pack(side="left", padx=(7, 0))
+        detail = tk.Label(pill, text="", bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9))
+        detail.pack(side="left", padx=(7, 0))
         return dot, detail
 
     def _set_pill(self, pill, state, detail=""):
         dot, label = pill
-        colors = {"ok": "#22C55E", "warn": "#F59E0B", "error": "#EF4444", "idle": C_GREY}
-        dot.configure(fg=colors.get(state, C_GREY))
+        dot.itemconfigure("dot", fill=C_SOURCE.get(state, C_SOURCE["idle"]))
         label.configure(text=detail)
+
+    def _tab_button(self, bar, text, index):
+        """Onglet de la barre soulignée (texte + trait de 3 px quand il est choisi)."""
+        cell = tk.Frame(bar, bg=C_BG, cursor="hand2")
+        cell.pack(side="left", padx=(0, 2))
+        label = tk.Label(cell, text=text, bg=C_BG, fg=C_LABEL, font=(UI_FONT, 11), padx=18, pady=11, cursor="hand2")
+        label.pack()
+        line = tk.Frame(cell, bg=C_BG, height=3)
+        line.pack(fill="x")
+        for widget in (cell, label):
+            widget.bind("<Button-1>", lambda _e, i=index: self.select_tab(i))
+            widget.bind("<Enter>", lambda _e, w=label, i=index: w.configure(fg=C_NAVY) if i != self._current_tab() else None)
+            widget.bind("<Leave>", lambda _e: self._refresh_tab_bar())
+        return label, line
+
+    def _current_tab(self):
+        try:
+            return self.notebook.index(self.notebook.select())
+        except (tk.TclError, AttributeError):
+            return 0
+
+    def select_tab(self, index):
+        self.notebook.select(index)
+        self._refresh_tab_bar()
+
+    def _refresh_tab_bar(self):
+        current = self._current_tab()
+        for i, (label, line) in enumerate(getattr(self, "tab_buttons", [])):
+            chosen = i == current
+            label.configure(fg=C_NAVY if chosen else C_LABEL, font=(UI_FONT_SEMI if chosen else UI_FONT, 11))
+            line.configure(bg=C_NAVY if chosen else C_BG)
 
     def _tick_clock(self):
         now = datetime.now()
