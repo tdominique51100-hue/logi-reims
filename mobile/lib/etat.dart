@@ -10,6 +10,7 @@ import 'logique/departs.dart';
 import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
 import 'logique/reutilisation.dart';
+import 'logique/voie_v.dart';
 import 'logique/gare_en_direct.dart';
 import 'logique/voies.dart';
 import 'services/alarmes.dart';
@@ -468,6 +469,7 @@ class EtatAppli extends ChangeNotifier {
       final liste = calculerAlertes(
         departs: departs,
         convergences: convergences,
+        voieV: alertesVoieV(p.lignesVoies, saisies),
         jourProgramme: p.date ?? now,
       );
       final plan = planifier(liste, _declenchees, now);

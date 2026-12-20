@@ -116,6 +116,39 @@ void main() {
     expect(texteVoieV(b), contains('Réutilisation : 720594\n'));
   });
 
+  test('notification voie V : fenêtre de 08:47 à 08:52, texte complet', () {
+    final a = alertesVoieV([
+      _ligne(
+        '839653',
+        'V',
+        532,
+        'k',
+        origine: 'CHAMP. TGV',
+        reutilisation: '720594',
+        heure: 577,
+      ),
+    ], Saisies());
+    final alertes = calculerAlertes(
+      departs: const [],
+      convergences: const [],
+      voieV: a,
+      jourProgramme: DateTime(2026, 12, 20),
+    );
+    final n = alertes.single;
+    expect(n.type, TypeAlerte.voieV);
+    expect(n.debut, DateTime(2026, 12, 20, 8, 47));
+    expect(n.fin, DateTime(2026, 12, 20, 8, 52));
+    expect(n.titre, 'ITINÉRAIRE MANUEL · VOIE V');
+    expect(n.texte, texteVoieV(a.single));
+    expect(n.cle, 'voieV:839653:532.0');
+    PlanAlarmes plan(int h, int m) =>
+        planifier(alertes, const {}, DateTime(2026, 12, 20, h, m));
+    expect(plan(8, 40).aProgrammer.map((x) => x.cle), [n.cle]);
+    expect(plan(8, 50).aAfficher.map((x) => x.cle), [n.cle]);
+    expect(plan(8, 53).aProgrammer, isEmpty);
+    expect(plan(8, 53).aAfficher, isEmpty);
+  });
+
   test('mêmes alertes voie V que le PC', () {
     final attendu = jsonDecode(
       File('test/donnees/alertes_voie_v_attendues.json').readAsStringSync(),

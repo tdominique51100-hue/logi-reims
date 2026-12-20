@@ -26,9 +26,10 @@ class EcranReglages extends StatelessWidget {
           children: [
             const _Titre('Alarmes'),
             SwitchListTile(
-              title: const Text('Alarmes départs et convergences'),
+              title: const Text('Alarmes départs, convergences et voie V'),
               subtitle: const Text(
-                '5 min avant chaque départ (retard compris) et avant chaque arrivée en convergence. '
+                '5 min avant chaque départ (retard compris), avant chaque arrivée en convergence et avant '
+                'chaque arrivée prévue sur la voie V (itinéraire à ouvrir à la main). '
                 'Elles sonnent même appli fermée, jusqu\'à l\'appui sur ACQUITTER.',
               ),
               value: etat.alarmesActives,
@@ -220,7 +221,9 @@ class _Aide extends StatelessWidget {
     ),
     (
       '6. Alarmes et acquittement',
-      'Une alarme sonne (son d\'alarme répété) et s\'affiche en plein écran rouge. Appuyez sur ACQUITTER, '
+      'Une alarme sonne (son d\'alarme répété) et s\'affiche en plein écran : rouge pour un départ, orange '
+          'pour une convergence, bleu pour une arrivée sur la voie V (itinéraire à ouvrir à la main, 5 minutes '
+          'avant l\'arrivée prévue, voie saisie à la main comprise). Appuyez sur ACQUITTER, '
           'dans l\'appli ou directement sur la notification, téléphone verrouillé. Faites un essai depuis cet écran.',
     ),
     (

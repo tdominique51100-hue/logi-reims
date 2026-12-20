@@ -1,7 +1,8 @@
 // Départs en direct et alarmes : retard retenu, état de chaque départ,
-// alarmes « départ dans 5 minutes » et « convergence ». Logique pure,
+// alarmes « départ dans 5 minutes », « convergence » et « voie V ». Logique pure,
 // testée avec une heure fournie (aucun accès à l'horloge du téléphone ici).
 import 'programme.dart';
+import 'voie_v.dart';
 
 /// Saisies manuelles du jour (clés identiques au logiciel Windows).
 class Saisies {
@@ -156,7 +157,7 @@ List<LigneDepart> calculerDeparts({
   return lignes;
 }
 
-enum TypeAlerte { depart, convergence }
+enum TypeAlerte { depart, convergence, voieV }
 
 /// Alarme à déclencher entre [debut] et [fin].
 class Alerte {
@@ -190,10 +191,12 @@ String _hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// Alarmes de la journée : départs (5 min avant l'heure estimée, retard
-/// compris) et convergences (5 min avant l'arrivée prévue).
+/// compris), convergences et arrivées sur la voie V (5 min avant l'arrivée
+/// prévue, voir alertesVoieV).
 List<Alerte> calculerAlertes({
   required List<LigneDepart> departs,
   required List<Convergence> convergences,
+  List<AlerteVoieV> voieV = const [],
   required DateTime jourProgramme,
 }) {
   final alertes = <Alerte>[];
@@ -232,6 +235,18 @@ List<Alerte> calculerAlertes({
             'Arrivée ${a.train} à ${a.heure} voie ${a.voie} (${a.zone}, depuis ${a.lieu}) · '
             'départ ${d.train} voie ${d.voie} (${d.zone}, vers ${d.lieu}) · ${c.raison}. '
             'Alerte basée sur le planning : vérifier les itinéraires selon la consigne en vigueur.',
+      ),
+    );
+  }
+  for (final v in voieV) {
+    alertes.add(
+      Alerte(
+        cle: 'voieV:${v.train}:${v.arrivee}',
+        type: TypeAlerte.voieV,
+        debut: jour.add(Duration(seconds: (v.alerteA * 60).round())),
+        fin: jour.add(Duration(seconds: (v.arrivee * 60).round())),
+        titre: 'ITINÉRAIRE MANUEL · VOIE V',
+        texte: texteVoieV(v),
       ),
     );
   }

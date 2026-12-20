@@ -459,7 +459,8 @@ class BandeauHorsService extends StatelessWidget {
   }
 }
 
-/// Plein écran rouge pendant une alarme, avec le bouton ACQUITTER.
+/// Plein écran pendant une alarme (rouge ; orange pour les convergences,
+/// bleu pour la voie V), avec le bouton ACQUITTER.
 class BandeauAlarme extends StatelessWidget {
   const BandeauAlarme({super.key, required this.etat});
   final EtatAppli etat;
@@ -467,10 +468,16 @@ class BandeauAlarme extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final alarmes = etat.alarmesEnCours;
-    final convergence = alarmes.every((a) => a.titre.startsWith('CONVERGENCE'));
+    bool toutes(String debut) =>
+        alarmes.every((a) => a.titre.startsWith(debut));
+    final fond = toutes('CONVERGENCE')
+        ? const Color(0xFFB45309)
+        : toutes('ITINÉRAIRE MANUEL')
+        ? const Color(0xFF2952A3)
+        : const Color(0xFFA61B22);
     return Positioned.fill(
       child: Material(
-        color: convergence ? const Color(0xFFB45309) : const Color(0xFFA61B22),
+        color: fond,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -531,9 +538,7 @@ class BandeauAlarme extends StatelessWidget {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: convergence
-                          ? const Color(0xFFB45309)
-                          : const Color(0xFFA61B22),
+                      foregroundColor: fond,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),

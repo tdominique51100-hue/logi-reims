@@ -173,6 +173,28 @@ void main() {
     expect(find.text('ACQUITTER'), findsNothing);
   });
 
+  testWidgets('alarme voie V : plein écran bleu', (tester) async {
+    final (etat, _) = await preparer(tester);
+    etat.alarmesEnCours = [
+      AlarmeActive(
+        7,
+        'ITINÉRAIRE MANUEL · VOIE V',
+        'Train 839653 arrive voie V à 08:52 · provenance CHAMP. TGV',
+      ),
+    ];
+    etat.notifyListeners();
+    await tester.pump();
+    final fond = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.text('ITINÉRAIRE MANUEL · VOIE V'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(fond.color, const Color(0xFF2952A3));
+  });
+
   testWidgets('retour : Fin de service coupe les alarmes, puis reprise', (
     tester,
   ) async {
