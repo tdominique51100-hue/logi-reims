@@ -378,3 +378,51 @@ ThemeData themeLogiReims() {
     snackBarTheme: const SnackBarThemeData(backgroundColor: cBleuNuit),
   );
 }
+
+/// Bouton d'une voie (A à G) des fiches : bleu nuit pour la voie choisie.
+class BoutonVoie extends StatelessWidget {
+  const BoutonVoie(
+    this.voie, {
+    super.key,
+    required this.actuelle,
+    required this.onPressed,
+  });
+  final String voie;
+  final bool actuelle;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final forme = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+    );
+    final texte = Text(
+      voie,
+      style: texteSignal(18, couleur: actuelle ? Colors.white : cEncre),
+    );
+    return SizedBox(
+      height: 44,
+      child: actuelle
+          ? FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: cBleuNuit,
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                shape: forme,
+              ),
+              onPressed: onPressed,
+              child: texte,
+            )
+          : OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                side: const BorderSide(color: cBordChamp),
+                shape: forme,
+              ),
+              onPressed: onPressed,
+              child: texte,
+            ),
+    );
+  }
+}

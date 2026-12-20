@@ -118,101 +118,173 @@ class EcranDeparts extends StatelessWidget {
     );
   }
 
+  /// Fiche de correction d'un départ, au même habillage que la fiche d'un
+  /// train de l'onglet Voies. Le retard et la voie choisis ne s'appliquent
+  /// qu'à « Enregistrer » ; l'annulation, tout de suite.
   Future<void> _modifier(BuildContext context, LigneDepart d) async {
     final retard = TextEditingController(
       text: '${etat.saisies.retards[d.cle] ?? ''}',
     );
     var voie = etat.saisies.voies[d.cle] ?? '';
+    final annule = d.etat == EtatDepart.annule;
+    const intitule = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.8,
+      color: cEncreDouce,
+    );
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => Padding(
+        builder: (context, setState) => SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             20,
             0,
             20,
-            20 + MediaQuery.of(context).viewInsets.bottom,
+            22 + MediaQuery.of(context).viewInsets.bottom,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Train ${d.train} · ${d.terminus}',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'Prévu à ${hm(d.prevu)} · voie ${d.voie}',
-                style: const TextStyle(color: cGris),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: retard,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Retard manuel (minutes)',
-                  helperText: 'Le plus grand retard connu est retenu. Vide ou 0 : aucun.',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Voie modifiée',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              Row(
                 children: [
-                  ChoiceChip(
-                    label: const Text('Programme'),
-                    selected: voie.isEmpty,
-                    onSelected: (_) => setState(() => voie = ''),
+                  PanneauVoie(
+                    voie.isEmpty ? d.voieProgramme : voie,
+                    taille: 48,
+                    fond: annule ? cVoieAnnulee : cBleuNuit,
                   ),
-                  for (final v in 'ABCDEFG'.split(''))
-                    ChoiceChip(
-                      label: Text(v),
-                      selected: voie == v,
-                      onSelected: (_) => setState(() => voie = v),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          d.train,
+                          style:
+                              texteSignal(
+                                27,
+                                couleur: annule ? cTexteAnnule : cBleuNuit,
+                              ).copyWith(
+                                height: 1.1,
+                                decoration: annule
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                        ),
+                        Text(
+                          '${d.terminus} · prévu à ${hm(d.prevu)}',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: cEncreDouce,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
                 ],
               ),
               const SizedBox(height: 18),
-              FilledButton(
-                onPressed: () {
-                  etat.modifierDepart(
-                    d.cle,
-                    retard: int.tryParse(retard.text.trim()) ?? 0,
-                    voie: voie,
-                  );
-                  Navigator.pop(context);
-                },
-                child: const Text('Enregistrer'),
+              const Text('RETARD MANUEL (MINUTES)', style: intitule),
+              const SizedBox(height: 8),
+              TextField(
+                controller: retard,
+                keyboardType: TextInputType.number,
+                style: texteSignal(18, couleur: cEncre),
+                decoration: const InputDecoration(
+                  hintText: '0',
+                  helperText: 'Le plus grand retard connu est retenu. Vide ou 0 : aucun.',
+                  helperMaxLines: 2,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('VOIE MODIFIÉE', style: intitule),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 44,
+                child: OutlinedButton.icon(
+                  // Grisé quand la voie du programme est déjà retenue.
+                  onPressed: voie.isEmpty
+                      ? null
+                      : () => setState(() => voie = ''),
+                  icon: const Icon(Icons.undo, size: 18),
+                  label: Text('Programme (voie ${d.voieProgramme})'),
+                ),
               ),
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  etat.basculerAnnulation(d.cle);
-                  Navigator.pop(context);
-                },
-                icon: Icon(
-                  d.etat == EtatDepart.annule ? Icons.undo : Icons.block,
-                ),
-                label: Text(
-                  d.etat == EtatDepart.annule
-                      ? 'Rétablir le train'
-                      : 'Annuler le train',
+              Row(
+                children: [
+                  for (final v in 'ABCDEFG'.split(''))
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: v == 'A' ? 0 : 6),
+                        child: BoutonVoie(
+                          v,
+                          // Voie retenue : la saisie, sinon celle du programme.
+                          actuelle:
+                              (voie.isEmpty ? d.voieProgramme : voie) == v,
+                          onPressed: () => setState(
+                            () => voie = v == d.voieProgramme ? '' : v,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: cBleuNuit,
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: () {
+                    etat.modifierDepart(
+                      d.cle,
+                      retard: int.tryParse(retard.text.trim()) ?? 0,
+                      voie: voie,
+                    );
+                    Navigator.pop(context);
+                  },
+                  child: const Text('Enregistrer'),
                 ),
               ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 48,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: annule ? cBleuNuit : cRougeAlerte,
+                    side: BorderSide(
+                      color: annule ? cBleuNuit : cRougeAlerte,
+                      width: 1.5,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: () {
+                    etat.basculerAnnulation(d.cle);
+                    Navigator.pop(context);
+                  },
+                  icon: Icon(annule ? Icons.restore : Icons.block, size: 19),
+                  label: Text(
+                    annule ? 'Rétablir le train' : 'Annuler le train',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               TextButton.icon(
                 onPressed: () => ouvrirPage(context, urlGare(etat.uic)),
-                icon: const Icon(Icons.open_in_new),
+                icon: const Icon(Icons.open_in_new, size: 18),
                 label: const Text('Voir la gare sur Carto Tchoo'),
               ),
             ],
