@@ -57,8 +57,7 @@ class LigneDepart {
   final DateTime prevu;
   final DateTime estime;
   final int retard;
-  final String
-  origineRetard; // « Carto Tchoo » (et cause), « Saisie manuelle » ou ''
+  final String origineRetard; // « cause (Carto Tchoo) », « Carto Tchoo », « Saisie manuelle » ou ''
   final String voie;
   final String terminus;
   final EtatDepart etat;
@@ -66,7 +65,8 @@ class LigneDepart {
 }
 
 /// Retard retenu : le plus grand entre Carto Tchoo et la saisie manuelle.
-/// La cause publiée par Carto Tchoo suit le nom de la source.
+/// La cause publiée par Carto Tchoo vient d'abord, la source entre
+/// parenthèses (« Réutilisation d'un train (Carto Tchoo) »), comme sur le PC.
 (int, String) retardRetenu(
   String train,
   Map<String, int> retardsSource,
@@ -77,8 +77,8 @@ class LigneDepart {
   final auto = numero == null ? 0 : (retardsSource[numero] ?? 0);
   if (manuel > auto) return (manuel, 'Saisie manuelle');
   if (auto <= 0) return (0, '');
-  final cause = causes[numero] ?? '';
-  return (auto, cause.isEmpty ? 'Carto Tchoo' : 'Carto Tchoo · $cause');
+  final cause = (causes[numero] ?? '').trim();
+  return (auto, cause.isEmpty ? 'Carto Tchoo' : '$cause (Carto Tchoo)');
 }
 
 bool memeJour(DateTime a, DateTime b) =>
@@ -200,7 +200,7 @@ List<Alerte> calculerAlertes({
   for (final d in departs) {
     if (d.etat == EtatDepart.annule) continue;
     final note = d.retard > 0
-        ? ' · retard +${d.retard} min (${d.origineRetard})'
+        ? ' · retard +${d.retard} min · ${d.origineRetard}'
         : '';
     alertes.add(
       Alerte(
