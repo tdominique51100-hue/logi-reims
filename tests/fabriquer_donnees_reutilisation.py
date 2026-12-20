@@ -1,4 +1,5 @@
-"""Fabrique la feuille d'essai « réutilisation du matériel » (tests PC et Android).
+"""Fabrique la feuille d'essai « réutilisation du matériel » (tests PC et Android)
+et le résultat attendu du PC que l'appli Android doit retrouver à l'identique.
 
 Elle reproduit la feuille imprimée du dimanche 20 décembre 2026 (photo envoyée
 par l'utilisateur) : colonnes Evo Voie, Matériel (2 cases), Réutilisation
@@ -9,6 +10,7 @@ sans heure de réutilisation).
 Usage, depuis la racine du dépôt :
     python -I tests/fabriquer_donnees_reutilisation.py
 """
+import json
 import sys
 from datetime import datetime, time
 from pathlib import Path
@@ -17,6 +19,7 @@ from openpyxl import Workbook
 
 RACINE = Path(__file__).resolve().parents[1]
 FEUILLE = RACINE / "mobile" / "test" / "donnees" / "programme_reutilisation.xlsx"
+ATTENDU = RACINE / "mobile" / "test" / "donnees" / "occupation_reutilisation_attendue.json"
 
 TITRES = ["Marche", "Arrivée", "Départ", "Voie", "Origine", "Terminus", "Evo Voie",
           "Matériel", None, "Réutilisation", None, "Voie", "Divers"]
@@ -88,9 +91,51 @@ def ecrire_feuille(chemin=FEUILLE, lignes=LIGNES, titres=TITRES):
     classeur.save(chemin)
 
 
+def _cle(lignes, train, role):
+    """Clé (feuille:ligne:train) de la partie « role » de la barre « train »."""
+    barre = next(r for r in lignes if r["train"] == train)
+    return next(p["key"] for p in barre["parts"] if p["role"] == role)
+
+
+def calculer_attendu(chemin=FEUILLE):
+    """Occupations calculées par le PC, sans puis avec des saisies du jour :
+    voie D sur le seul départ 839256, voie B sur la seule arrivée 839854
+    (chevauche le 2721), annulation du seul départ 839607 et des deux lignes
+    de « 839917 → 839922 »."""
+    if str(RACINE) not in sys.path:
+        sys.path.insert(0, str(RACINE))
+    import logi_convergences as lc
+
+    lignes = lc.link_material(lc.workbook_schedule_full(chemin)["occupations"])
+    voies = {_cle(lignes, "839608 → 839256", "depart"): "D", _cle(lignes, "839854 → 839861", "arrivee"): "B"}
+    annules = sorted({_cle(lignes, "839259 → 839607", "depart"), _cle(lignes, "839917 → 839922", "depart"),
+                      _cle(lignes, "839917 → 839922", "arrivee")})
+
+    def occupations(track_changes, cancelled):
+        occ = lc.track_occupations(lc.apply_track_entries(lignes, track_changes, set(cancelled)))
+        return [{"train": o["train"], "track": o["track"], "start": o["start"], "end": o["end"], "kind": o["kind"],
+                 "placement": o["placement"], "estimated": o["estimated"], "conflict": o["conflict"],
+                 "conflicts_with": o["conflicts_with"], "cancelled": o["cancelled"], "label": lc.track_label(o),
+                 "text": lc.track_occupation_text(o), "keys": lc.occupation_keys(o)} for o in occ]
+
+    sans = occupations({}, [])
+    return {
+        "saisies": {"voies": voies, "annules": annules},
+        "sans_saisies": sans,
+        "avec_saisies": occupations(voies, annules),
+        "lignes": lc.track_rows(lc.track_occupations(lignes)),
+    }
+
+
+def ecrire_attendu():
+    ATTENDU.write_text(json.dumps(calculer_attendu(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
 def main():
     ecrire_feuille()
     print(f"Feuille écrite : {FEUILLE.relative_to(RACINE)}")
+    ecrire_attendu()
+    print(f"Résultat attendu écrit : {ATTENDU.relative_to(RACINE)}")
     return 0
 
 

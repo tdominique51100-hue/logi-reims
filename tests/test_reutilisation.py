@@ -1,5 +1,6 @@
 """Occupation des voies avec réutilisation du matériel et mises en place
 (colonnes Evo Voie, Matériel, Réutilisation et Divers ; version 1.3.0)."""
+import json
 import sys
 from datetime import time
 from pathlib import Path
@@ -233,3 +234,20 @@ def test_saisies_ecrites_sur_toutes_les_lignes_d_une_barre():
     assert lc.toggle_cancelled_entry(annules, p) is True and annules == {dep_key, arr_key}
     (t,) = lc.apply_track_entries([b], {}, annules)
     assert lc.toggle_cancelled_entry(annules, t) is False and annules == set()
+
+
+# --- Parité avec l'appli Android ---
+
+def test_arrondi_des_demi_minutes_comme_android():
+    """Dart arrondit 0,5 vers le haut (10:36:30 → 10:37) ; Python arrondissait
+    au pair (10:36) : les textes du PC et de l'appli différaient."""
+    assert lc.clock_text(636.5) == "10:37" and lc.clock_text(689.5) == "11:30"
+    (o,) = lc.track_occupations([{"train": "1", "track": "B", "arrival": 689.5, "departure": 698, "origin": "", "destination": ""}])
+    assert "(9 min à quai)" in lc.track_occupation_text(o)
+
+
+def test_fichier_attendu_a_jour():
+    """Le fichier lu par les tests de l'appli Android correspond au calcul
+    actuel du PC (sinon : python -I tests/fabriquer_donnees_reutilisation.py)."""
+    attendu = json.loads(fabrique.ATTENDU.read_text(encoding="utf-8"))
+    assert attendu == json.loads(json.dumps(fabrique.calculer_attendu(), ensure_ascii=False))

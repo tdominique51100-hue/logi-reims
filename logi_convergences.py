@@ -8,6 +8,7 @@ import importlib.util
 import webbrowser
 import ctypes
 from ctypes import wintypes
+import math
 import unicodedata
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -440,7 +441,7 @@ def track_occupation_text(o):
     """Phrase de détail d'une occupation de voie (affichée au survol)."""
     if o["kind"] == "sejour":
         text = (f"Train {o['train']} · voie {o['track']} · {clock_text(o['start'])} → {clock_text(o['end'])} "
-                f"({o['duration']:.0f} min à quai)")
+                f"({round_minutes(o['duration'])} min à quai)")
     elif o["kind"] == "arrivee":
         text = f"Train {o['train']} · voie {o['track']} · arrivée à {clock_text(o['start'])} (pas de départ au programme)"
     else:
@@ -1097,10 +1098,16 @@ def minutes_diff(a, b):
     return diff - 1440 if diff > 720 else diff
 
 
+def round_minutes(minutes):
+    """Arrondi à la minute, 0,5 vers le haut comme l'appli Android (round() de
+    Python arrondit au pair : 10:36:30 donnait 10:36 au PC et 10:37 sur Android)."""
+    return int(math.floor(minutes + 0.5))
+
+
 def clock_text(minutes):
     if minutes is None:
         return "—"
-    minutes = int(round(minutes)) % 1440
+    minutes = round_minutes(minutes) % 1440
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
 
