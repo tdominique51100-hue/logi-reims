@@ -15,9 +15,13 @@ class EcranReglages extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Réglages et aide'),
-        backgroundColor: cMarine,
-        foregroundColor: Colors.white,
+        title: Text(
+          'Réglages et aide',
+          style: texteSignal(
+            20,
+            couleur: Colors.white,
+          ).copyWith(letterSpacing: 0.6),
+        ),
       ),
       body: ListenableBuilder(
         listenable: etat,
@@ -98,12 +102,12 @@ class EcranReglages extends StatelessWidget {
             ),
             if (etat.miseAJour != null)
               ListTile(
-                leading: const Icon(Icons.download, color: cBleu),
+                leading: const Icon(Icons.download, color: cBleuQuai),
                 title: Text(
                   'Télécharger la version ${etat.miseAJour!.version}',
                   style: const TextStyle(
-                    color: cBleu,
-                    fontWeight: FontWeight.w700,
+                    color: cBleuQuai,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 subtitle: Text(
@@ -167,10 +171,10 @@ class _Titre extends StatelessWidget {
     child: Text(
       texte.toUpperCase(),
       style: const TextStyle(
-        color: cBleu,
-        fontWeight: FontWeight.w800,
+        color: cBleuNuit,
+        fontWeight: FontWeight.w600,
         fontSize: 12.5,
-        letterSpacing: 0.8,
+        letterSpacing: 0.9,
       ),
     ),
   );
@@ -260,12 +264,13 @@ class _Aide extends StatelessWidget {
             Text(
               titre,
               style: const TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 15.5,
+                color: cBleuNuit,
               ),
             ),
             const SizedBox(height: 4),
-            Text(texte, style: const TextStyle(height: 1.4)),
+            Text(texte, style: const TextStyle(height: 1.45, color: cEncre)),
           ],
         ],
       ),

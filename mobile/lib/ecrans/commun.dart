@@ -87,22 +87,63 @@ class Pastille extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Orange et rouge de la charte : leurs fonds clairs attitrés (maquettes).
+    final (fond, encre) = plein
+        ? (couleur, Colors.white)
+        : couleur == cOrangeRetard
+        ? (cFondOrange, cTexteOrange)
+        : couleur == cRougeAlerte
+        ? (cFondRouge, cTexteRouge)
+        : (couleur.withValues(alpha: 0.10), couleur);
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: grand ? 12 : 8,
+        horizontal: grand ? 12 : 9,
         vertical: grand ? 6 : 3,
       ),
       decoration: BoxDecoration(
-        color: plein ? couleur : couleur.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(grand ? 10 : 20),
+        color: fond,
+        borderRadius: BorderRadius.circular(grand ? 6 : 11),
       ),
       child: Text(
         texte,
         style: TextStyle(
-          color: plein ? Colors.white : couleur,
-          fontWeight: FontWeight.w700,
+          color: encre,
+          fontWeight: FontWeight.w600,
           fontSize: grand ? 22 : 12.5,
+          fontFeatures: chiffres,
         ),
+      ),
+    );
+  }
+}
+
+/// Carte de liste : fond blanc (ou teinté), bord fin, coins de 10 points.
+class CarteCharte extends StatelessWidget {
+  const CarteCharte({
+    super.key,
+    required this.child,
+    this.fond = Colors.white,
+    this.bord = cBord,
+    this.onTap,
+  });
+  final Widget child;
+  final Color fond;
+  final Color bord;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final forme = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: BorderSide(color: bord),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Material(
+        color: fond,
+        shape: forme,
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? child : InkWell(onTap: onTap, child: child),
       ),
     );
   }
@@ -159,7 +200,8 @@ class LigneEtat extends StatelessWidget {
         texte,
         style: TextStyle(
           fontSize: 12.5,
-          color: erreur ? cRouge : cGris,
+          height: 1.35,
+          color: erreur ? cTexteRouge : cEncreDouce,
           fontWeight: erreur ? FontWeight.w600 : null,
         ),
       ),
@@ -189,18 +231,22 @@ class MessageVide extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icone, size: 56, color: cGris.withValues(alpha: 0.6)),
+            Icon(icone, size: 52, color: cEncreDouce.withValues(alpha: 0.55)),
             const SizedBox(height: 12),
             Text(
               titre,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: cBleuNuit,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               texte,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: cGris, height: 1.35),
+              style: const TextStyle(color: cEncreDouce, height: 1.4),
             ),
             if (action != null) ...[const SizedBox(height: 18), action!],
           ],

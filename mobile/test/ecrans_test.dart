@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/ecrans/commun.dart';
+import 'package:logi_reims/ecrans/convergences.dart';
 import 'package:logi_reims/ecrans/departs.dart';
+import 'package:logi_reims/ecrans/reglages.dart';
 import 'package:logi_reims/ecrans/voies.dart';
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
@@ -153,6 +155,42 @@ void main() {
       find.text('Retard +5 min · Voie différente (B → A)'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Convergences, Comparaison, Réglages : charte graphique', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    await tester.tap(find.text('Convergences'));
+    await tester.pump();
+    // Convergences : panneaux de voie bleu nuit, écart en orange.
+    expect(
+      find.descendant(
+        of: find.byType(EcranConvergences),
+        matching: find.byType(PanneauVoie),
+      ),
+      findsWidgets,
+    );
+    final ecart = tester.widget<Text>(
+      find
+          .descendant(
+            of: find.byType(EcranConvergences),
+            matching: find.textContaining(RegExp(r'^écart \d+ min$')),
+          )
+          .first,
+    );
+    expect(ecart.style?.color, cTexteOrange);
+    // Comparaison : constat d'alerte en rouge de la charte.
+    await tester.tap(find.text('Comparaison'));
+    await tester.pump();
+    final constat = tester.widget<Text>(
+      find.text('Retard +5 min · Voie différente (B → A)'),
+    );
+    expect(constat.style?.color, cTexteRouge);
+    // Réglages : titres de rubrique en bleu nuit.
+    await tester.pumpWidget(MaterialApp(home: EcranReglages(etat: etat)));
+    final titre = tester.widget<Text>(find.text('ALARMES'));
+    expect(titre.style?.color, cBleuNuit);
   });
 
   testWidgets('onglet Voies : graphique et détail d\'un train', (tester) async {

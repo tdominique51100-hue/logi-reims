@@ -76,9 +76,10 @@ class ServiceAlarmes {
         ongoing: true,
         autoCancel: false,
         color: switch (alerte.type) {
-          TypeAlerte.convergence => const Color(0xFFB45309),
+          // Mêmes couleurs que les alarmes plein écran (charte 1.4.0).
+          TypeAlerte.convergence => const Color(0xFF9A4D00),
           TypeAlerte.voieV => const Color(0xFF2952A3),
-          TypeAlerte.depart => const Color(0xFFB91C1C),
+          TypeAlerte.depart => const Color(0xFFB0122C),
         },
         styleInformation: BigTextStyleInformation(alerte.texte),
         actions: const [

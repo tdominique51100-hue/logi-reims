@@ -41,7 +41,7 @@ class _EcranComparaisonState extends State<EcranComparaison> {
               const Expanded(
                 child: Text(
                   'Écarts et retards uniquement',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: cEncre),
                 ),
               ),
               Switch(
@@ -52,7 +52,7 @@ class _EcranComparaisonState extends State<EcranComparaison> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -67,17 +67,17 @@ class _EcranComparaisonState extends State<EcranComparaison> {
                 avecProgramme
                     ? '${compte(Niveau.avertissement)} écarts'
                     : '— écarts',
-                couleur: cOrange,
+                couleur: cOrangeRetard,
               ),
               Pastille(
                 avecProgramme
                     ? '${compte(Niveau.alerte)} alertes'
                     : '— alertes',
-                couleur: cRouge,
+                couleur: cRougeAlerte,
               ),
               Pastille(
                 '${etat.tableau?.retards.length ?? 0} en retard',
-                couleur: cBleu,
+                couleur: cBleuQuai,
               ),
             ],
           ),
@@ -117,7 +117,7 @@ class _EcranComparaisonState extends State<EcranComparaison> {
                   texte: 'Le programme et Carto Tchoo concordent.',
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 90),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
                   itemCount: lignes.length,
                   itemBuilder: (context, i) => _CarteComparaison(
                     lignes[i],
@@ -137,22 +137,24 @@ class _CarteComparaison extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (fond, couleur, icone) = switch (l.niveau) {
-      Niveau.ok => (const Color(0xFFF0FDF4), cVert, Icons.check_circle),
-      Niveau.info => (Colors.white, cGris, Icons.circle),
+    // Comme au PC : concordant sur blanc, écart en orange, alerte en rouge.
+    final (fond, bord, couleur, icone) = switch (l.niveau) {
+      Niveau.ok => (Colors.white, cBord, cVert, Icons.check_circle),
+      Niveau.info => (Colors.white, cBord, cEncreDouce, Icons.circle),
       Niveau.avertissement => (
-        const Color(0xFFFFFBEB),
-        cOrange,
+        cLigneOrange,
+        cBordOrange,
+        cTexteOrange,
         Icons.warning_amber_rounded,
       ),
-      Niveau.alerte => (const Color(0xFFFEF2F2), cRouge, Icons.error),
+      Niveau.alerte => (cFondRouge, cBordRouge, cTexteRouge, Icons.error),
     };
     final p = l.programme, t = l.publie;
-    return Card(
-      color: fond,
-      margin: const EdgeInsets.symmetric(vertical: 3),
+    return CarteCharte(
+      fond: fond,
+      bord: bord,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -161,18 +163,31 @@ class _CarteComparaison extends StatelessWidget {
                 Icon(
                   l.sens == 'Départ' ? Icons.north_east : Icons.south_west,
                   size: 18,
-                  color: cGris,
+                  color: cEncreDouce,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  '${l.sens} ${l.train}',
+                Text.rich(
+                  TextSpan(
+                    text: '${l.sens} ',
+                    children: [
+                      TextSpan(
+                        text: l.train,
+                        style: const TextStyle(
+                          fontFamily: policeSignal,
+                          fontFeatures: chiffres,
+                        ),
+                      ),
+                    ],
+                  ),
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                    color: cEncre,
                   ),
                 ),
                 const Spacer(),
-                if (l.retard > 0) Pastille('+${l.retard} min', couleur: cRouge),
+                if (l.retard > 0)
+                  Pastille('+${l.retard} min', couleur: cRougeAlerte),
               ],
             ),
             const SizedBox(height: 6),
@@ -198,7 +213,7 @@ class _CarteComparaison extends StatelessWidget {
                     l.constat,
                     style: TextStyle(
                       color: couleur,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -209,7 +224,7 @@ class _CarteComparaison extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 3),
                 child: Text(
                   'Cause : $cause',
-                  style: const TextStyle(color: cGris, fontSize: 12.5),
+                  style: const TextStyle(color: cEncreDouce, fontSize: 12.5),
                 ),
               ),
           ],
@@ -240,7 +255,11 @@ class _Cote extends StatelessWidget {
             width: 112,
             child: Text(
               source,
-              style: const TextStyle(color: cGris, fontSize: 12.5),
+              style: const TextStyle(
+                color: cEncreDouce,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
@@ -248,7 +267,8 @@ class _Cote extends StatelessWidget {
               texte ?? 'absent',
               style: TextStyle(
                 fontSize: 13.5,
-                color: texte == null ? cGris : cTexte,
+                color: texte == null ? cEncreDouce : cEncre,
+                fontFeatures: chiffres,
               ),
             ),
           ),
