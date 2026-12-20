@@ -2,7 +2,7 @@
 
 python captures.py <dossier_logi_reims> <dossier_sortie> <board.json> <programme.xlsx> <fichier_horloge>
 L'horloge (libfaketime) est fixée par le fichier d'horloge ; la source en
-direct (Carto Tchoo, ou TrainTracker24 si LOGI_SOURCE=tt24) est rejouée depuis un relevé réel enregistré ; SNCF Live est simulé.
+direct (Carto Tchoo) est rejouée depuis un relevé réel enregistré ; SNCF Live est simulé.
 """
 import json
 import subprocess
@@ -16,10 +16,7 @@ sys.path.insert(0, str(SRC))
 import logi_convergences as lc  # noqa: E402
 
 board_data = json.loads(BOARD.read_text(encoding="utf-8"))
-if lc.SOURCE_KEY == "tt24":
-    lc.fetch_live_board = lambda uic=None: (lc.parse_tt24_board([board_data], lc.datetime.now()), lc.SRC_OK)
-else:
-    lc.fetch_live_board = lambda uic=None: (lc.parse_tchoo_board(board_data), lc.TCHOO_OK)
+lc.fetch_live_board = lambda uic=None: (lc.parse_tchoo_board(board_data), lc.TCHOO_OK)
 lc._live_delays = lambda token=None, stop_area_id=None: ({"839714": 3}, "02905", "Données SNCF Live actualisées", 1)
 lc.filedialog.askopenfilename = lambda **k: str(XLSX)
 lc.webbrowser.open = lambda *a, **k: True
