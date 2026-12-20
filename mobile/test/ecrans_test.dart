@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/ecrans/commun.dart';
+import 'package:logi_reims/ecrans/departs.dart';
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/logique/mises_a_jour.dart';
@@ -105,6 +106,37 @@ void main() {
       find.widgetWithText(FilledButton, 'Télécharger'),
     );
     expect(bouton.style?.backgroundColor?.resolve(<WidgetState>{}), cBleuNuit);
+  });
+
+  testWidgets('Départs : puces, quatre compteurs et cartes de la charte', (
+    tester,
+  ) async {
+    await preparer(tester);
+    Finder dans(Finder f) =>
+        find.descendant(of: find.byType(EcranDeparts), matching: f);
+    final toutes = tester.widget<ChoiceChip>(
+      dans(find.widgetWithText(ChoiceChip, 'Toutes')),
+    );
+    expect(toutes.selected, isTrue);
+    for (final libelle in ['DÉPARTS', 'EN RETARD', 'RETARD MAX', 'ÉCARTS']) {
+      expect(dans(find.text(libelle)), findsOneWidget);
+    }
+    // Paris Est (2716) : +5 min, heure estimée orange, heure prévue barrée.
+    final heure = tester.widget<Text>(dans(find.text('08:50')).first);
+    expect(heure.style?.color, cHeureOrange);
+    expect(heure.style?.fontFamily, policeSignal);
+    final prevue = tester.widget<Text>(dans(find.text('08:45')).first);
+    expect(prevue.style?.decoration, TextDecoration.lineThrough);
+    // Panneau de voie bleu nuit, lettre blanche.
+    final voie = tester.widget<Container>(
+      find
+          .ancestor(
+            of: dans(find.text('B')).first,
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect((voie.decoration as BoxDecoration?)?.color, cBleuNuit);
   });
 
   testWidgets('les trois onglets s\'affichent', (tester) async {

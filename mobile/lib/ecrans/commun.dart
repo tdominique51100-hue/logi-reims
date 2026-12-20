@@ -43,6 +43,8 @@ const cFondAnnule = Color(0xFFF7F8FA);
 const cTexteAnnule = Color(0xFF6B7280);
 const cVoieAnnulee = Color(0xFF8A919C);
 const cDejaPasse = Color(0xFFC9D4EA);
+const cFondPuce = Color(0xFFF1F3F6); // pastille d'état d'un départ ordinaire
+const cTextePuce = Color(0xFF374151);
 
 // Anciens noms, gardés pour les écrans : ils prennent les couleurs de la charte.
 const cMarine = cBleuNuit;
@@ -100,6 +102,43 @@ class Pastille extends StatelessWidget {
           color: plein ? Colors.white : couleur,
           fontWeight: FontWeight.w700,
           fontSize: grand ? 22 : 12.5,
+        ),
+      ),
+    );
+  }
+}
+
+/// Panneau de voie : lettre blanche sur carré bleu nuit (gris si annulé),
+/// comme les panneaux des quais.
+class PanneauVoie extends StatelessWidget {
+  const PanneauVoie(
+    this.voie, {
+    super.key,
+    this.fond = cBleuNuit,
+    this.taille = 40,
+  });
+  final String voie;
+  final Color fond;
+  final double taille;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: taille,
+      height: taille,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          voie,
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          style: texteSignal(taille * 0.575, couleur: Colors.white),
         ),
       ),
     );
