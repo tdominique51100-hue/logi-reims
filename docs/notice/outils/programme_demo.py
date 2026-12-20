@@ -2,6 +2,9 @@
 
 python programme_demo.py <board.json> <sortie.xlsx> <AAAA-MM-JJ>
 Écarts volontaires pour illustrer la comparaison : voie, horaire, train absent.
+Colonnes Evo Voie, Matériel, Réutilisation, Voie et Divers (comme la feuille
+réelle) pour illustrer l'occupation des voies : réutilisation du matériel,
+mise en place depuis le garage, durée estimée, chevauchement, voie V.
 """
 import json
 import sys
@@ -55,6 +58,27 @@ rows.append(["839262", None, time(8, 47), "C", "", "Laon"])
 # Départ Sedan voie A à 08:53 : convergence avec l'arrivée 839653 voie B (Champagne TGV)
 rows.append(["839703", None, time(8, 53), "A", "", "Sedan"])
 
+# Arrivée sur la voie V (itinéraire à ouvrir à la main), matériel réutilisé
+# au départ 839609 sur la même voie.
+by["839610"][3] = "V"
+by["839609"][3] = "V"
+
+# Colonnes de réutilisation : Evo Voie, nombre, matériel, réutilisation,
+# heure, voie de la réutilisation, Divers. Par défaut : SP à l'arrivée, EP au
+# départ (simple repère, sans durée).
+REUSE = {
+    "839913": ["SP", 1, "Z27500", "pr 839918", time(9, 49), "E", None],
+    "839918": ["EP", 1, "Z27500", "du 839913", time(9, 6), "E", None],
+    "839915": ["vers GRIL", 1, "Z27500", None, None, None, None],          # chevauche 839913 → 839918
+    "839257": ["vers GRIL", 1, "X76500", None, None, None, None],          # durée estimée (10 min)
+    "839703": ["de GRIL", 1, "B82515", "du GR9703", time(8, 48), "A", "de 839764 J-1"],
+    "839610": ["SP", 1, "X76500", "pr 839609", time(10, 35), "V", None],
+    "839609": ["EP", 1, "X76500", "du 839610", time(8, 55), "V", None],
+}
+for r in rows:
+    default = ["SP", 1, None, None, None, None, None] if r[2] is None else ["EP", 1, None, None, None, None, None] if r[1] is None else [None] * 7
+    r += REUSE.get(r[0], default)
+
 rows.sort(key=lambda r: (r[2] or r[1]))
 wb = Workbook()
 ws = wb.active
@@ -63,7 +87,8 @@ ws["A1"] = "PROGRAMME DE CIRCULATION — GARE DE REIMS (exemple de démonstratio
 ws["A1"].font = Font(bold=True, size=13)
 ws["A2"] = day
 ws["A2"].number_format = "dd/mm/yyyy"
-heads = ["Marche", "Arrivée", "Départ", "Voie", "Origine", "Terminus"]
+heads = ["Marche", "Arrivée", "Départ", "Voie", "Origine", "Terminus", "Evo Voie",
+         "Matériel", None, "Réutilisation", None, "Voie", "Divers"]
 for c, h in enumerate(heads, 1):
     cell = ws.cell(row=4, column=c, value=h)
     cell.font = Font(bold=True, color="FFFFFF")
@@ -74,8 +99,8 @@ for r, row in enumerate(rows, 5):
         cell = ws.cell(row=r, column=c, value=v)
         if isinstance(v, time):
             cell.number_format = "hh:mm"
-        cell.alignment = Alignment(horizontal="center" if c <= 4 else "left")
-for col, w in zip("ABCDEF", (11, 10, 10, 7, 26, 26)):
+        cell.alignment = Alignment(horizontal="center" if c <= 4 or c >= 8 else "left")
+for col, w in zip("ABCDEFGHIJKLM", (11, 10, 10, 7, 26, 26, 12, 5, 10, 13, 8, 6, 16)):
     ws.column_dimensions[col].width = w
 wb.save(out)
 json.dump([[x.strftime("%H:%M") if isinstance(x, time) else x for x in r] for r in rows], open(out + ".json", "w"), ensure_ascii=False)
