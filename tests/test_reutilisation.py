@@ -62,3 +62,154 @@ def test_parse_reuse_et_voie():
     assert lc.parse_reuse(None) == ("", "")
     assert lc.parse_any_track("V") == "V" and lc.parse_any_track("voie 12") is None
     assert lc.parse_any_track("A ") == "A"
+
+
+# --- Barres de matériel (link_material) ---
+
+def _occ(track_changes=None, cancelled=None):
+    rows = lc.link_material(lc.workbook_schedule_full(XLSX)["occupations"])
+    return lc.track_occupations(lc.apply_track_entries(rows, track_changes or {}, cancelled or set()))
+
+
+def par(occ, train):
+    return [o for o in occ if o["train"] == train]
+
+
+_numero = iter(range(5, 1000))
+
+
+def _ligne(train, voie, arrivee, depart, evo, reuse):
+    sens, train_reutilise, heure = reuse
+    return {"train": train, "track": voie, "arrival": arrivee, "departure": depart, "origin": "", "destination": "",
+            "key": f"P:{next(_numero)}:{train}", "evo": evo, "material": "", "misc": "", "reuse_dir": sens,
+            "reuse_train": train_reutilise, "reuse_time": heure, "reuse_track": "", "reuse_columns": True}
+
+
+def _arr(train, voie, minutes, evo="", reuse=("", "", None)):
+    return _ligne(train, voie, minutes, None, evo, reuse)
+
+
+def _dep(train, voie, minutes, evo="", reuse=("", "", None)):
+    return _ligne(train, voie, None, minutes, evo, reuse)
+
+
+def test_arrivee_sp_et_depart_ep_une_seule_barre():
+    occ = _occ()
+    (b,) = par(occ, "839608 → 839256")
+    assert (b["track"], b["start"], b["end"], b["kind"]) == ("F", 515, 581, "sejour")
+    assert not par(occ, "839256") and len(b["parts"]) == 2 and b["parts"][0]["role"] == "depart"
+    assert lc.track_label(b) == "839608 → 839256"
+    assert (b["origin"], b["destination"]) == ("CHALONS", "LAON")
+
+
+def test_mise_en_place_depuis_le_grill():
+    (b,) = par(_occ(), "839855")
+    assert (b["track"], b["start"], b["end"], b["placement"]) == ("A", 453, 458, "garage_in")
+    assert lc.track_label(b) == "de GRIL ▸ 839855"
+    texte = lc.track_occupation_text(b)
+    assert "mise en place de GRIL (GR9855 à quai à 07:33)" in texte
+    assert "matériel 1 · B82505" in texte and "de 839764 J-1" in texte
+
+
+def test_mise_en_place_de_23b_a_raccoder():
+    (b,) = par(_occ(), "839916")
+    assert lc.track_label(b) == "de 23B ▸ 839916" and (b["start"], b["end"]) == (554, 559)
+
+
+def test_tete_et_queue_meme_train_sans_conflit():
+    occ = _occ()
+    tete, queue = par(occ, "2721 → 2721"), par(occ, "2721 → 2738")
+    assert (tete[0]["start"], tete[0]["end"], queue[0]["end"]) == (689.5, 698, 795)
+    assert not tete[0]["conflict"] and not queue[0]["conflict"]
+
+
+def test_depart_au_garage_estime_10_min():
+    (b,) = par(_occ(), "839999")
+    assert (b["start"], b["end"], b["placement"], b["estimated"]) == (760, 770, "garage_out", True)
+    assert lc.track_label(b) == "839999 ▸ vers 27B"
+    assert "part au garage (estimation : 10 min après l'arrivée)" in lc.track_occupation_text(b)
+
+
+def test_voie_v_et_aucun_chevauchement():
+    occ = _occ()
+    assert par(occ, "839653 → 720594")[0]["track"] == "V"
+    assert lc.track_rows(occ) == list("ABCDEFG") + ["V"]
+    assert not [o["train"] for o in occ if o["conflict"]]
+
+
+def test_materiel_de_la_veille_sans_arrivee():   # Review Focus 3
+    rows = [_dep("839715", "G", 510, evo="de 27B", reuse=("du", "CB9715", 505))]
+    (b,) = lc.track_occupations(lc.link_material(rows))
+    assert (b["start"], b["end"], b["placement"]) == (505, 510, "garage_in")
+
+
+def test_depart_ep_sans_son_arrivee():
+    rows = [_dep("720594", "V", 577, evo="EP", reuse=("du", "839653", 532))]
+    (b,) = lc.track_occupations(lc.link_material(rows))
+    assert (b["train"], b["start"], b["end"], b["placement"]) == ("839653 → 720594", 532, 577, "")
+
+
+def test_mise_en_place_sans_heure_estimee():
+    (b,) = lc.track_occupations(lc.link_material([_dep("1", "A", 600, evo="de GRIL", reuse=("", "", None))]))
+    assert (b["start"], b["estimated"]) == (590, True)
+    assert "mise en place de GRIL (estimation : 10 min avant le départ)" in lc.track_occupation_text(b)
+
+
+def test_mise_en_place_depuis_x_ou_z():
+    """La spec range aussi « X » et « Z » parmi les garages d'origine."""
+    (b,) = lc.track_occupations(lc.link_material([_dep("1", "A", 600, evo="Z", reuse=("du", "CB0001", 595))]))
+    assert (b["placement"], lc.track_label(b)) == ("garage_in", "de Z ▸ 1")
+
+
+def test_autre_train_sur_la_voie_reste_en_conflit():
+    rows = [_arr("1", "B", 600, evo="SP", reuse=("pr", "2", 640)), _arr("3", "B", 610, evo="SP", reuse=("pr", "4", 620))]
+    assert all(o["conflict"] for o in lc.track_occupations(lc.link_material(rows)))
+
+
+def test_deux_materiels_accroches_au_meme_depart_sans_conflit():
+    rows = [_arr("1", "B", 600, evo="Q SP", reuse=("", "9", 700)), _arr("3", "B", 650, evo="SP", reuse=("pr", "9", 700))]
+    assert not any(o["conflict"] for o in lc.track_occupations(lc.link_material(rows)))
+
+
+def test_depart_ep_ne_se_lie_qu_a_la_tete():   # Review Focus 4
+    rows = [_arr("2721", "B", 689.5, evo="T PASS", reuse=("", "2721", 698)),
+            _arr("2721", "B", 689.5, evo="Q SP", reuse=("", "2738", 795)),
+            _dep("2721", "B", 698, evo="EP", reuse=("du", "2721", 689.5))]
+    # La queue est donnée en premier : elle ne doit pas prendre le départ de la tête.
+    trains = sorted(o["train"] for o in lc.link_material([rows[1], rows[0], rows[2]]))
+    assert trains == ["2721 → 2721", "2721 → 2738"]
+
+
+def test_voie_de_reutilisation_differente_pas_de_fusion():
+    arr = {**_arr("1", "B", 600, evo="SP", reuse=("pr", "2", 640)), "reuse_track": "C"}
+    dep = {**_dep("2", "C", 640, evo="EP", reuse=("du", "1", 600)), "reuse_track": "B"}
+    a, d = sorted(lc.track_occupations(lc.link_material([arr, dep])), key=lambda o: o["track"])
+    assert (a["track"], a["train"], d["track"], d["train"]) == ("B", "1 → 2", "C", "1 → 2")
+    assert "réutilisation sur la voie C" in lc.track_occupation_text(a)
+
+
+def test_link_material_idempotent_et_demo_inchangee():
+    rows = lc.workbook_schedule_full(XLSX)["occupations"]
+    once = lc.link_material(rows)
+    assert lc.link_material(once) == once
+    demo = lc.workbook_schedule_full(DEMO)["occupations"]
+    occ = lc.track_occupations(lc.link_material(demo))
+    assert len(occ) == 52 and len([o for o in occ if o["kind"] == "sejour"]) == 14
+    assert sorted(o["train"] for o in occ if o["conflict"]) == ["839211", "839612", "839614", "839716", "839721", "839725"]
+    assert lc.track_rows(occ) == list("ABCDEFG")
+
+
+def test_saisies_sur_une_barre_fusionnee():         # Review Focus 5
+    rows = lc.workbook_schedule_full(XLSX)["occupations"]
+    b = next(r for r in lc.link_material(rows) if r["train"] == "839608 → 839256")
+    dep_key, arr_key = b["parts"][0]["key"], b["parts"][1]["key"]
+    (m,) = lc.apply_track_entries([b], {dep_key: "D"}, set())
+    assert m["track"] == "D" and m["track_changed"]
+    (m2,) = lc.apply_track_entries([b], {arr_key: "E", dep_key: "D"}, set())
+    assert m2["track"] == "D"  # la voie du départ passe en premier
+    (p,) = lc.apply_track_entries([b], {}, {dep_key})
+    assert not p["cancelled"] and "départ 839256 annulé" in lc.track_occupation_text(lc.track_occupations([p])[0])
+    (q,) = lc.apply_track_entries([b], {}, {arr_key})
+    assert not q["cancelled"] and "arrivée 839608 annulée" in lc.track_occupation_text(lc.track_occupations([q])[0])
+    (t,) = lc.apply_track_entries([b], {}, {dep_key, arr_key})
+    assert t["cancelled"]
