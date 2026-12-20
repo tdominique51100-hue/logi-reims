@@ -62,3 +62,10 @@ def test_couleur_des_barres_de_voie():
     assert lc.track_bar_kind(_occ(kind="depart", end=600), 500) == "depart"
     assert lc.track_bar_kind(_occ(kind="depart", conflict=True), 500) == "conflit"
     assert set(lc.TRACK_BAR_COLORS) == {"sejour", "passe", "estime", "conflit", "annule", "arrivee", "depart"}
+
+
+def test_couleurs_des_alarmes():
+    # Couleur de fond principale de chaque catégorie d'alarme = charte.
+    assert lc.ALARM_COLORS["departure"][0] == lc.CHARTE["rouge_alerte"]
+    assert lc.ALARM_COLORS["voie_v"][0] == lc.CHARTE["bleu_quai"]
+    assert lc.ALARM_COLORS["convergence"][0] == lc.CHARTE["orange_retard"]

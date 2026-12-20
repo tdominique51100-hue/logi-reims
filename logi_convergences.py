@@ -881,10 +881,11 @@ def voie_v_due(alerts, schedule_date, now):
 
 
 # Couleurs des fenêtres d'alarme (deux teintes qui alternent pour clignoter).
+# Fond de l'alarme, puis teinte plus claire du clignotement (charte 1.4.0).
 ALARM_COLORS = {
-    "departure": ("#A71920", "#D12B32"),    # rouge
-    "convergence": ("#A53A16", "#C45120"),  # orange
-    "voie_v": ("#1D3F8C", "#2952A3"),       # bleu
+    "departure": ("#B0122C", "#D0243F"),    # rouge alerte
+    "convergence": ("#9A4D00", "#B65F05"),  # orange retard
+    "voie_v": ("#2952A3", "#3B67C0"),       # bleu à quai
 }
 
 
@@ -1670,7 +1671,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         body = ttk.Frame(dlg, style="Main.TFrame", padding=(22, 18, 22, 14))
         body.pack(fill="both", expand=True)
-        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=(UI_FONT, 14, "bold")).pack(anchor="w")
+        tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=(UI_FONT_SEMI, 15)).pack(anchor="w")
         ttk.Label(body, text=f"Vous utilisez la version {APP_VERSION}.", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 10))
         if update["notes"]:
             notes = update["notes"] if len(update["notes"]) < 900 else update["notes"][:900] + "…"
@@ -1703,6 +1704,11 @@ class App(tk.Tk):
         except tk.TclError:
             pass
         f, fs = UI_FONT, UI_FONT_SEMI
+        # Fenêtres secondaires (dialogues, aide) sur le fond de la charte.
+        self.option_add("*Toplevel.background", C_BG)
+        self.option_add("*Listbox.font", (f, 10))
+        self.option_add("*Listbox.selectBackground", "#DCE5F5")
+        self.option_add("*Listbox.selectForeground", C_NAVY)
         style.configure(".", font=(f, 10), background=C_BG, foreground=C_TEXT)
         style.configure("Main.TFrame", background=C_BG)
         style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER,
@@ -2330,23 +2336,23 @@ class App(tk.Tk):
         dlg.title("Mode d’emploi — Logi Reims")
         dlg.geometry("780x660")
         dlg.minsize(620, 480)
-        dlg.configure(bg="#F2F5F9")
+        dlg.configure(bg=C_BG)
         dlg.transient(self)
 
         header = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 16, 20, 10))
         header.pack(fill="x")
-        ttk.Label(header, text="Mode d’emploi", style="Section.TLabel", font=(UI_FONT, 16, "bold")).pack(anchor="w")
-        ttk.Label(header, text="Départs en direct, alertes et analyse indicative des convergences", style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(header, text="Mode d’emploi", style="BgSection.TLabel", font=(UI_FONT_SEMI, 17)).pack(anchor="w")
+        ttk.Label(header, text="Départs en direct, alertes, convergences et occupation des voies", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 0))
 
         frame = ttk.Frame(dlg, padding=(20, 0, 20, 12))
         frame.pack(fill="both", expand=True)
-        manual = tk.Text(frame, wrap="word", font=(UI_FONT, 10), bg="white", fg="#24364B", relief="flat", padx=18, pady=14, spacing3=4)
+        manual = tk.Text(frame, wrap="word", font=(UI_FONT, 10), bg="white", fg=C_TEXT, relief="flat", padx=18, pady=14, spacing3=4)
         scroll = ttk.Scrollbar(frame, orient="vertical", command=manual.yview)
         manual.configure(yscrollcommand=scroll.set)
         manual.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        manual.tag_configure("title", font=(UI_FONT, 11, "bold"), foreground="#1D5FA7", spacing1=10, spacing3=4)
-        manual.tag_configure("body", font=(UI_FONT, 10), foreground="#24364B", lmargin1=4, lmargin2=4, spacing3=5)
+        manual.tag_configure("title", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, spacing1=10, spacing3=4)
+        manual.tag_configure("body", font=(UI_FONT, 10), foreground=C_TEXT, lmargin1=4, lmargin2=4, spacing3=5)
 
         sections = [
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
@@ -2528,7 +2534,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Données temps réel SNCF", font=(UI_FONT, 14, "bold")).pack(anchor="w", padx=22, pady=(20, 8))
+        ttk.Label(dlg, text="Données temps réel SNCF", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=22, pady=(20, 8))
         ttk.Label(dlg, text="La clé est chiffrée dans le profil Windows de cet utilisateur. Elle n’est pas intégrée au code source ni à l’EXE.", wraplength=500, justify="left").pack(anchor="w", padx=22, pady=(0, 14))
         form = ttk.Frame(dlg, padding=(22, 4))
         form.pack(fill="x")
@@ -2591,7 +2597,7 @@ class App(tk.Tk):
         dlg.minsize(580, 480)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=(UI_FONT, 14, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=20, pady=(18, 4))
         ttk.Label(dlg, text="Les en-têtes reconnus sont détectés automatiquement. Ces colonnes servent de secours si leur nom ou leur emplacement change.", wraplength=560, justify="left").pack(anchor="w", padx=20, pady=(0, 12))
         tabs = ttk.Notebook(dlg)
         tabs.pack(fill="both", expand=True, padx=16, pady=(0, 10))
@@ -2723,7 +2729,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=(UI_FONT, 11, "bold"), justify="center").pack(pady=(18, 12))
+        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, justify="center").pack(pady=(18, 12))
         form = ttk.Frame(dlg, padding=16)
         form.pack(fill="both", expand=True)
         ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=8)
@@ -2864,10 +2870,10 @@ class App(tk.Tk):
             popup.configure(bg=colors[0])
             popup.attributes("-topmost", True)
             popup.protocol("WM_DELETE_WINDOW", lambda cat=category: self._close_alarm_popups(cat))
-            header = tk.Label(popup, text=f"⚠  {title}", font=(UI_FONT, 20, "bold"), fg="white", bg=colors[0], pady=12)
+            header = tk.Label(popup, text=f"⚠  {title}", font=(UI_FONT_SEMI, 20), fg="white", bg=colors[0], pady=12)
             header.pack(fill="x")
-            body = tk.Label(popup, text=message, font=(UI_FONT, body_size, "bold"), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
-            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=(UI_FONT, 12, "bold"), fg="#14253D", bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
+            body = tk.Label(popup, text=message, font=(UI_FONT_SEMI, body_size), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
+            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=(UI_FONT_SEMI, 12), fg=C_NAVY, bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
             # Bouton placé avant le message : il reste visible même si le texte est long.
             acknowledge.pack(side="bottom", pady=(0, 14))
             body.pack(fill="both", expand=True)
@@ -3092,7 +3098,7 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=(UI_FONT, 12, "bold")).pack(anchor="w", padx=20, pady=(18, 4))
+        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=(UI_FONT_SEMI, 13), foreground=C_NAVY).pack(anchor="w", padx=20, pady=(18, 4))
         ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur {SRC_SITE}.", wraplength=400, justify="left").pack(anchor="w", padx=20)
         var = tk.StringVar(value=self.tchoo_uic)
         ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
