@@ -12,8 +12,9 @@
 ## Règle voie V (décidée par l'utilisateur)
 
 Une ligne du programme qui a une heure dans la colonne **Arrivée** et **V**
-dans la colonne **Voie** déclenche une alerte. La voie V n'a pas de
-convergence : les convergences restent limitées aux voies A à G.
+dans la colonne **Voie** déclenche une alerte, quelle que soit la provenance
+(Champagne-Ardenne TGV, Épernay, Lunéville ou une autre). La voie V n'a pas
+de convergence : les convergences restent limitées aux voies A à G.
 
 Exemple réel (feuille du 20/12/2026) : `839653 · arrivée 08:52 · voie V ·
 CHAMP. TGV → REIMS · SP · matériel 1 Z27500 · pr 720594 09:37 V`. L'alerte
