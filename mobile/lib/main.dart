@@ -163,107 +163,69 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
         return Stack(
           children: [
             Scaffold(
-              appBar: AppBar(
-                backgroundColor: cMarine,
-                foregroundColor: Colors.white,
-                titleSpacing: 16,
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'LOGI REIMS',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    Text(
-                      '${hm(maintenant)}:${maintenant.second.toString().padLeft(2, '0')}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.white70,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-                actions: [
-                  IconButton(
-                    tooltip: 'Charger le programme Excel',
-                    onPressed: _charger,
-                    icon: const Icon(Icons.upload_file),
-                  ),
-                  IconButton(
-                    tooltip: 'Actualiser Carto Tchoo',
-                    onPressed: etat.actualiserSource,
-                    icon: const Icon(Icons.refresh),
-                  ),
-                  IconButton(
-                    tooltip: 'Réglages et aide',
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => EcranReglages(etat: etat),
-                      ),
-                    ),
-                    icon: const Icon(Icons.settings),
-                  ),
-                  IconButton(
-                    tooltip: 'Quitter (garder actif ou fin de service)',
-                    onPressed: _quitter,
-                    icon: const Icon(Icons.power_settings_new),
-                  ),
-                ],
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(38),
-                  child: Container(
-                    color: cMarine2,
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Flexible(
-                          flex: 3,
-                          child: _Voyant(
-                            nomSource,
-                            !etat.retardsAuto
-                                ? 'désactivé'
-                                : etat.sourceEnErreur
-                                ? 'inaccessible'
-                                : etat.derniereActualisation == null
-                                ? 'en attente'
-                                : '${hm(etat.derniereActualisation!)} · ${etat.tableau?.retards.length ?? 0} retard(s)',
-                            !etat.retardsAuto ||
-                                    etat.derniereActualisation == null &&
-                                        !etat.sourceEnErreur
-                                ? Colors.grey
-                                : etat.sourceEnErreur
-                                ? Colors.redAccent
-                                : (etat.tableau?.retards.isNotEmpty ?? false)
-                                ? Colors.amber
-                                : Colors.greenAccent,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          flex: 2,
-                          child: _Voyant(
-                            'Programme',
-                            etat.nomFichier ?? 'aucun',
-                            etat.programme == null
-                                ? Colors.grey
-                                : etat.programmeDuJour
-                                ? Colors.greenAccent
-                                : Colors.amber,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
               body: Column(
                 children: [
+                  EnTete(
+                    maintenant: maintenant,
+                    boutons: [
+                      IconButton(
+                        tooltip: 'Charger le programme Excel',
+                        onPressed: _charger,
+                        icon: const Icon(Icons.upload_file_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Actualiser Carto Tchoo',
+                        onPressed: etat.actualiserSource,
+                        icon: const Icon(Icons.refresh),
+                      ),
+                      IconButton(
+                        tooltip: 'Réglages et aide',
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => EcranReglages(etat: etat),
+                          ),
+                        ),
+                        icon: const Icon(Icons.tune),
+                      ),
+                      IconButton(
+                        tooltip: 'Quitter (garder actif ou fin de service)',
+                        onPressed: _quitter,
+                        icon: const Icon(Icons.power_settings_new),
+                      ),
+                    ],
+                    voyants: [
+                      _Voyant(
+                        nomSource,
+                        !etat.retardsAuto
+                            ? 'désactivé'
+                            : etat.sourceEnErreur
+                            ? 'inaccessible'
+                            : etat.derniereActualisation == null
+                            ? 'en attente'
+                            : '${hm(etat.derniereActualisation!)} · ${etat.tableau?.retards.length ?? 0} retard(s)',
+                        !etat.retardsAuto ||
+                                etat.derniereActualisation == null &&
+                                    !etat.sourceEnErreur
+                            ? cSourceAttente
+                            : etat.sourceEnErreur
+                            ? cSourceEnPanne
+                            : (etat.tableau?.retards.isNotEmpty ?? false)
+                            ? cSourcePartielle
+                            : cVertSource,
+                      ),
+                      const SizedBox(height: 3),
+                      _Voyant(
+                        'Programme',
+                        etat.nomFichier ?? 'aucun',
+                        etat.programme == null
+                            ? cSourceAttente
+                            : etat.programmeDuJour
+                            ? cVertSource
+                            : cSourcePartielle,
+                      ),
+                    ],
+                  ),
                   if (etat.miseAJour != null && !etat.miseAJourMasquee)
                     BandeauMiseAJour(etat: etat),
                   if (!etat.enService) BandeauHorsService(etat: etat),
@@ -280,46 +242,44 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: _onglet,
-                onDestinationSelected: (i) => setState(() => _onglet = i),
-                destinations: [
-                  NavigationDestination(
-                    icon: Badge(
-                      isLabelVisible: etat.departs.isNotEmpty,
-                      label: Text('${etat.departs.length}'),
-                      child: const Icon(Icons.train),
-                    ),
-                    label: 'Départs',
-                  ),
-                  NavigationDestination(
-                    icon: Badge(
-                      isLabelVisible: etat.convergences.isNotEmpty,
-                      label: Text('${etat.convergences.length}'),
-                      child: const Icon(Icons.compare_arrows),
-                    ),
-                    label: 'Convergences',
-                  ),
-                  NavigationDestination(
-                    icon: Badge(
-                      isLabelVisible: etat.occupations.any((o) => o.conflit),
-                      backgroundColor: cRouge,
-                      label: Text(
-                        '${etat.occupations.where((o) => o.conflit).length}',
+              bottomNavigationBar: DecoratedBox(
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: cBord)),
+                ),
+                child: NavigationBar(
+                  selectedIndex: _onglet,
+                  onDestinationSelected: (i) => setState(() => _onglet = i),
+                  destinations: [
+                    NavigationDestination(
+                      icon: _Pastille(
+                        etat.departs.length,
+                        const Icon(Icons.train_outlined),
                       ),
-                      child: const Icon(Icons.view_timeline_outlined),
+                      label: 'Départs',
                     ),
-                    label: 'Voies',
-                  ),
-                  NavigationDestination(
-                    icon: Badge(
-                      isLabelVisible: ecarts > 0,
-                      label: Text('$ecarts'),
-                      child: const Icon(Icons.fact_check_outlined),
+                    NavigationDestination(
+                      icon: _Pastille(
+                        etat.convergences.length,
+                        const Icon(Icons.swap_horiz),
+                      ),
+                      label: 'Convergences',
                     ),
-                    label: 'Comparaison',
-                  ),
-                ],
+                    NavigationDestination(
+                      icon: _Pastille(
+                        etat.occupations.where((o) => o.conflit).length,
+                        const Icon(Icons.view_timeline_outlined),
+                      ),
+                      label: 'Voies',
+                    ),
+                    NavigationDestination(
+                      icon: _Pastille(
+                        ecarts,
+                        const Icon(Icons.fact_check_outlined),
+                      ),
+                      label: 'Comparaison',
+                    ),
+                  ],
+                ),
               ),
             ),
             if (etat.alarmesEnCours.isNotEmpty) BandeauAlarme(etat: etat),
@@ -330,6 +290,152 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
   }
 }
 
+/// En-tête bleu nuit : repère LR, « LOGI REIMS », boutons, puis l'heure en
+/// jaune signal et les deux voyants (source des retards, programme).
+class EnTete extends StatelessWidget {
+  const EnTete({
+    super.key,
+    required this.maintenant,
+    required this.boutons,
+    required this.voyants,
+  });
+  final DateTime maintenant;
+  final List<Widget> boutons;
+  final List<Widget> voyants;
+
+  @override
+  Widget build(BuildContext context) {
+    final heure =
+        '${hm(maintenant)}:${maintenant.second.toString().padLeft(2, '0')}';
+    // Icônes claires dans la barre d'état du téléphone, sur le bleu nuit.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Material(
+        color: cBleuNuit,
+        // Signalétique : la taille du texte suit le réglage du téléphone, mais
+        // plafonnée pour que l'en-tête ne déborde jamais.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 2, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  IconButtonTheme(
+                    data: IconButtonThemeData(
+                      // Boutons de 44 px (maquette) : le titre tient
+                      // en entier même sur un petit écran de 360 px.
+                      style: IconButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        iconSize: 22,
+                        minimumSize: const Size(44, 44),
+                        maximumSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const RepereLR(),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'LOGI REIMS',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.fade,
+                            style: texteSignal(
+                              19,
+                              couleur: Colors.white,
+                            ).copyWith(letterSpacing: 1.6),
+                          ),
+                        ),
+                        ...boutons,
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          heure,
+                          style: texteSignal(
+                            34,
+                            couleur: cJauneSignal,
+                          ).copyWith(height: 1.06, letterSpacing: 1),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: voyants,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Repère « LR » jaune signal sur bleu nuit, à la place d'un logo.
+class RepereLR extends StatelessWidget {
+  const RepereLR({super.key, this.taille = 32});
+  final double taille;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: taille,
+      height: taille,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: cJauneSignal,
+        borderRadius: BorderRadius.circular(taille * 0.16),
+      ),
+      child: Text(
+        'LR',
+        textScaler: TextScaler.noScaling,
+        style: texteSignal(
+          taille * 0.47,
+          couleur: cBleuNuit,
+          graisse: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Pastille rouge du nombre d'éléments d'un onglet (rien quand il vaut 0).
+class _Pastille extends StatelessWidget {
+  const _Pastille(this.nombre, this.icone);
+  final int nombre;
+  final Widget icone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Badge(
+      isLabelVisible: nombre > 0,
+      backgroundColor: cRougeAlerte,
+      textColor: Colors.white,
+      textStyle: texteSignal(12, graisse: FontWeight.w700),
+      label: Text('$nombre'),
+      child: icone,
+    );
+  }
+}
+
+/// Voyant de l'en-tête : point de couleur, nom en blanc, détail en bleu clair.
 class _Voyant extends StatelessWidget {
   const _Voyant(this.nom, this.texte, this.couleur);
   final String nom;
@@ -341,23 +447,35 @@ class _Voyant extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.circle, size: 10, color: couleur),
-        const SizedBox(width: 6),
-        Text(
-          nom,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-            fontSize: 12.5,
-          ),
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            texte,
+            nom,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            texte,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: texteSignal(
+              12.5,
+              couleur: cTexteSurNuit,
+              graisse: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -374,31 +492,37 @@ class BandeauMiseAJour extends StatelessWidget {
   Widget build(BuildContext context) {
     final maj = etat.miseAJour!;
     return Material(
-      color: const Color(0xFF1D4ED8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      color: cFondBleuClair,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(
+            left: BorderSide(color: cBleuQuai, width: 4),
+            bottom: BorderSide(color: cBord),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
         child: Row(
           children: [
-            const Icon(Icons.system_update, color: Colors.white),
+            const Icon(Icons.system_update_outlined, color: cBleuQuai),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Version ${maj.version} disponible',
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                  color: cBleuNuit,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
                 ),
               ),
             ),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.white70),
               onPressed: etat.masquerMiseAJour,
               child: const Text('Plus tard'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF1D4ED8),
+                backgroundColor: cBleuNuit,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
               ),
               onPressed: () => ouvrirPage(context, maj.telechargement),
@@ -419,27 +543,32 @@ class BandeauHorsService extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF475569),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+      color: cGrisAnnule,
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(
+            left: BorderSide(color: cEncreDouce, width: 4),
+            bottom: BorderSide(color: cBordChamp),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
         child: Row(
           children: [
-            const Icon(Icons.notifications_off, color: Colors.white),
+            const Icon(Icons.notifications_off_outlined, color: cEncre),
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
                 'Hors service : aucune alarme ne sonnera',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                  color: cEncre,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
                 ),
               ),
             ),
             const SizedBox(width: 8),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF1E293B),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
               ),
               onPressed: etat.reprendreService,
@@ -467,10 +596,10 @@ class BandeauAlarme extends StatelessWidget {
     bool toutes(String debut) =>
         alarmes.every((a) => a.titre.startsWith(debut));
     final fond = toutes('CONVERGENCE')
-        ? const Color(0xFFB45309)
+        ? cOrangeRetard
         : toutes('ITINÉRAIRE MANUEL')
-        ? const Color(0xFF2952A3)
-        : const Color(0xFFA61B22);
+        ? cBleuQuai
+        : cRougeAlerte;
     return Positioned.fill(
       child: Material(
         color: fond,
@@ -492,11 +621,11 @@ class BandeauAlarme extends StatelessWidget {
                       ? alarmes.first.titre
                       : '${alarmes.length} ALARMES À ACQUITTER',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  style: texteSignal(
+                    27,
+                    couleur: Colors.white,
+                    graisse: FontWeight.w700,
+                  ).copyWith(letterSpacing: 0.6),
                 ),
                 const SizedBox(height: 16),
                 Expanded(
@@ -512,7 +641,8 @@ class BandeauAlarme extends StatelessWidget {
                             alarmes[i].titre,
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
                             ),
                           ),
                         Text(
@@ -520,7 +650,7 @@ class BandeauAlarme extends StatelessWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 19,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             height: 1.35,
                           ),
                         ),
@@ -534,19 +664,19 @@ class BandeauAlarme extends StatelessWidget {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: fond,
+                      foregroundColor: cBleuNuit,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     onPressed: etat.acquitterTout,
-                    child: const Text(
+                    child: Text(
                       'ACQUITTER',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2,
-                      ),
+                      style: texteSignal(
+                        28,
+                        couleur: cBleuNuit,
+                        graisse: FontWeight.w700,
+                      ).copyWith(letterSpacing: 2.4),
                     ),
                   ),
                 ),

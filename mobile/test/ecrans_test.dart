@@ -6,8 +6,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logi_reims/ecrans/commun.dart';
 import 'package:logi_reims/etat.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
+import 'package:logi_reims/logique/mises_a_jour.dart';
 import 'package:logi_reims/logique/voies.dart';
 import 'package:logi_reims/main.dart';
 import 'package:logi_reims/services/alarmes.dart';
@@ -61,6 +63,49 @@ void main() {
     await tester.pump();
     return (etat, alarmes);
   }
+
+  testWidgets('en-tête bleu nuit : repère LR, heure jaune, pastilles rouges', (
+    tester,
+  ) async {
+    await preparer(tester);
+    expect(find.text('LR'), findsOneWidget);
+    expect(find.text('LOGI REIMS'), findsOneWidget);
+    final heure = tester.widget<Text>(find.text('08:30:00'));
+    expect(heure.style?.color, cJauneSignal);
+    final pastilles = tester.widgetList<Badge>(find.byType(Badge));
+    expect(pastilles, isNotEmpty);
+    for (final p in pastilles) {
+      expect(p.backgroundColor, cRougeAlerte);
+    }
+    // Les boutons gardent leurs libellés d'accessibilité.
+    for (final libelle in [
+      'Charger le programme Excel',
+      'Actualiser Carto Tchoo',
+      'Réglages et aide',
+      'Quitter (garder actif ou fin de service)',
+    ]) {
+      expect(find.byTooltip(libelle), findsOneWidget);
+    }
+  });
+
+  testWidgets('bandeau de mise à jour aux couleurs de la charte', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    etat.miseAJour = const MiseAJour(
+      version: '1.5.0',
+      notes: '',
+      page: 'https://exemple.invalid',
+      telechargement: 'https://exemple.invalid/apk',
+    );
+    etat.notifyListeners();
+    await tester.pump();
+    expect(find.text('Version 1.5.0 disponible'), findsOneWidget);
+    final bouton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Télécharger'),
+    );
+    expect(bouton.style?.backgroundColor?.resolve(<WidgetState>{}), cBleuNuit);
+  });
 
   testWidgets('les trois onglets s\'affichent', (tester) async {
     await preparer(tester);

@@ -29,6 +29,7 @@ const cFondBleuClair = Color(0xFFEEF2F8);
 const cIndicateur = Color(0xFFE3E9F4);
 const cTexteSurNuit = Color(0xFFA9B6CB);
 const cSourcePartielle = Color(0xFFF5A524);
+const cSourceAttente = Color(0xFF8A9BB5);
 const cSourceEnPanne = Color(0xFFF0525F);
 const cFondRouge = Color(0xFFFDECEE);
 const cBordRouge = Color(0xFFF3C3CB);
