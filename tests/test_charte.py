@@ -39,3 +39,26 @@ def test_police_des_titres_et_chiffres():
     assert lc.pick_semibold_font(["Bahnschrift", "Bahnschrift SemiBold"], "Bahnschrift") == "Bahnschrift SemiBold"
     assert lc.pick_semibold_font(["Segoe UI", "Segoe UI Semibold"], "Segoe UI") == "Segoe UI Semibold"
     assert lc.pick_semibold_font(["Segoe UI"], "Segoe UI") == "Segoe UI"
+
+
+def _occ(**autres):
+    o = {"kind": "sejour", "start": 600, "end": 640, "cancelled": False, "conflict": False}
+    o.update(autres)
+    return o
+
+
+def test_couleur_des_barres_de_voie():
+    # Séjour à quai : bleu plein ; déjà passé : bleu pâle (seulement si l'heure est connue).
+    assert lc.track_bar_kind(_occ(), 620) == "sejour"
+    assert lc.track_bar_kind(_occ(), 641) == "passe"
+    assert lc.track_bar_kind(_occ(), None) == "sejour"
+    assert lc.track_bar_kind(_occ(estimated=True), 620) == "estime"
+    assert lc.track_bar_kind(_occ(conflict=True), 620) == "conflit"
+    # Annulé l'emporte, puis « déjà passé » (un chevauchement fini n'est plus à traiter).
+    assert lc.track_bar_kind(_occ(conflict=True, cancelled=True), 620) == "annule"
+    assert lc.track_bar_kind(_occ(conflict=True), 700) == "passe"
+    # Arrivée seule / départ seul : trait sarcelle / violet.
+    assert lc.track_bar_kind(_occ(kind="arrivee", end=600), 700) == "arrivee"
+    assert lc.track_bar_kind(_occ(kind="depart", end=600), 500) == "depart"
+    assert lc.track_bar_kind(_occ(kind="depart", conflict=True), 500) == "conflit"
+    assert set(lc.TRACK_BAR_COLORS) == {"sejour", "passe", "estime", "conflit", "annule", "arrivee", "depart"}
