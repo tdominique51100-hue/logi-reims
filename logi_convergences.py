@@ -1086,6 +1086,14 @@ TT24_WINDOW_BEFORE = 180   # minutes gardées avant l'heure actuelle
 TT24_WINDOW_AFTER = 300    # minutes gardées après (comme Carto Tchoo : ~5 h)
 
 
+def delay_origin_text(source, cause):
+    """Colonne « Origine du retard » : la cause publiée d'abord, la source entre
+    parenthèses (« Réutilisation d'un train (Carto Tchoo) ») ; la source seule
+    si la cause n'est pas connue."""
+    cause = str(cause or "").strip()
+    return f"{cause} ({source})" if cause else source
+
+
 def normalize_train(value):
     """Numéro de train sans zéros de tête ni « .0 » (ex. « 839210 »)."""
     text, number = parse_train_number(value)
@@ -2810,7 +2818,7 @@ class App(tk.Tk):
             info = self.tchoo_delays.get(number)
             if info and info["minutes"] > best:
                 best = info["minutes"]
-                origin = f"{SRC_NAME}" + (f" · {info['cause']}" if info["cause"] else "")
+                origin = delay_origin_text(SRC_NAME, info["cause"])
         return best, origin
 
     def _effective_delay(self, train, manual=0):
