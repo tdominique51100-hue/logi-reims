@@ -38,6 +38,9 @@ except ImportError:
 MATRIX_P = {("B", "C"), ("B", "D"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
 MATRIX_I = {("B", "A"), ("C", "D"), ("D", "C"), ("E", "F"), ("F", "E")}
 TRACKS = set("ABCDEFG")
+# Colonnes facultatives du programme, repérées par leur titre (feuille réelle :
+# Evo Voie, Matériel sur 2 cases, Réutilisation sur 3 cases, Divers).
+OPTIONAL_COLUMNS = ("evo voie", "materiel", "reutilisation", "divers")
 
 # Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
 # vérifié par les tests). À augmenter avant chaque publication.
@@ -201,6 +204,34 @@ def parse_track(value):
     return match.group(1) if match else None
 
 
+def parse_any_track(value):
+    """Voie écrite comme une lettre seule en tête de case, y compris hors A–G
+    (ex. « V ») ; None sinon (« voie 12 »)."""
+    text = str(value or "").strip().upper()
+    match = re.match(r"^([A-Z])(?:\s|$)", text)
+    return match.group(1) if match else None
+
+
+def cell_text(value):
+    """Texte d'une case Excel sur une seule ligne (« 27689\\n27923 » →
+    « 27689 27923 », 1.0 → « 1 »)."""
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return " ".join(str(value).split())
+
+
+def parse_reuse(value):
+    """Case « Réutilisation » : « du GR9855 » → (« du », « GR9855 »),
+    « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »)."""
+    text = cell_text(value)
+    match = re.fullmatch(r"(du|pr)\s+(.+)", text, re.I)
+    if match:
+        return match.group(1).lower(), match.group(2).strip()
+    return "", text
+
+
 def classify_zone(value):
     city = re.sub(r"[^a-z0-9]+", " ", plain(value)).strip()
     if not city:
@@ -254,8 +285,10 @@ def workbook_schedule_full(path, config=None):
             header_values = next(sheet.iter_rows(min_row=row_num, max_row=row_num, values_only=True, max_col=min(sheet.max_column, 100)))
             for col_num, value in enumerate(header_values):
                 label = plain(value)
-                if label in ("marche", "arrivee", "depart", "voie", "origine", "terminus"):
-                    found[label] = col_num
+                # Première occurrence : la feuille réelle a une 2e colonne « Voie »
+                # (celle de la réutilisation), qui ne doit pas remplacer la vraie.
+                if label in ("marche", "arrivee", "depart", "voie", "origine", "terminus") + OPTIONAL_COLUMNS:
+                    found.setdefault(label, col_num)
             if {"marche", "arrivee", "depart", "voie", "origine", "terminus"}.issubset(found):
                 header_row, columns = row_num, found
                 break
@@ -275,35 +308,59 @@ def workbook_schedule_full(path, config=None):
 
         seen_arrivals = set()
         seen_departures = set()
-        data_max_col = max(columns.values()) + 1
+        # Colonnes facultatives : Matériel (nombre, type), Réutilisation (texte,
+        # heure, voie) ; la feuille les a si elle a « Evo Voie » ou « Réutilisation ».
+        reuse_columns = "evo voie" in columns or "reutilisation" in columns
+        spans = {"materiel": 1, "reutilisation": 2}
+        data_max_col = max(col + spans.get(label, 0) for label, col in columns.items()) + 1
         for row_num, row in enumerate(sheet.iter_rows(min_row=header_row + 1, max_col=data_max_col, values_only=True), start=header_row + 1):
-            train_raw = row[columns["marche"]] if columns["marche"] < len(row) else None
-            arrival_raw = row[columns["arrivee"]] if columns["arrivee"] < len(row) else None
-            departure_raw = row[columns["depart"]] if columns["depart"] < len(row) else None
-            track_raw = row[columns["voie"]] if columns["voie"] < len(row) else None
-            origin_raw = row[columns["origine"]] if columns["origine"] < len(row) else None
-            destination_raw = row[columns["terminus"]] if columns["terminus"] < len(row) else None
+            def cell(label, offset=0):
+                col = columns.get(label)
+                return row[col + offset] if col is not None and col + offset < len(row) else None
+            train_raw = cell("marche")
+            arrival_raw = cell("arrivee")
+            departure_raw = cell("depart")
+            track_raw = cell("voie")
+            origin_raw = cell("origine")
+            destination_raw = cell("terminus")
             train_text, train_value = parse_train_number(train_raw)
             track = parse_track(track_raw)
+            any_track = parse_any_track(track_raw)
+            arrival_min, departure_min = parse_clock(arrival_raw), parse_clock(departure_raw)
+            # Le tableau d'occupation dessine aussi les voies hors A–G (ex. « V ») ;
+            # les convergences (plus bas) restent limitées aux voies A–G.
+            if train_value is not None and any_track is not None and (arrival_min is not None or departure_min is not None):
+                reuse_dir, reuse_train = parse_reuse(cell("reutilisation"))
+                extra = {
+                    "evo": cell_text(cell("evo voie")),
+                    "material": " · ".join(t for t in (cell_text(cell("materiel")), cell_text(cell("materiel", 1))) if t),
+                    "misc": cell_text(cell("divers")),
+                    "reuse_dir": reuse_dir, "reuse_train": reuse_train,
+                    "reuse_time": parse_clock(cell("reutilisation", 1)),
+                    "reuse_track": parse_any_track(cell("reutilisation", 2)) or "",
+                    "reuse_columns": reuse_columns,
+                }
+                # La tête et la queue d'un même train (T PASS / Q SP) ont les mêmes
+                # heures : la réutilisation les distingue.
+                occupation_key = (train_text, any_track, arrival_min, departure_min, extra["evo"], reuse_train, extra["reuse_time"])
+                if occupation_key not in seen_occupations:
+                    seen_occupations.add(occupation_key)
+                    occupations.append({
+                        "train": train_text, "track": any_track,
+                        "arrival": arrival_min, "departure": departure_min,
+                        "origin": "" if origin_raw is None else str(origin_raw).strip(),
+                        "destination": "" if destination_raw is None else str(destination_raw).strip(),
+                        "sheet": sheet.title, "row": row_num,
+                        # Même clé que l'onglet Départs : un changement de voie ou une
+                        # annulation saisi d'un côté vaut aussi de l'autre.
+                        "key": f"{sheet.title}:{row_num}:{train_text}",
+                        **extra,
+                    })
             if train_value is None or track not in TRACKS:
                 if arrival_raw is not None or departure_raw is not None:
                     skipped += 1
                 continue
             parity = "P" if train_value % 2 == 0 else "I"
-            arrival_min, departure_min = parse_clock(arrival_raw), parse_clock(departure_raw)
-            occupation_key = (train_text, track, arrival_min, departure_min)
-            if (arrival_min is not None or departure_min is not None) and occupation_key not in seen_occupations:
-                seen_occupations.add(occupation_key)
-                occupations.append({
-                    "train": train_text, "track": track,
-                    "arrival": arrival_min, "departure": departure_min,
-                    "origin": "" if origin_raw is None else str(origin_raw).strip(),
-                    "destination": "" if destination_raw is None else str(destination_raw).strip(),
-                    "sheet": sheet.title, "row": row_num,
-                    # Même clé que l'onglet Départs : un changement de voie ou une
-                    # annulation saisi d'un côté vaut aussi de l'autre.
-                    "key": f"{sheet.title}:{row_num}:{train_text}",
-                })
             for raw_time, bucket in ((arrival_raw, arrivals), (departure_raw, departures)):
                 minutes = parse_clock(raw_time)
                 if minutes is None:
@@ -1166,7 +1223,10 @@ def _legacy_departures(path, config=None):
             header = None
             for row_num in range(1, min(sheet.max_row or 1, 12) + 1):
                 vals = [plain(c.value) for c in next(sheet.iter_rows(min_row=row_num, max_row=row_num, max_col=min(sheet.max_column, 100)))]
-                labels = {v: i for i, v in enumerate(vals) if v in ("marche", "depart", "voie", "terminus", "destination")}
+                labels = {}
+                for i, v in enumerate(vals):
+                    if v in ("marche", "depart", "voie", "terminus", "destination"):
+                        labels.setdefault(v, i)  # première colonne « Voie » : celle du train
                 if "marche" in labels and "depart" in labels and "voie" in labels and ("terminus" in labels or "destination" in labels):
                     header = (row_num, labels)
                     break

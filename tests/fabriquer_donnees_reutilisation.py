@@ -1,0 +1,98 @@
+"""Fabrique la feuille d'essai « réutilisation du matériel » (tests PC et Android).
+
+Elle reproduit la feuille imprimée du dimanche 20 décembre 2026 (photo envoyée
+par l'utilisateur) : colonnes Evo Voie, Matériel (2 cases), Réutilisation
+(2 cases), Voie de la réutilisation et Divers, en plus des six colonnes
+habituelles. Une ligne d'essai est ajoutée à la fin (839999, départ au garage
+sans heure de réutilisation).
+
+Usage, depuis la racine du dépôt :
+    python -I tests/fabriquer_donnees_reutilisation.py
+"""
+import sys
+from datetime import datetime, time
+from pathlib import Path
+
+from openpyxl import Workbook
+
+RACINE = Path(__file__).resolve().parents[1]
+FEUILLE = RACINE / "mobile" / "test" / "donnees" / "programme_reutilisation.xlsx"
+
+TITRES = ["Marche", "Arrivée", "Départ", "Voie", "Origine", "Terminus", "Evo Voie",
+          "Matériel", None, "Réutilisation", None, "Voie", "Divers"]
+
+
+def h(texte):
+    """« 07:38 » ou « 10:36:30 » → heure Excel (datetime.time)."""
+    parties = [int(p) for p in texte.split(":")]
+    return time(*parties)
+
+
+# Marche, Arrivée, Départ, Voie, Origine, Terminus, Evo Voie, nombre, matériel,
+# réutilisation, heure, voie de la réutilisation, Divers.
+LIGNES = [
+    (839855, None, h("07:38"), "A", "REIMS", "CHAUMONT", "de GRIL", 1, "B82505", "du GR9855", h("07:33"), "A", "de 839764 J-1"),
+    (839652, None, h("08:06"), "E", "REIMS", "CHAMP. TGV", "de GRIL", 1, "27921", "du GR9652", h("08:01"), "E", "de 839768 J-1"),
+    (839715, None, h("08:30"), "G", "REIMS", "SEDAN", "de 27B", 1, "B82515", "du CB9715", h("08:25"), "G", "de 839860 J-1"),
+    (839608, h("08:35"), None, "F", "CHALONS", "REIMS", "SP", 1, "X76500", "pr 839256", h("09:41"), "F", None),
+    (2720, h("08:39"), None, "C", "SEDAN", "PARIS EST", "SP", 1, "TGV", "pr 2720", h("08:45"), "C", None),
+    (2720, None, h("08:45"), "C", "SEDAN", "PARIS EST", "EP", 1, "TGV", "du 2720", h("08:39"), "C", None),
+    (839653, h("08:52"), None, "V", "CHAMP. TGV", "REIMS", "SP", 1, "Z27500", "pr 720594", h("09:37"), "V", None),
+    (839916, None, h("09:19"), "E", "REIMS", "EPERNAY", "de 23B à Raccoder", 2, "27689\n27923", "du CB9916", h("09:14"), "E",
+     "T de Q839758 /Q de 839947 J-2"),
+    (839259, h("09:26"), None, "C", "LAON", "REIMS", "SP", 1, "X76500", "pr 839607", h("09:35"), "C", None),
+    (839607, None, h("09:35"), "C", "REIMS", "CHALONS", "EP", 1, "X76500", "du 839259", h("09:26"), "C", None),
+    (720594, None, h("09:37"), "V", "REIMS", "CHAMP. TGV", "EP", 1, "Z27500", "du 839653", h("08:52"), "V", None),
+    (839256, None, h("09:41"), "F", "REIMS", "LAON", "EP", 1, "X76500", "du 839608", h("08:35"), "F", None),
+    (839723, h("10:22"), None, "G", "CHAMP. TGV", "CHARLEVILLE", "SP", 1, "Z27500", "pr 839723", h("10:30"), "G", None),
+    (839854, h("10:23"), None, "F", "CULMONT-CH.", "REIMS", "SP", 1, "X76500", "pr 839861", h("11:35"), "F", None),
+    (839722, h("10:30"), None, "A", "SEDAN", "CHAMP. TGV", "SP", 1, "Z27500", "pr 839722", h("10:36"), "A", None),
+    (839723, None, h("10:30"), "G", "CHAMP. TGV", "CHARLEVILLE", "EP", 1, "Z27500", "du 839723", h("10:22"), "G", None),
+    (839722, None, h("10:36"), "A", "SEDAN", "CHAMP. TGV", "EP", 1, "Z27500", "du 839722", h("10:30"), "A", None),
+    (839917, h("10:36:30"), None, "D", "EPERNAY", "REIMS", "SP", 2, "Z27500", "pr 839922", h("11:19"), "D", None),
+    (770928, None, h("10:45"), "E", "REIMS", "EPERNAY", "de 21B", 2, "76591\n76687", "du CB0928", h("10:40"), "E",
+     "T de 839868 et Q de 839275 J-1"),
+    (839922, None, h("11:19"), "D", "REIMS", "EPERNAY", "EP", 2, "Z27500", "du 839917", h("10:36:30"), "D", None),
+    (839261, h("11:21"), None, "G", "LAON", "REIMS", "SP", 1, "X76500", "pr 839258", h("11:41"), "G", None),
+    # Tête de passage et queue laissée à quai : même train, même heure ; la
+    # réutilisation est un simple numéro et l'heure est écrite en texte.
+    (2721, h("11:29:30"), None, "B", "PARIS EST", "CHARLEVILLE", "T PASS", 2, "TGV", 2721, "11h38", "B", None),
+    (2721, h("11:29:30"), None, "B", "PARIS EST", "CHARLEVILLE", "Q SP", 2, "TGV", 2738, "13h15", "B", None),
+    (839861, None, h("11:35"), "F", "REIMS", "CHAUMONT", "EP", 1, "X76500", "du 839854", h("10:23"), "F", None),
+    (2721, None, h("11:38"), "B", "PARIS EST", "CHARLEVILLE", "EP", 1, "TGV", "du 2721", h("11:29:30"), "B", None),
+    (839258, None, h("11:41"), "G", "REIMS", "LAON", "EP", 1, "X76500", "du 839261", h("11:21"), "G", None),
+    (839733, h("12:22"), None, "G", "CHAMP. TGV", "CHARLEVILLE", "SP", 1, "Z27500", "pr 839733", h("12:30"), "G", None),
+    # Ligne d'essai (pas sur la photo) : arrivée qui part au garage, sans heure.
+    (839999, h("12:40"), None, "C", "LAON", "REIMS", "vers 27B", 1, "X76500", None, None, None, None),
+]
+
+
+def ecrire_feuille(chemin=FEUILLE, lignes=LIGNES, titres=TITRES):
+    """Écrit la feuille : titre en ligne 1, commentaires en ligne 2, titres des
+    colonnes en ligne 4 (Matériel et Réutilisation fusionnés sur 2 cases)."""
+    classeur = Workbook()
+    feuille = classeur.active
+    feuille.title = "Programme"
+    feuille["A1"] = "Journée du  dimanche 20 décembre 2026"
+    feuille["A2"] = "Commentaires:"
+    for colonne, titre in enumerate(titres, start=1):
+        feuille.cell(row=4, column=colonne, value=titre)
+    feuille.merge_cells("H4:I4")
+    feuille.merge_cells("J4:K4")
+    for numero, ligne in enumerate(lignes, start=5):
+        for colonne, valeur in enumerate(ligne, start=1):
+            if valeur is not None:
+                feuille.cell(row=numero, column=colonne, value=valeur)
+    # Dates fixes : le fichier ne change pas à chaque fabrication.
+    classeur.properties.created = classeur.properties.modified = datetime(2026, 12, 20)
+    classeur.save(chemin)
+
+
+def main():
+    ecrire_feuille()
+    print(f"Feuille écrite : {FEUILLE.relative_to(RACINE)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
