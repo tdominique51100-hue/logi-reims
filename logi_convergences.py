@@ -788,6 +788,72 @@ def track_rows(occupations):
     return sorted(TRACKS) + sorted({o["track"] for o in occupations} - TRACKS)
 
 
+def convergence_endpoints(rows, track_changes, cancelled):
+    """Arrivées et départs de l'analyse des convergences, saisies du jour
+    comprises (version 1.5.0).
+
+    « rows » : lignes du programme (« occupations » de workbook_schedule_full,
+    avant link_material). La voie retenue est la voie saisie (« track_changes »,
+    lue comme parse_any_track) si elle se lit, sinon celle du programme ; seules
+    les voies A à G comptent (V n'a pas de convergence). Une ligne annulée
+    (« cancelled ») est ignorée. Mêmes champs que les listes de
+    workbook_schedule, plus « key », « planned_track » et « track_changed » ;
+    les doublons (même train, même voie, même heure) ne comptent qu'une fois.
+    Renvoie (arrivées, départs).
+    """
+    arrivals, departures = [], []
+    seen = {"arrival": set(), "departure": set()}
+    for row in rows:
+        key = row.get("key")
+        if key in cancelled:
+            continue
+        train_text, train_value = parse_train_number(row.get("train"))
+        if train_value is None:
+            continue
+        planned = row.get("track")
+        wanted = str(track_changes.get(key) or "").strip()
+        track = (parse_any_track(wanted) if wanted else None) or planned
+        if track not in TRACKS:
+            continue
+        for field, bucket, place in (("arrival", arrivals, "origin"), ("departure", departures, "destination")):
+            minutes = row.get(field)
+            if minutes is None:
+                continue
+            endpoint = str(row.get(place) or "").strip()
+            zone = classify_zone(endpoint)
+            if zone is None or (train_text, track, minutes) in seen[field]:
+                continue
+            seen[field].add((train_text, track, minutes))
+            bucket.append({
+                "train": train_text,
+                "parity": "P" if train_value % 2 == 0 else "I",
+                "track": track,
+                "endpoint": endpoint,
+                "zone": zone,
+                "minutes": minutes,
+                "clock": f"{int(minutes // 60):02d}:{int(minutes % 60):02d}",
+                "sheet": row.get("sheet"),
+                "row": row.get("row"),
+                "key": key,
+                "planned_track": planned,
+                "track_changed": track != planned,
+            })
+    return arrivals, departures
+
+
+def convergence_alarm_key(item):
+    """Identité d'une alarme de convergence, indépendante de la place de la paire
+    dans la liste : une paire dont une voie change est une nouvelle paire."""
+    arrival, departure = item["arrival"], item["departure"]
+    return (arrival["train"], arrival["minutes"], arrival["track"],
+            departure["train"], departure["minutes"], departure["track"])
+
+
+def _shown_track(endpoint):
+    """Voie affichée dans la liste des convergences : « C ⇄ » si elle est modifiée."""
+    return f"{endpoint['track']} ⇄" if endpoint.get("track_changed") else endpoint["track"]
+
+
 def find_conflicts(arrivals, departures, max_gap):
     conflicts = []
     for arrival in arrivals:
@@ -2308,7 +2374,9 @@ class App(tk.Tk):
         return track_occupations(apply_track_entries(self.occupation_rows, self.track_changes, self.cancelled))
 
     def _tracks_changed(self, message=None):
-        """Après un changement de voie ou une annulation : recalcule et redessine."""
+        """Après un changement de voie ou une annulation : recalcule et redessine
+        (occupation des voies et convergences)."""
+        self.reanalyze(quiet=True)
         self.occupations = self._compute_occupations()
         view = self.track_canvas.xview()[0]
         self._render_tracks()
@@ -2415,7 +2483,7 @@ class App(tk.Tk):
         sections = [
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
-            ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée."),
+            ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée. Les voies modifiées (onglets Départs, Voies et Dévoiement) et les trains annulés sont pris en compte ; les heures restent celles du programme. Une voie modifiée est marquée « ⇄ »."),
             ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait bleu nuit, heure en jaune). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G ou V), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
             ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté, les alertes Voie V (itinéraire à ouvrir à la main, 5 minutes avant chaque arrivée prévue sur la voie V, voie saisie à la main comprise) au milieu, les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
@@ -3333,9 +3401,9 @@ class App(tk.Tk):
         self.occupations = self._compute_occupations()
         return data["skipped"]
 
-    def reanalyze(self):
-        if self.arrivals or self.departures:
-            self._analyze(getattr(self, "last_skipped", 0))
+    def reanalyze(self, quiet=False):
+        if self.programme_rows:
+            self._analyze(getattr(self, "last_skipped", 0), quiet=quiet)
 
     def _analyze(self, skipped, quiet=False):
         if quiet:
@@ -3350,6 +3418,9 @@ class App(tk.Tk):
             if not quiet:
                 messagebox.showwarning("Valeur invalide", "Saisissez un écart compris entre 0 et 60 minutes.")
             return
+        # Voies retenues (saisies des onglets Départs, Voies et Dévoiement) et
+        # trains annulés comptent ; les heures restent celles du programme.
+        self.arrivals, self.departures = convergence_endpoints(self.programme_rows, self.track_changes, self.cancelled)
         self.conflicts = find_conflicts(self.arrivals, self.departures, gap)
         for item in self.results.get_children():
             self.results.delete(item)
@@ -3362,9 +3433,9 @@ class App(tk.Tk):
             tag = "retard" if (arr_delay or dep_delay) else "conflict" if index % 2 == 0 else "alternate"
             self.results.insert("", "end", tags=(tag,), values=(
                 item["arrival"]["clock"], item["arrival"]["train"], item["arrival"]["zone"],
-                item["arrival"]["track"], f"+{arr_delay} min" if arr_delay else "—",
+                _shown_track(item["arrival"]), f"+{arr_delay} min" if arr_delay else "—",
                 item["departure"]["train"], item["departure"]["zone"],
-                item["departure"]["track"], f"+{dep_delay} min" if dep_delay else "—",
+                _shown_track(item["departure"]), f"+{dep_delay} min" if dep_delay else "—",
                 f"{item['gap']:.0f} min", f"{estimated_gap:.0f} min" if (arr_delay or dep_delay) else "=",
                 item["reason"],
             ))
@@ -3386,10 +3457,10 @@ class App(tk.Tk):
             self._monitor_voie_v(datetime.now())
         if self.schedule_date == date.today() and self.conflicts:
             now = datetime.now()
-            for index, item in enumerate(self.conflicts):
+            for item in self.conflicts:
                 due = datetime.combine(self.schedule_date, time()) + timedelta(minutes=item["alert_at"])
                 end = datetime.combine(self.schedule_date, time()) + timedelta(minutes=item["arrival"]["minutes"])
-                key = (index, item["arrival"]["train"], item["departure"]["train"])
+                key = ("convergence",) + convergence_alarm_key(item)
                 if key not in self.alerted and due <= now <= end:
                     self.alerted.add(key)
                     self._show_alert(
