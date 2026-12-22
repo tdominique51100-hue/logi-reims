@@ -208,3 +208,13 @@ def test_mode_d_emploi_parle_des_bandes_de_voie():
     texte = inspect.getsource(lc.App._open_user_manual)
     assert "Une voie sur deux est sur fond gris" in texte
     assert "la lettre de la voie est rappelée à chaque heure pleine" in texte
+
+
+# --- Onglets délimités ---
+
+def test_couleurs_des_onglets():
+    assert lc.tab_colors(True) == (lc.C_NAVY, "#FFFFFF", lc.C_NAVY)
+    assert lc.tab_colors(True, hover=True) == (lc.C_NAVY, "#FFFFFF", lc.C_NAVY)
+    assert lc.tab_colors(False) == (lc.C_CARD, lc.C_LABEL, lc.C_TAB_BORDER)
+    assert lc.tab_colors(False, hover=True) == (lc.C_TAB_HOVER, lc.C_NAVY, lc.C_TAB_BORDER)
+    assert _clarte(lc.C_TAB_BORDER) < _clarte(lc.C_FIELD_BORDER) - 30  # cadre bien visible sur le fond gris

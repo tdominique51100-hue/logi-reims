@@ -2076,6 +2076,8 @@ C_TRACK_SEPARATOR = "#98A4B5"  # trait entre deux voies
 C_TRACK_LETTER = "#7F8CA0"    # lettre de la voie rappelée à chaque heure
 C_TRACK_HOUR = "#C3CBD6"      # heures pleines
 C_TRACK_QUARTER = "#DCE1E9"   # quarts d'heure
+C_TAB_BORDER = "#98A4B5"      # cadre des onglets non choisis
+C_TAB_HOVER = "#E6EBF3"       # onglet survolé
 C_ACCENT = CHARTE["bleu_quai"]
 C_ACCENT_DARK = "#1F3B66"     # texte des boutons légers, liens
 C_GHOST_HOVER = "#EEF2F8"
@@ -2110,6 +2112,15 @@ UI_SCALE = 1.0
 def track_band_color(index):
     """Fond d'une voie selon son rang : une sur deux en gris très clair."""
     return C_TRACK_BAND if index % 2 else C_CARD
+
+
+def tab_colors(chosen, hover=False):
+    """Couleurs d'un onglet : (fond, texte, cadre)."""
+    if chosen:
+        return C_NAVY, "#FFFFFF", C_NAVY
+    if hover:
+        return C_TAB_HOVER, C_NAVY, C_TAB_BORDER
+    return C_CARD, C_LABEL, C_TAB_BORDER
 
 
 def round_rect(canvas, x1, y1, x2, y2, r, **options):
@@ -2521,10 +2532,9 @@ class App(tk.Tk):
         self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Field.TLabel")
         self.file_label.pack(side="left", padx=px((12, 4)), fill="x", expand=True)
 
-        # Onglets soulignés : barre dessinée au-dessus d'un Notebook sans onglets visibles.
+        # Onglets en boutons encadrés, au-dessus d'un Notebook sans onglets visibles.
         tab_bar = tk.Frame(content, bg=C_BG)
         tab_bar.pack(fill="x")
-        tk.Frame(content, bg="#DCE0E6", height=px(1)).pack(fill="x")
         notebook = ttk.Notebook(content, style="Hidden.TNotebook")
         notebook.pack(fill="both", expand=True)
         self.notebook = notebook
@@ -2570,18 +2580,23 @@ class App(tk.Tk):
         label.configure(text=detail)
 
     def _tab_button(self, bar, text, index):
-        """Onglet de la barre soulignée (texte + trait de 3 px quand il est choisi)."""
-        cell = tk.Frame(bar, bg=C_BG, cursor="hand2")
-        cell.pack(side="left", padx=px((0, 2)))
-        label = tk.Label(cell, text=text, bg=C_BG, fg=C_LABEL, font=(UI_FONT, 11), padx=px(18), pady=px(11), cursor="hand2")
+        """Onglet : bouton encadré, bleu nuit quand il est choisi (tab_colors)."""
+        cell = tk.Frame(bar, highlightthickness=px(1), cursor="hand2")
+        cell.pack(side="left", padx=px((0, 6)))
+        label = tk.Label(cell, text=text, font=(UI_FONT, 11), padx=px(18), pady=px(9), cursor="hand2")
         label.pack()
-        line = tk.Frame(cell, bg=C_BG, height=px(3))
-        line.pack(fill="x")
         for widget in (cell, label):
             widget.bind("<Button-1>", lambda _e, i=index: self.select_tab(i))
-            widget.bind("<Enter>", lambda _e, w=label, i=index: w.configure(fg=C_NAVY) if i != self._current_tab() else None)
-            widget.bind("<Leave>", lambda _e: self._refresh_tab_bar())
-        return label, line
+            widget.bind("<Enter>", lambda _e, i=index: self._paint_tab(i, hover=True))
+            widget.bind("<Leave>", lambda _e, i=index: self._paint_tab(i))
+        return label, cell
+
+    def _paint_tab(self, index, hover=False):
+        label, cell = self.tab_buttons[index]
+        chosen = index == self._current_tab()
+        background, foreground, border = tab_colors(chosen, hover)
+        cell.configure(bg=background, highlightbackground=border, highlightcolor=border)
+        label.configure(bg=background, fg=foreground, font=(UI_FONT_SEMI if chosen else UI_FONT, 11))
 
     def _set_size(self, window, width, height, min_width=None, min_height=None):
         """Taille d'une fenêtre donnée pour un écran à 100 % : agrandie au facteur
@@ -2606,10 +2621,8 @@ class App(tk.Tk):
         current = self._current_tab()
         if current == 2 and getattr(self, "_tracks_scroll_pending", False):
             self.after(30, self._scroll_tracks_to_now)
-        for i, (label, line) in enumerate(getattr(self, "tab_buttons", [])):
-            chosen = i == current
-            label.configure(fg=C_NAVY if chosen else C_LABEL, font=(UI_FONT_SEMI if chosen else UI_FONT, 11))
-            line.configure(bg=C_NAVY if chosen else C_BG)
+        for i in range(len(getattr(self, "tab_buttons", []))):
+            self._paint_tab(i)
 
     def _tick_clock(self):
         now = datetime.now()
