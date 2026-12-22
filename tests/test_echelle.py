@@ -170,3 +170,41 @@ def test_frise_utilise_le_zoom_a_l_echelle():
     assert lc.track_px_per_minute(6, 1.5) == 9.0
     for nom in ("_render_tracks", "_scroll_tracks_to_now", "_draw_track_now"):
         assert "self.track_zoom" not in inspect.getsource(getattr(lc.App, nom)), nom
+
+
+# --- Voies faciles à suivre (onglet Occupation des voies) ---
+
+def test_une_voie_sur_deux_sur_fond_gris():
+    assert [lc.track_band_color(i) for i in range(4)] == [lc.C_CARD, lc.C_TRACK_BAND, lc.C_CARD, lc.C_TRACK_BAND]
+
+
+def _clarte(couleur):
+    """Clarté moyenne d'une couleur #RRVVBB, de 0 (noir) à 255 (blanc)."""
+    return sum(int(couleur[i:i + 2], 16) for i in (1, 3, 5)) / 3
+
+
+def test_traits_entre_voies_nettement_plus_fonces():
+    """Demande : « on perd la voie des yeux car les traits sont clairs »."""
+    assert _clarte(lc.C_TRACK_SEPARATOR) < _clarte(lc.C_SOFT_LINE) - 60
+    assert _clarte(lc.C_TRACK_SEPARATOR) < _clarte(lc.C_TRACK_HOUR) < _clarte(lc.C_TRACK_QUARTER) < _clarte(lc.C_TRACK_BAND)
+    # Une bande grise ne doit pas cacher un train annulé (gris clair).
+    assert _clarte(lc.C_TRACK_BAND) > _clarte(lc.C_CANCEL)
+
+
+def test_lettre_de_voie_rappelee_a_chaque_heure():
+    assert lc.track_letter_minutes(420, 660) == [420, 480, 540, 600]
+    assert lc.track_letter_minutes(420, 480) == [420]
+    assert lc.track_letter_minutes(1380, 1500) == [1380, 1440]
+
+
+def test_lettre_rappelee_effacee_sous_un_train():
+    """À 4 px/min, lettre de 10 px posée 6 px après l'heure : 08:00 → 246 à 256 px."""
+    placed = [{"left": 200, "right": 250, "lane": 0}, {"left": 480, "right": 600, "lane": 1}]
+    assert lc.track_letter_positions(420, 660, 4, placed, 10, 6) == [6, 486, 726]
+    assert lc.track_letter_positions(420, 660, 4, [], 10, 6) == [6, 246, 486, 726]
+
+
+def test_mode_d_emploi_parle_des_bandes_de_voie():
+    texte = inspect.getsource(lc.App._open_user_manual)
+    assert "Une voie sur deux est sur fond gris" in texte
+    assert "la lettre de la voie est rappelée à chaque heure pleine" in texte
