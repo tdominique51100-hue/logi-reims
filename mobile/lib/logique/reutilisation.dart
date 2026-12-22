@@ -65,7 +65,13 @@ LigneVoie _barre(
   String? terminus,
   String? materiel,
   String? divers,
+  Partie? partieArrivee,
 }) => LigneVoie(
+  // Lignes Excel de l'arrivée et du départ de la barre : celles de la ligne
+  // [l] quand elle a ces heures (sauf barre liée, qui donne son arrivée).
+  partieArrivee:
+      partieArrivee ?? (l.arrivee != null ? _partie(l, 'arrivee') : null),
+  partieDepart: l.depart != null ? _partie(l, 'depart') : null,
   train: train ?? l.train,
   voie: l.voie,
   arrivee: arrivee,
@@ -159,6 +165,7 @@ List<LigneVoie> lierMateriel(List<LigneVoie> lignes) {
           arrivee: arrivee,
           depart: dep.depart,
           parties: [_partie(dep, 'depart'), _partie(l, 'arrivee')],
+          partieArrivee: _partie(l, 'arrivee'),
           origine: l.origine,
           terminus: dep.terminus,
           materiel: _joindre([l.materiel, dep.materiel]),
