@@ -207,6 +207,16 @@ def test_solution_partielle_et_aucune():
     assert p["groups"][0]["status"] == "aucune"
 
 
+def test_probleme_entre_deux_trains_a_quai_ne_bloque_pas_les_autres():
+    # 501 et 502 sont à quai tous les deux sur E (rien à faire) ; le 101, en
+    # retard, bloque le 102 sur C au même moment : il doit quand même bouger.
+    t = [_barre("501", "E", 580, 640), _barre("502", "E", 590, 650),
+         _barre("101", "C", 600, 620), _barre("102", "C", 630, 650)]
+    p = lc.propose_devoiement(lc.effective_bars(t, retards({"101": 15}), now=600), 5)
+    assert _changes(p) == [("101", "A")]
+    assert p["remaining"] == 1 and p["text"] == "Solution partielle : il reste 1 problème"
+
+
 def test_groupes_separes():
     t = [_barre("101", "C", 600, 620), _barre("102", "C", 630, 650),
          _barre("301", "C", 900, 920), _barre("302", "C", 930, 950)]

@@ -1159,6 +1159,11 @@ def propose_devoiement(bars, max_gap, max_changes=3):
     tried = []
     for p in problems:
         own = {search.unit_of[p[0]], search.unit_of[p[1]]}
+        if not any(units[u]["movable"] for u in own):
+            # Deux trains à quai (ou passés) : rien à essayer. Problème laissé
+            # seul, pour ne pas bloquer la recherche des problèmes voisins.
+            tried.append(set())
+            continue
         near = {v for v, unit in enumerate(units)
                 if unit["movable"] and any(_overlaps(unit, units[u]) for u in own)}
         tried.append({u for u in own if units[u]["movable"]} | near)

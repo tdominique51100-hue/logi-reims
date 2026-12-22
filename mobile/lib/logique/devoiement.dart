@@ -771,6 +771,9 @@ Proposition proposerDevoiement(
     for (final p in problemes)
       () {
         final propres = {r.uniteDe[p ~/ _m], r.uniteDe[p % _m]};
+        // Deux trains à quai (ou passés) : rien à essayer. Problème laissé
+        // seul, pour ne pas bloquer la recherche des problèmes voisins.
+        if (!propres.any((u) => unites[u].deplacable)) return <int>{};
         return {
           for (final u in propres)
             if (unites[u].deplacable) u,

@@ -410,6 +410,27 @@ void main() {
       expect(p.statuts, ['aucune']);
     });
 
+    test('deux trains à quai ne bloquent pas un problème voisin', () {
+      // 501 et 502 sont à quai tous les deux sur E (rien à faire) ; le 101, en
+      // retard, bloque le 102 sur C au même moment : il doit quand même bouger.
+      final p = proposerDevoiement(
+        barresReelles(
+          [
+            _barre('501', 'E', 580, 640),
+            _barre('502', 'E', 590, 650),
+            _barre('101', 'C', 600, 620),
+            _barre('102', 'C', 630, 650),
+          ],
+          _retards({'101': 15}),
+          maintenant: 600,
+        ),
+        5,
+      );
+      expect(_changements(p), [('101', 'A')]);
+      expect(p.restants, 1);
+      expect(p.texte, 'Solution partielle : il reste 1 problème');
+    });
+
     test('groupes séparés', () {
       final p = proposerDevoiement(
         barresReelles([
