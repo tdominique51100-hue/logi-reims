@@ -37,6 +37,20 @@ app.geometry("1440x880+0+0")
 boxes = {}
 
 
+def show_row(tree, row):
+    """Fait défiler le tableau jusqu'à voir la ligne en entier : « see » se
+    contente d'une ligne coupée en bas, et le repère entourerait du vide."""
+    tree.see(row)
+    app.update()
+    for _ in range(3):
+        box = tree.bbox(row)
+        if box and box[1] + box[3] <= tree.winfo_height():
+            return
+        tree.yview_scroll(1, "units")
+        app.update()
+    raise RuntimeError(f"ligne {row} impossible à montrer en entier")
+
+
 def all_widgets(w):
     yield w
     for c in w.winfo_children():
@@ -176,7 +190,7 @@ def saisie_retard():
     tree = app.departure_tree
     key = row_key(tree, "839719", 3)
     tree.selection_set(key)
-    tree.see(key)
+    show_row(tree, key)
     app._edit_departure()
     dlg = last_toplevel()
     dlg.geometry("+525+300")
@@ -351,7 +365,7 @@ def devoiement():
     first = problems.get_children()[0]
     b = problems.bbox(first)
     row = next(k for k in units.get_children() if units.item(k, "values")[1] == "839714")
-    units.see(row)
+    show_row(units, row)
     app.update()
     r = units.bbox(row)
     shot("21_devoiement", marks=[
