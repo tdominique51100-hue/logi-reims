@@ -48,7 +48,7 @@ MATERIAL_DEFAULT_MIN = 10
 
 # Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
 # vérifié par les tests). À augmenter avant chaque publication.
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.5.0"
 # Les versions sont publiées sur la page « Releases » du dépôt GitHub (public).
 RELEASES_API = "https://api.github.com/repos/tdominique51100-hue/logi-reims/releases/latest"
 RELEASES_PAGE = "https://github.com/tdominique51100-hue/logi-reims/releases/latest"

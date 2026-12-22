@@ -27,6 +27,9 @@ const PROG = '?fichier=notice_demo.xlsx&ligne=21&voie=Programme:18:2709=C&annule
 // le chevauchement de la voie E, le 2709 déplacé et la voie V.
 const VOIES = '&heure=2026-12-02T09:12:00';
 const ALARME = PROG + '&heure=2026-12-02T08:50:30&alarme=';
+// Dévoiement : le 839714 (ligne 16) a 21 min de retard saisies et bloque le
+// 839655 sur la voie G, en plus du chevauchement de la voie E.
+const DEVOIEMENT = PROG + '&retard=Programme:16:839714=21';
 const onglet = (nom) => ({ role: 'tab', t: nom });
 
 // Repère : [numéro, cible, côté de la pastille]. Cible : texte (nœud le plus
@@ -74,7 +77,7 @@ const ECRANS = [
     ],
   },
   {
-    nom: 't05_voies', q: PROG + VOIES, gestes: ['243,805', 'pause:2500'],
+    nom: 't05_voies', q: PROG + VOIES, gestes: ['195,805', 'pause:2500'],
     reperes: [
       [1, { u: ['50 trains', 'chevauchements'] }, 'haut'],
       [2, { u: ['Dézoomer', 'Maintenant'] }, 'haut'],
@@ -89,7 +92,7 @@ const ECRANS = [
   },
   { nom: 't06_voies_legende', q: PROG, gestes: [{ clic: onglet('Voies') }, { clic: 'Légende' }], reperes: [] },
   {
-    nom: 't07_voies_fiche', q: PROG + VOIES + '&semantique=0', gestes: ['243,805', 'pause:2500', '250,470'],
+    nom: 't07_voies_fiche', q: PROG + VOIES + '&semantique=0', gestes: ['195,805', 'pause:2500', '250,470'],
     // Sans arbre d'accessibilité : cadres fixes, relevés sur la capture.
     reperes: [
       [1, { r: [20, 384, 270, 56] }, 'haut'],
@@ -127,6 +130,34 @@ const ECRANS = [
       [4, '1. Charger le programme', 'haut'],
     ],
   },
+  {
+    nom: 't18_devoiement', q: DEVOIEMENT, gestes: [{ clic: onglet('Dévoiement') }, { clic: { role: 'button', t: 'Proposer' } }],
+    reperes: [
+      [1, '09:22 · Voie G occupée', 'haut'],
+      [2, { role: 'button', t: 'Proposer' }, 'haut'],
+      [3, 'changements ·', 'haut'],
+      [4, { role: 'button', t: 'Appliquer' }, 'haut'],
+      [5, onglet('Dévoiement'), 'haut'],
+    ],
+  },
+  {
+    nom: 't19_devoiement_fiche', q: DEVOIEMENT,
+    gestes: [{ clic: onglet('Dévoiement') }, { clic: { role: 'button', t: '09:22 · Voie G occupée' } }, 'pause:800', { clic: { role: 'button', t: 'B' } }],
+    reperes: [
+      [1, { u: ['Retard (minutes)', 'retard retenu'] }, 'haut'],
+      [2, { u: [{ role: 'button', t: 'A', exact: true }, { role: 'button', t: 'Programme (voie' }] }, 'haut'],
+      [3, 'Voie B :', 'haut'],
+      [4, { role: 'button', t: 'Appliquer', exact: true }, 'haut'],
+    ],
+  },
+  {
+    nom: 't20_devoiement_applique', q: DEVOIEMENT,
+    gestes: [{ clic: onglet('Dévoiement') }, { clic: { role: 'button', t: 'Proposer' } }, { clic: { role: 'button', t: 'Appliquer' } }],
+    reperes: [
+      [1, 'Aucune voie occupée à venir', 'haut'],
+      [2, { t: 'Dévoiement appliqué', hmin: 30 }, 'haut'],
+    ],
+  },
   { nom: 't11_alarme_depart', q: ALARME + 'depart', reperes: [[1, { t: 'ACQUITTER', exact: true }, 'haut']] },
   { nom: 't12_alarme_voie_v', q: ALARME + 'voieV', reperes: [] },
   { nom: 't13_alarme_convergence', q: ALARME + 'convergence', reperes: [] },
@@ -141,7 +172,7 @@ const ECRANS = [
   },
   { nom: 't16_hors_service', q: PROG + '&horsservice=1', reperes: [[1, 'Hors service', 'haut']] },
   {
-    nom: 't17_mise_a_jour', q: PROG + '&maj=1.5.0',
+    nom: 't17_mise_a_jour', q: PROG + '&maj=1.6.0',
     reperes: [[1, { u: [{ t: 'Plus tard', exact: true }, { t: 'Télécharger', exact: true }] }, 'haut']],
   },
 ];

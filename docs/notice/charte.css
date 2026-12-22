@@ -145,6 +145,9 @@ figcaption {
 .quatre .carte.orange { border-left-color: var(--orange); }
 .quatre .carte.quai { border-left-color: var(--quai); }
 .quatre .carte.vert { border-left-color: #15803D; }
+.quatre .carte.violet { border-left-color: #6D28D9; }
+/* Nombre impair de cartes : la dernière prend toute la largeur. */
+.quatre .carte:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .quatre .carte p { margin: 0; font-size: 9.6pt; color: var(--douce); }
 
 /* ---------- Légendes numérotées (mêmes repères que les images) ---------- */

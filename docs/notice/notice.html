@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Logi Reims 1.4.1 — Notice d'utilisation du logiciel PC</title>
+<title>Logi Reims 1.5.0 — Notice d'utilisation du logiciel PC</title>
 <link rel="stylesheet" href="charte.css">
 </head>
 <body>
@@ -14,14 +14,14 @@
     <div>
       <div class="sur">Notice d'utilisation · logiciel PC</div>
       <h1>LOGI REIMS</h1>
-      <div class="sous">Départs en direct · alarmes · convergences · occupation des voies · comparaison Carto Tchoo</div>
+      <div class="sous">Départs en direct · alarmes · convergences · occupation des voies · dévoiement · comparaison Carto Tchoo</div>
     </div>
-    <div class="version">VERSION 1.4.1</div>
+    <div class="version">VERSION 1.5.0</div>
   </div>
   <figure><img src="img/02_departs.png" alt="Fenêtre principale de Logi Reims"></figure>
-  <p class="chapeau">Cette notice s'adresse à toute personne qui découvre Logi Reims au poste, et peut servir de support pour le présenter. Elle suit l'ordre d'une prise de poste : démarrer le logiciel, charger le programme du jour, surveiller les départs, traiter les alarmes, vérifier les convergences et l'occupation des voies, comparer avec Carto Tchoo.</p>
+  <p class="chapeau">Cette notice s'adresse à toute personne qui découvre Logi Reims au poste, et peut servir de support pour le présenter. Elle suit l'ordre d'une prise de poste : démarrer le logiciel, charger le programme du jour, surveiller les départs, traiter les alarmes, vérifier les convergences et l'occupation des voies, dévoyer un train en retard, comparer avec Carto Tchoo.</p>
   <div class="encadre info"><b class="titre">Vous utilisez l'appli Android ?</b>Elle a sa propre notice : <b>Notice_Logi_Reims_Android.pdf</b>, jointe à la même page de téléchargement.</div>
-  <div class="pied"><span>Logi Reims 1.4.1 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
+  <div class="pied"><span>Logi Reims 1.5.0 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
 </div>
 
 <!-- ===================== SOMMAIRE ===================== -->
@@ -37,6 +37,7 @@
     <li>Les alarmes et leur acquittement</li>
     <li>Onglet « Convergences »</li>
     <li>Onglet « Occupation des voies »</li>
+    <li>Onglet « Dévoiement »</li>
     <li>Onglet « Comparaison Carto Tchoo »</li>
     <li>La carte Carto Tchoo</li>
     <li>Les réglages (menu Options)</li>
@@ -47,18 +48,19 @@
   </ol>
   <div class="encadre astuce"><b class="titre">Comment lire les images</b>Les cadres jaunes numérotés <span class="num">1</span> renvoient à la légende placée sous chaque image. Les trains et les heures viennent d'un programme d'exemple daté du 2 décembre 2026, comparé à un vrai relevé Carto Tchoo de ce jour-là. Quelques situations y ont été ajoutées pour la démonstration (une arrivée sur la voie V, une réutilisation, un chevauchement, une cause de retard).</div>
 
-  <h3>Les quatre onglets en un coup d'œil</h3>
+  <h3>Les cinq onglets en un coup d'œil</h3>
   <div class="quatre">
     <div class="carte"><h4>Départs en direct</h4><p>Les prochains départs avec leur retard et sa cause. Alarme 5 minutes avant chaque départ.</p></div>
     <div class="carte orange"><h4>Convergences</h4><p>Les arrivées et départs proches qui se croisent selon la matrice des voies A à G. Alarme 5 minutes avant l'arrivée.</p></div>
     <div class="carte quai"><h4>Occupation des voies</h4><p>Une ligne par voie : qui occupe quelle voie, de quelle heure à quelle heure. Les chevauchements en rouge.</p></div>
+    <div class="carte violet"><h4>Dévoiement</h4><p>Les voies occupées à venir, retards compris, et la proposition qui les règle avec le moins de changements de voie.</p></div>
     <div class="carte vert"><h4>Comparaison Carto Tchoo</h4><p>Le programme Excel comparé train par train à Carto Tchoo : heure, voie, terminus, retard.</p></div>
   </div>
-  <div class="encadre info"><b class="titre">Nouveau dans la version 1.4.0</b>
+  <div class="encadre info"><b class="titre">Nouveau dans la version 1.5.0</b>
     <ul class="serre">
-      <li>Alarme <b>« Itinéraire manuel · voie V »</b> 5 minutes avant chaque arrivée prévue sur la voie V (chapitre 7).</li>
-      <li>La <b>vraie cause du retard</b> publiée par Carto Tchoo s'affiche en premier, par exemple « Réutilisation d'un train (Carto Tchoo) » (chapitre 5).</li>
-      <li>Nouvel habillage, plus lisible ; une seule version PC, <b>Logi_Reims_Complet_Portable.exe</b>, pour tous les postes.</li>
+      <li>Onglet <b>« Dévoiement »</b> : un train en retard encore à quai quand le suivant arrive, ou qui arrive sur une voie déjà prise, est signalé ; « Proposer » cherche le moins de changements de voie, sans créer de convergence (chapitre 10).</li>
+      <li>Les <b>convergences suivent les voies modifiées</b> (onglets Départs, Occupation des voies et Dévoiement) ; un train annulé n'en donne plus (chapitre 8).</li>
+      <li>Un train passé sur la <b>voie V</b> est dessiné sur la ligne V de l'onglet Occupation des voies (chapitre 9).</li>
     </ul>
   </div>
 </section>
@@ -86,12 +88,13 @@
     <li>Il déclenche une <b>alarme 5 minutes avant chaque départ</b>, et <b>5 minutes avant chaque arrivée sur la voie V</b> (itinéraire à ouvrir à la main).</li>
     <li>Il repère les <b>convergences potentielles</b> entre une arrivée et un départ, avec une alarme 5 minutes avant l'arrivée.</li>
     <li>Il dessine l'<b>occupation théorique des voies</b> et signale deux trains prévus en même temps sur la même voie.</li>
+    <li>Avec les retards, il signale les <b>voies qui seront occupées</b> et propose un <b>dévoiement</b> avec le moins de changements de voie.</li>
     <li>Il <b>compare</b> le programme avec Carto Tchoo : voie, horaire, terminus, train manquant.</li>
   </ul>
   <h3>Ce qu'il ne fait pas</h3>
   <ul>
     <li>Il ne lit <b>ni les itinéraires tracés, ni les indications LITAG, ni l'occupation réelle des zones du PAI</b>.</li>
-    <li>Il ne remplace <b>ni les enclenchements, ni les consignes, ni l'IHM</b>. Ses alertes sont <b>indicatives</b> (voir le chapitre 15).</li>
+    <li>Il ne remplace <b>ni les enclenchements, ni les consignes, ni l'IHM</b>. Ses alertes sont <b>indicatives</b> (voir le chapitre 16).</li>
   </ul>
 </section>
 
@@ -117,7 +120,7 @@
         <div><span class="num">3</span><span><b>Voir la page</b> : ouvre la page de la version, avec ses nouveautés et la notice.</span></div>
       </div>
     </div>
-    <figure><img src="annot/20_mise_a_jour.png" alt="Fenêtre Mise à jour disponible"><figcaption>Exemple avec une version 1.5.0 fictive</figcaption></figure>
+    <figure><img src="annot/20_mise_a_jour.png" alt="Fenêtre Mise à jour disponible"><figcaption>Exemple avec une version 1.6.0 fictive</figcaption></figure>
   </div>
   <ol class="etapes">
     <li>Cliquez sur <b>Télécharger</b> et attendez la fin du téléchargement.</li>
@@ -127,7 +130,7 @@
   <div class="deux etroit">
     <figure><img src="annot/09b_menu_aide.png" alt="Menu Aide"><figcaption>Menu Aide <span class="num">1</span> : vérifier à tout moment</figcaption></figure>
     <div>
-      <p>Pour vérifier à tout moment : menu <b>Aide › Rechercher une mise à jour…</b>. La ligne « Version 1.4.1 » du même menu indique la version installée.</p>
+      <p>Pour vérifier à tout moment : menu <b>Aide › Rechercher une mise à jour…</b>. La ligne « Version 1.5.0 » du même menu indique la version installée.</p>
       <p>La vérification au démarrage se coupe dans <b>Options › Vérifier les mises à jour au démarrage</b>.</p>
       <p class="petitgris">Sur un poste d'entreprise, le réseau peut bloquer la vérification : rien ne s'affiche alors au démarrage.</p>
     </div>
@@ -147,14 +150,14 @@
     <div><span class="num">5</span><span><b>Ouvrir le programme Excel</b> : le premier geste de la prise de poste.</span></div>
     <div><span class="num">6</span><span><b>Écart maximal arrivée / départ</b> des convergences (5 min par défaut) et <b>Actualiser</b> pour relancer l'analyse.</span></div>
     <div><span class="num">7</span><span><b>Carte Carto Tchoo</b> : ouvre la page de la gare sur carto.tchoo.net (<kbd>F6</kbd>).</span></div>
-    <div><span class="num">8</span><span><b>Les quatre onglets</b> : Départs en direct, Convergences, Occupation des voies, Comparaison Carto Tchoo. L'onglet choisi est souligné.</span></div>
+    <div><span class="num">8</span><span><b>Les cinq onglets</b> : Départs en direct, Convergences, Occupation des voies, Dévoiement, Comparaison Carto Tchoo. L'onglet choisi est souligné.</span></div>
   </div>
   <h3>Signification des voyants</h3>
   <table>
     <tr><th style="width:24%">Point</th><th>Signification</th></tr>
     <tr><td><span class="pastille" style="background:#2FBF71"></span><b>Vert</b></td><td>La source répond. L'heure du dernier relevé est affichée à côté (par exemple « 08:30 »).</td></tr>
     <tr><td><span class="pastille" style="background:#F5A524"></span><b>Orange</b></td><td>Carto Tchoo répond et signale au moins un train en retard (par exemple « 08:30 · 1 retard(s) »).</td></tr>
-    <tr><td><span class="pastille" style="background:#F0525F"></span><b>Rouge</b></td><td>La source est inaccessible, ou le classeur est illisible. Les dernières données connues sont conservées. Voir le chapitre 13.</td></tr>
+    <tr><td><span class="pastille" style="background:#F0525F"></span><b>Rouge</b></td><td>La source est inaccessible, ou le classeur est illisible. Les dernières données connues sont conservées. Voir le chapitre 14.</td></tr>
     <tr><td><span class="pastille" style="background:#8A9BB5"></span><b>Gris</b></td><td>En attente : aucun programme chargé, ou premier relevé pas encore fait.</td></tr>
   </table>
   <div class="encadre astuce"><b class="titre">Bon à savoir</b>Carto Tchoo est interrogé dès le démarrage, même sans programme : l'onglet Comparaison liste alors ses circulations pour information, sans compter d'écart. SNCF Live démarre au chargement du programme.</div>
@@ -182,13 +185,13 @@
     <li><b>Origine</b> (arrivées) et <b>Terminus</b> (départs) : les noms de gare. La colonne Terminus peut aussi s'appeler « Destination ».</li>
     <li><span class="couleur" style="background:#EEF2F8;color:#1F3B66">Colonnes facultatives</span> <b>Evo Voie, Matériel, Réutilisation, Voie, Divers</b> : quand elles existent (comme sur la feuille imprimée), l'occupation des voies suit le matériel d'un train à l'autre (chapitre 9).</li>
   </ul>
-  <div class="encadre info"><b class="titre">Le classeur a changé de présentation ?</b>Si les en-têtes ne sont pas trouvés, Logi Reims utilise les colonnes de secours réglées dans <b>Options › Destinations et colonnes Excel…</b> (chapitre 12).</div>
+  <div class="encadre info"><b class="titre">Le classeur a changé de présentation ?</b>Si les en-têtes ne sont pas trouvés, Logi Reims utilise les colonnes de secours réglées dans <b>Options › Destinations et colonnes Excel…</b> (chapitre 13).</div>
 
   <h3>Charger le programme</h3>
   <ol class="etapes">
     <li>Cliquez sur <b>« Ouvrir le programme Excel »</b>.</li>
     <li>Choisissez le classeur du jour, puis cliquez sur <b>Ouvrir</b>.</li>
-    <li>Le nom du fichier s'affiche à côté des boutons, le voyant <b>Programme</b> passe au vert et les quatre onglets se remplissent.</li>
+    <li>Le nom du fichier s'affiche à côté des boutons, le voyant <b>Programme</b> passe au vert et les cinq onglets se remplissent.</li>
   </ol>
   <ul>
     <li>Le classeur est <b>relu automatiquement toutes les 10 secondes</b> : une correction enregistrée dans Excel apparaît sans recharger le fichier. Il peut rester ouvert dans Excel.</li>
@@ -202,7 +205,7 @@
   <h2><span class="panneau">5</span>Onglet « Départs en direct »</h2>
   <figure><img src="annot/02_departs.png" alt="Onglet Départs en direct"></figure>
   <div class="legende">
-    <div><span class="num">1</span><span><b>Destinations</b> : Toutes les zones, Zone 1 ou Zone 2 (filtre selon le terminus ; destinations réglables, chapitre 12).</span></div>
+    <div><span class="num">1</span><span><b>Destinations</b> : Toutes les zones, Zone 1 ou Zone 2 (filtre selon le terminus ; destinations réglables, chapitre 13).</span></div>
     <div><span class="num">2</span><span><b>Actualiser maintenant</b> : relit le classeur tout de suite.</span></div>
     <div><span class="num">3</span><span><b>Se connecter à SNCF Live</b> ouvre le site dans le navigateur ; <b>Source SNCF Live</b> rappelle d'où viennent ses données.</span></div>
     <div><span class="num">4</span><span><b>Destinations &amp; colonnes</b> : les mêmes réglages que le menu Options.</span></div>
@@ -330,6 +333,7 @@
     <li>l'écart entre les deux heures prévues est <b>inférieur ou égal à l'écart maximal</b> ;</li>
     <li>le couple (voie d'arrivée → voie de départ) figure dans la <b>matrice</b> du sens du train qui arrive.</li>
   </ol>
+  <p><b>Les convergences suivent les voies modifiées</b> : la voie prise en compte est celle que vous avez saisie dans les onglets Départs, Occupation des voies ou Dévoiement, sinon celle du programme ; elle est marquée « ⇄ » dans la liste. Un train <b>annulé</b> ne donne pas de convergence, un train passé sur la voie V n'en donne plus. Les heures restent celles du programme.</p>
   <div class="deux">
     <table>
       <tr><th colspan="2">Arrivée de numéro pair (P) — table du haut</th></tr>
@@ -352,6 +356,7 @@
   <ul>
     <li>Elle se déclenche <b>5 minutes avant l'heure d'arrivée prévue</b> et peut apparaître jusqu'à l'heure d'arrivée (vérification toutes les 15 secondes, programme du jour seulement).</li>
     <li>Elle suit les <b>horaires du programme</b> : les retards servent seulement à l'« Écart estimé ».</li>
+    <li>Une alarme acquittée ne sonne pas une seconde fois après un recalcul. Une paire dont une voie a changé compte comme une nouvelle paire.</li>
   </ul>
   <div class="encadre securite"><b class="titre">Alerte indicative</b>L'alarme rappelle la fiche 111 / art. 306.2 : vérifiez les itinéraires, les indications LITAG et les zones de transit selon la consigne en vigueur. Le logiciel ne lit pas les états du PAI.</div>
 </section>
@@ -359,7 +364,7 @@
 <!-- ===================== 9 ===================== -->
 <section>
   <h2><span class="panneau">9</span>Onglet « Occupation des voies »</h2>
-  <p>Une ligne par voie (A à G, puis les autres voies du programme, comme V), l'heure de gauche à droite. Chaque train y est dessiné de son arrivée à son départ, d'après le programme : c'est la <b>durée d'occupation théorique</b> de la voie. Les retards n'y sont pas pris en compte et le logiciel ne lit pas l'occupation réelle des voies.</p>
+  <p>Une ligne par voie (A à G, puis les autres voies du programme, comme V), l'heure de gauche à droite. Chaque train y est dessiné de son arrivée à son départ, d'après le programme : c'est la <b>durée d'occupation théorique</b> de la voie. Les retards n'y sont pas pris en compte (ils le sont dans l'onglet Dévoiement, chapitre 10) et le logiciel ne lit pas l'occupation réelle des voies.</p>
   <figure><img src="annot/17_voies.png" alt="Onglet Occupation des voies"></figure>
   <div class="legende">
     <div><span class="num">1</span><span><b>Nombre de trains</b> et, en rouge, le nombre de <b>chevauchements</b>.</span></div>
@@ -411,7 +416,48 @@
 
 <!-- ===================== 10 ===================== -->
 <section>
-  <h2><span class="panneau">10</span>Onglet « Comparaison Carto Tchoo »</h2>
+  <h2><span class="panneau">10</span>Onglet « Dévoiement »</h2>
+  <p>Un train en retard reste à quai plus longtemps que prévu, ou arrive quand sa voie est déjà prise. L'onglet Dévoiement refait l'occupation des voies avec les <b>heures réelles</b> (heure prévue + retard retenu, comme dans l'onglet Départs) et signale les <b>voies occupées</b> à venir. Le bouton <b>Proposer</b> cherche les changements de voie qui les règlent ; rien n'est modifié avant <b>Appliquer</b>.</p>
+  <figure><img src="annot/21_devoiement.png" alt="Onglet Dévoiement"></figure>
+  <div class="legende">
+    <div><span class="num">1</span><span><b>Un problème</b> : le 839655 arrive voie G à 09:22, alors que le 839714, en retard de 21 minutes, y est à quai jusqu'à 09:27. Toutes les voies comptent, V comprise. Cliquez dessus pour ouvrir la fiche du train qui arrive.</span></div>
+    <div><span class="num">2</span><span><b>Proposer</b> : calcule la proposition à partir des voies et des retards du moment.</span></div>
+    <div><span class="num">3</span><span><b>La proposition</b> : ici <b>un seul changement</b>, le 839714 de la voie G à la voie A, sans créer de convergence.</span></div>
+    <div><span class="num">4</span><span><b>Appliquer</b> : écrit les nouvelles voies, comme une saisie faite dans l'onglet Occupation des voies.</span></div>
+    <div><span class="num">5</span><span><b>Trains à venir</b>, par heure réelle : voie retenue (⇄ si elle est modifiée), retard, trajet ; en rouge, les trains d'un problème. Cliquez sur un train pour ouvrir sa fiche.</span></div>
+    <div><span class="num">6</span><span><b>Ligne d'état</b> : heure du dernier calcul et de la proposition.</span></div>
+  </div>
+</section>
+
+<section>
+  <h3 class="premier">Comment la proposition est choisie</h3>
+  <ul>
+    <li>Seuls les trains <b>pas encore arrivés</b> sont déplacés : un train à quai garde sa voie. Les trains passés et annulés sont ignorés.</li>
+    <li>Un train compte pour <b>un seul changement</b>, arrivée et départ compris (barre « X → Y » de l'onglet Occupation des voies).</li>
+    <li>Une proposition est retenue si elle <b>règle les voies occupées</b>, n'en <b>crée aucune autre</b> et ne <b>crée aucune convergence</b> (heures réelles, même matrice et même écart que l'onglet Convergences).</li>
+    <li>Le logiciel essaie toutes les voies A à G et V, avec <b>1 changement, puis 2, puis 3</b>, et garde le moins de changements. À égalité : le moins de trains sur la voie V, puis de préférence un train en retard plutôt qu'un train à l'heure (sa voie est déjà annoncée aux voyageurs), puis le moins de convergences.</li>
+    <li>Sans solution complète en 3 changements, il affiche la meilleure trouvée : « Solution partielle : il reste N problème(s) ».</li>
+    <li>Si un retard ou une voie change après le calcul, la proposition est marquée « Les données ont changé : cliquez à nouveau sur Proposer » et ne peut plus être appliquée.</li>
+  </ul>
+  <h3>Essayer vous-même une voie ou un retard</h3>
+  <div class="deux etroit">
+    <figure><img src="annot/22_devoiement_fiche.png" alt="Fiche d'un train dans l'onglet Dévoiement"></figure>
+    <div class="legende une">
+      <div><span class="num">1</span><span><b>Retard (minutes)</b> : saisissez un retard annoncé ; il va dans les mêmes saisies que l'onglet Départs.</span></div>
+      <div><span class="num">2</span><span><b>Voie</b> : choisissez une voie à essayer, ou <b>Programme</b> pour revenir à la voie prévue.</span></div>
+      <div><span class="num">3</span><span><b>Effet du choix</b>, calculé tout de suite : problèmes réglés, voies occupées ou convergences créées (en rouge).</span></div>
+      <div><span class="num">4</span><span><b>Appliquer</b> enregistre la voie et le retard ; <b>Fermer</b> ne change rien.</span></div>
+    </div>
+  </div>
+  <p>Pour un train déjà à quai, les boutons de voie sont grisés : « Train à quai : voie non modifiable ». Son retard peut toujours être saisi.</p>
+  <figure class="moyen"><img src="annot/23_devoiement_applique.png" alt="Après Appliquer"><figcaption>Après <b>Appliquer</b> : plus aucune voie occupée <span class="num">1</span>, et le rappel « Dévoiement appliqué : 839714 voie A » <span class="num">2</span>.</figcaption></figure>
+  <div class="encadre info"><b class="titre">Vos saisies valent partout</b>Les voies appliquées apparaissent aussi dans les onglets Départs, Occupation des voies et Convergences, avec leurs alarmes. Pour revenir en arrière : fiche du train, bouton <b>Programme</b>, puis <b>Appliquer</b>. Comme les autres saisies, elles sont effacées au changement de jour.</div>
+  <div class="encadre securite"><b class="titre">Proposition indicative</b>Elle repose sur le programme Excel et les retards connus ; elle ne lit ni les itinéraires, ni l'occupation réelle des voies. Vérifiez avant d'annoncer une voie, selon la consigne en vigueur.</div>
+</section>
+
+<!-- ===================== 11 ===================== -->
+<section>
+  <h2><span class="panneau">11</span>Onglet « Comparaison Carto Tchoo »</h2>
   <figure><img src="annot/07_comparaison.png" alt="Onglet Comparaison Carto Tchoo"></figure>
   <div class="legende">
     <div><span class="num">1</span><span><b>Afficher</b> : Tous les trains, Écarts et retards uniquement, Départs, Arrivées.</span></div>
@@ -446,7 +492,7 @@
 
 <!-- ===================== 11 ===================== -->
 <section>
-  <h2><span class="panneau">11</span>La carte Carto Tchoo</h2>
+  <h2><span class="panneau">12</span>La carte Carto Tchoo</h2>
   <p>Le bouton <b>« Carte Carto Tchoo »</b>, la touche <kbd>F6</kbd>, le menu <b>Carte › Ouvrir la carte Carto Tchoo</b> ou un double-clic dans la comparaison ouvrent la page de la gare sur carto.tchoo.net, dans une fenêtre dédiée ou dans le navigateur.</p>
   <figure><img src="img/16_carte.png" alt="Page Reims sur carto.tchoo.net"><figcaption>Page « Reims » de carto.tchoo.net : prochains départs, retards et causes, voies, dessertes</figcaption></figure>
   <ul>
@@ -458,7 +504,7 @@
 
 <!-- ===================== 12 ===================== -->
 <section>
-  <h2><span class="panneau">12</span>Les réglages (menu Options)</h2>
+  <h2><span class="panneau">13</span>Les réglages (menu Options)</h2>
   <div class="deux">
     <figure><img src="annot/09_menu_options.png" alt="Menu Options"><figcaption>Menu Options</figcaption></figure>
     <figure><img src="annot/10_menu_touche.png" alt="Sous-menu Touche d'acquittement"><figcaption>Sous-menu « Touche d'acquittement »</figcaption></figure>
@@ -484,7 +530,7 @@
 
 <!-- ===================== 13 ===================== -->
 <section>
-  <h2><span class="panneau">13</span>Dépannage : voyants et messages</h2>
+  <h2><span class="panneau">14</span>Dépannage : voyants et messages</h2>
   <figure><img src="annot/14_erreur_reseau.png" alt="Carto Tchoo inaccessible"><figcaption>Exemple : Carto Tchoo inaccessible (voyant rouge <span class="num">1</span> et cause détaillée <span class="num">2</span> dans l'onglet Comparaison)</figcaption></figure>
   <p>Quand une source ne répond pas, le logiciel <b>garde les derniers retards connus</b> et réessaie tout seul (60 s pour Carto Tchoo). La ligne d'état de l'onglet concerné donne la cause complète.</p>
   <table>
@@ -501,7 +547,7 @@
     <tr><th style="width:34%">Situation</th><th>Que faire</th></tr>
     <tr><td>Aucun départ affiché</td><td>Vérifiez la date du classeur (programme du jour ?), le filtre « Toutes les zones », et que les départs ne sont pas tous passés.</td></tr>
     <tr><td>Voyant Programme rouge « illisible »</td><td>Classeur déplacé, renommé ou en cours d'enregistrement : le logiciel réessaie toutes les 10 s ; sinon, rouvrez-le.</td></tr>
-    <tr><td>« Aucune circulation exploitable trouvée »</td><td>En-têtes non reconnus : vérifiez les six titres (chapitre 4) ou les colonnes de secours (chapitre 12).</td></tr>
+    <tr><td>« Aucune circulation exploitable trouvée »</td><td>En-têtes non reconnus : vérifiez les six titres (chapitre 4) ou les colonnes de secours (chapitre 13).</td></tr>
     <tr><td>Une saisie a disparu</td><td>Elles sont effacées à l'ouverture du programme d'un autre jour : vérifiez la date du classeur, ressaisissez si besoin.</td></tr>
     <tr><td>Pas de son</td><td>Volume de Windows, choix du son (Options › Son de l'alarme), puis « Tester l'alerte ».</td></tr>
     <tr><td>Espace n'acquitte pas hors de la fenêtre</td><td>Cochez Options › Acquitter avec Espace même hors de la fenêtre. Une autre application qui utilise déjà Espace en raccourci peut l'empêcher.</td></tr>
@@ -511,7 +557,7 @@
 
 <!-- ===================== 14 + 15 ===================== -->
 <section>
-  <h2><span class="panneau">14</span>Raccourcis et mode d'emploi intégré</h2>
+  <h2><span class="panneau">15</span>Raccourcis et mode d'emploi intégré</h2>
   <div class="deux">
     <table>
       <tr><th style="width:46%">Touche / geste</th><th>Action</th></tr>
@@ -524,16 +570,17 @@
       <tr><td>Clic sur un train (voies)</td><td>Son détail dans la bande du bas.</td></tr>
       <tr><td>Clic droit sur un train (voies)</td><td>Changer de voie, annuler / rétablir.</td></tr>
       <tr><td><kbd>Ctrl</kbd> + molette (voies)</td><td>Zoom.</td></tr>
+      <tr><td>Clic sur un problème ou un train (dévoiement)</td><td>Sa fiche : essayer une voie ou un retard.</td></tr>
       <tr><td>Double-clic (comparaison)</td><td>Carte Carto Tchoo.</td></tr>
     </table>
     <figure><img src="img/11_aide.png" alt="Mode d'emploi intégré"><figcaption>Le mode d'emploi intégré (<kbd>F1</kbd> ou menu Aide)</figcaption></figure>
   </div>
 
-  <h2 class="suite"><span class="panneau">15</span>Limites et règles de sécurité</h2>
+  <h2 class="suite"><span class="panneau">16</span>Limites et règles de sécurité</h2>
   <div class="encadre securite"><b class="titre">À retenir</b>
     <ul class="serre">
       <li>Logi Reims est une <b>aide</b> : il ne commande aucun itinéraire et ne remplace ni les enclenchements, ni l'IHM, ni les procédures de sécurité.</li>
-      <li>Convergences, occupation des voies et alarme voie V sont calculées sur le <b>programme Excel</b> et vos saisies, pas sur la situation réelle des voies.</li>
+      <li>Convergences, occupation des voies et alarme voie V sont calculées sur le <b>programme Excel</b> et vos saisies ; le dévoiement y ajoute les retards connus. Aucun ne lit la situation réelle des voies.</li>
       <li>SNCF Live et Carto Tchoo sont des sources <b>indicatives</b> ; en cas de doute, la source officielle fait foi. Carto Tchoo ne signale pas les trains supprimés : saisissez-les (« Annuler / rétablir le train »).</li>
       <li>Une alarme peut manquer si le poste est en veille, si son heure est fausse ou si le programme ouvert n'est pas celui du jour.</li>
     </ul>
@@ -542,7 +589,7 @@
 
 <!-- ===================== 16 FICHE MÉMO ===================== -->
 <section class="memo">
-  <h2><span class="panneau">16</span>Fiche mémo — Logi Reims PC</h2>
+  <h2><span class="panneau">17</span>Fiche mémo — Logi Reims PC</h2>
   <div class="deux">
     <div>
       <h3>Prise de poste</h3>
@@ -564,6 +611,7 @@
         <li>Info terrain : double-clic sur le départ, puis retard ou voie.</li>
         <li>Train supprimé : clic droit › Annuler / rétablir le train.</li>
         <li>Voie occupée en double : onglet Occupation des voies, barres <span class="couleur" style="background:#B0122C;color:#fff">rouges</span> ; clic droit › Déplacer sur la voie.</li>
+        <li>Train en retard qui bloque une voie : onglet Dévoiement › <b>Proposer</b> › vérifier › <b>Appliquer</b>.</li>
       </ul>
     </div>
     <div>

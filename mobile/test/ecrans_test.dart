@@ -255,6 +255,23 @@ void main() {
     expect(titre.style?.color, cBleuNuit);
   });
 
+  testWidgets('mode d\'emploi : partie Dévoiement, convergences et voies', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    await tester.pumpWidget(MaterialApp(home: EcranReglages(etat: etat)));
+    await tester.scrollUntilVisible(find.text('5. Dévoiement'), 400);
+    expect(
+      find.textContaining('liste les voies qui seront occupées'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Les voies modifiées (onglets Départs, Voies et '),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.text('10. Mises à jour'), 400);
+  });
+
   testWidgets('petit écran et grande police : aucun débordement', (
     tester,
   ) async {
