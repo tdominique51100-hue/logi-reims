@@ -39,3 +39,17 @@ def test_rien_a_effacer():
     reglages = {"delays": {}, "tracks": {}, "cancelled": [], "entries_day": "2026-12-01"}
     assert lc.reset_entries_for_new_day(reglages, date(2026, 12, 2)) is False
     assert reglages["entries_day"] == "2026-12-02"
+
+
+def test_voie_v_saisie_dessinee_sur_v():
+    """Version 1.5.0 : une voie saisie « V » place le train sur la ligne V ;
+    une saisie qui n'est pas une voie (« 12 ») le laisse sur sa voie."""
+    rows = [{"train": "839722", "track": "A", "arrival": 630, "departure": 636,
+             "origin": "", "destination": "", "key": "P:9:839722"}]
+    (o,) = lc.track_occupations(lc.apply_track_entries(rows, {"P:9:839722": "v"}, set()))
+    assert (o["track"], o["track_changed"], o["requested_track"]) == ("V", True, None)
+    assert lc.track_rows([o])[-1] == "V"
+    (o,) = lc.track_occupations(lc.apply_track_entries(rows, {"P:9:839722": "12"}, set()))
+    assert (o["track"], o["requested_track"]) == ("A", "12")
+    assert "hors voies A–G et V" in lc.track_occupation_text(o)
+    assert lc.CHOOSABLE_TRACKS == ("A", "B", "C", "D", "E", "F", "G", "V")
