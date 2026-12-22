@@ -136,6 +136,37 @@ void main() {
     expect(ligne.voie, 'B'); // la ligne d'origine n'est pas modifiée
   });
 
+  test(
+    'voie V saisie dessinée sur V, « 12 » reste sur la voie du programme',
+    () {
+      const ligne = LigneVoie(
+        train: '839722',
+        voie: 'A',
+        arrivee: 630,
+        depart: 636,
+        cle: 'P:9:839722',
+      );
+      final surV = appliquerSaisies(const [
+        ligne,
+      ], Saisies(voies: {'P:9:839722': 'v'})).single;
+      expect(
+        (surV.voie, surV.voieModifiee, surV.voieDemandee),
+        ('V', true, null),
+      );
+      final occ = occupationsVoies([surV]);
+      expect(lignesDuTableau(occ).last, 'V');
+      final douze = appliquerSaisies(const [
+        ligne,
+      ], Saisies(voies: {'P:9:839722': '12'})).single;
+      expect((douze.voie, douze.voieDemandee), ('A', '12'));
+      expect(
+        occupationsVoies([douze]).single.detail,
+        contains('hors voies A–G et V'),
+      );
+      expect(voiesChoisissables, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'V']);
+    },
+  );
+
   test('séjour, repères, minuit et chevauchements', () {
     final occ = occupationsVoies(const [
       LigneVoie(train: 'A1', voie: 'D', arrivee: 622, depart: 630),

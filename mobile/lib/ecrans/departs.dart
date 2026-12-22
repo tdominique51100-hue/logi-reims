@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../etat.dart';
 import '../logique/departs.dart';
 import '../logique/gare_en_direct.dart';
+import '../logique/voies.dart';
 import 'commun.dart';
 
 class EcranDeparts extends StatelessWidget {
@@ -217,10 +218,10 @@ class EcranDeparts extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  for (final v in 'ABCDEFG'.split(''))
+                  for (final v in voiesChoisissables)
                     Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(left: v == 'A' ? 0 : 6),
+                        padding: EdgeInsets.only(left: v == 'A' ? 0 : 5),
                         child: BoutonVoie(
                           v,
                           // Voie retenue : la saisie, sinon celle du programme.

@@ -11,6 +11,7 @@ import 'ecrans/commun.dart';
 import 'ecrans/comparaison.dart';
 import 'ecrans/convergences.dart';
 import 'ecrans/departs.dart';
+import 'ecrans/devoiement.dart';
 import 'ecrans/reglages.dart';
 import 'ecrans/voies.dart';
 import 'etat.dart';
@@ -236,6 +237,7 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                         EcranDeparts(etat: etat, charger: _charger),
                         EcranConvergences(etat: etat),
                         EcranVoies(etat: etat),
+                        EcranDevoiement(etat: etat),
                         EcranComparaison(etat: etat),
                       ],
                     ),
@@ -270,6 +272,13 @@ class _AccueilState extends State<Accueil> with WidgetsBindingObserver {
                         const Icon(Icons.view_timeline_outlined),
                       ),
                       label: 'Voies',
+                    ),
+                    NavigationDestination(
+                      icon: _Pastille(
+                        etat.problemes.length,
+                        const Icon(Icons.alt_route),
+                      ),
+                      label: 'Dévoiement',
                     ),
                     NavigationDestination(
                       icon: _Pastille(

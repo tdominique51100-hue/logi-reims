@@ -3,6 +3,11 @@
 import 'departs.dart';
 import 'programme.dart';
 import 'reutilisation.dart';
+import 'voie_v.dart';
+
+/// Voies où l'on peut mettre un train à la main ou par un dévoiement
+/// (version 1.5.0) : A à G et la voie V, dans l'ordre des boutons.
+const voiesChoisissables = ['A', 'B', 'C', 'D', 'E', 'F', 'G', voieManuelle];
 
 enum TypeOccupation {
   sejour, // arrivée et départ : la voie est occupée entre les deux
@@ -58,7 +63,7 @@ class Occupation {
     }
     if (ligne.voieDemandee != null) {
       d.add(
-        'voie saisie « ${ligne.voieDemandee} » hors voies A–G : '
+        'voie saisie « ${ligne.voieDemandee} » hors voies A–G et V : '
         'dessiné sur la voie du programme',
       );
     }
@@ -118,8 +123,8 @@ class Occupation {
 
 /// Applique aux lignes du programme les saisies manuelles du jour (les mêmes
 /// que l'onglet Départs) : voie modifiée et train annulé. Même règle que
-/// `apply_track_entries` du logiciel Windows : une voie saisie hors A–G est
-/// signalée mais le train reste sur sa voie du programme. Une barre qui
+/// `apply_track_entries` du logiciel Windows : une voie saisie hors A–G et V
+/// est signalée mais le train reste sur sa voie du programme. Une barre qui
 /// réunit deux lignes Excel (voir lierMateriel) prend la première voie saisie
 /// en suivant ses parties (le départ d'abord) ; elle n'est annulée que si
 /// toutes ses lignes le sont, sinon les lignes annulées sont précisées.
@@ -145,8 +150,8 @@ List<LigneVoie> appliquerSaisies(List<LigneVoie> lignes, Saisies saisies) => [
           annulesPartiels: partiels,
         );
       }
-      final voie = parseTrack(voulue);
-      if (voie == null || !voies.contains(voie)) {
+      final voie = parseVoieQuelconque(voulue);
+      if (voie == null || !voiesChoisissables.contains(voie)) {
         return l.copier(
           voie: prevue,
           annule: annule,

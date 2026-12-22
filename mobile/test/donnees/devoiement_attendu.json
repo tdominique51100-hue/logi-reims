@@ -1,0 +1,286 @@
+{
+ "retards": {
+  "2720": 50,
+  "839854": 25
+ },
+ "maintenant": 540,
+ "ecart": 5,
+ "saisies": {
+  "voies": {
+   "Programme:21:839722": "V",
+   "Programme:19:839722": "V"
+  }
+ },
+ "barres": [
+  {
+   "train": "839855",
+   "track": "A",
+   "real_start": 453.0,
+   "real_end": 458.0,
+   "frozen": true,
+   "passed": true
+  },
+  {
+   "train": "2721 → 2721",
+   "track": "B",
+   "real_start": 689.5,
+   "real_end": 698.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "2721 → 2738",
+   "track": "B",
+   "real_start": 689.5,
+   "real_end": 795.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "2720 → 2720",
+   "track": "C",
+   "real_start": 569.0,
+   "real_end": 575.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839259 → 839607",
+   "track": "C",
+   "real_start": 566.0,
+   "real_end": 575.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839999",
+   "track": "C",
+   "real_start": 760.0,
+   "real_end": 770.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839917 → 839922",
+   "track": "D",
+   "real_start": 636.5,
+   "real_end": 679.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839652",
+   "track": "E",
+   "real_start": 481.0,
+   "real_end": 486.0,
+   "frozen": true,
+   "passed": true
+  },
+  {
+   "train": "839916",
+   "track": "E",
+   "real_start": 554.0,
+   "real_end": 559.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "770928",
+   "track": "E",
+   "real_start": 640.0,
+   "real_end": 645.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839608 → 839256",
+   "track": "F",
+   "real_start": 515.0,
+   "real_end": 581.0,
+   "frozen": true,
+   "passed": false
+  },
+  {
+   "train": "839854 → 839861",
+   "track": "F",
+   "real_start": 648.0,
+   "real_end": 695.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839715",
+   "track": "G",
+   "real_start": 505.0,
+   "real_end": 510.0,
+   "frozen": true,
+   "passed": true
+  },
+  {
+   "train": "839723 → 839723",
+   "track": "G",
+   "real_start": 622.0,
+   "real_end": 630.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839261 → 839258",
+   "track": "G",
+   "real_start": 681.0,
+   "real_end": 701.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839733 → 839733",
+   "track": "G",
+   "real_start": 742.0,
+   "real_end": 750.0,
+   "frozen": false,
+   "passed": false
+  },
+  {
+   "train": "839653 → 720594",
+   "track": "V",
+   "real_start": 532.0,
+   "real_end": 577.0,
+   "frozen": true,
+   "passed": false
+  },
+  {
+   "train": "839722 → 839722",
+   "track": "V",
+   "real_start": 630.0,
+   "real_end": 636.0,
+   "frozen": false,
+   "passed": false
+  }
+ ],
+ "problemes": [
+  "09:29 · Voie C occupée · 2720 → 2720 (+50 min) arrive, 839259 → 839607 est à quai jusqu'à 09:35"
+ ],
+ "unites": [
+  {
+   "id": "Programme:5:839855",
+   "train": "839855",
+   "track": "A",
+   "movable": false
+  },
+  {
+   "id": "Programme:6:839652",
+   "train": "839652",
+   "track": "E",
+   "movable": false
+  },
+  {
+   "id": "Programme:7:839715",
+   "train": "839715",
+   "track": "G",
+   "movable": false
+  },
+  {
+   "id": "Programme:16:839256",
+   "train": "839608 → 839256",
+   "track": "F",
+   "movable": false
+  },
+  {
+   "id": "Programme:15:720594",
+   "train": "839653 → 720594",
+   "track": "V",
+   "movable": false
+  },
+  {
+   "id": "Programme:12:839916",
+   "train": "839916",
+   "track": "E",
+   "movable": true
+  },
+  {
+   "id": "Programme:14:839607",
+   "train": "839259 → 839607",
+   "track": "C",
+   "movable": true
+  },
+  {
+   "id": "Programme:10:2720",
+   "train": "2720 → 2720",
+   "track": "C",
+   "movable": true
+  },
+  {
+   "id": "Programme:20:839723",
+   "train": "839723 → 839723",
+   "track": "G",
+   "movable": true
+  },
+  {
+   "id": "Programme:21:839722",
+   "train": "839722 → 839722",
+   "track": "V",
+   "movable": true
+  },
+  {
+   "id": "Programme:24:839922",
+   "train": "839917 → 839922",
+   "track": "D",
+   "movable": true
+  },
+  {
+   "id": "Programme:23:770928",
+   "train": "770928",
+   "track": "E",
+   "movable": true
+  },
+  {
+   "id": "Programme:28:839861",
+   "train": "839854 → 839861",
+   "track": "F",
+   "movable": true
+  },
+  {
+   "id": "Programme:30:839258",
+   "train": "839261 → 839258",
+   "track": "G",
+   "movable": true
+  },
+  {
+   "id": "Programme:29:2721",
+   "train": "2721 → 2721",
+   "track": "B",
+   "movable": true
+  },
+  {
+   "id": "Programme:31:839733",
+   "train": "839733 → 839733",
+   "track": "G",
+   "movable": true
+  },
+  {
+   "id": "Programme:32:839999",
+   "train": "839999",
+   "track": "C",
+   "movable": true
+  }
+ ],
+ "proposition": {
+  "changements": [
+   {
+    "train": "2720 → 2720",
+    "de": "C",
+    "vers": "A"
+   }
+  ],
+  "restants": 0,
+  "texte": "1 changement · 2720 → 2720 : voie C → A · aucune convergence créée"
+ },
+ "effet": {
+  "unite": "Programme:10:2720",
+  "voie": "A",
+  "regles": 1,
+  "nouveaux_problemes": 0,
+  "nouvelles_convergences": 0,
+  "texte": "Voie A : règle 1 problème · ne crée aucune voie occupée · ne crée aucune convergence"
+ }
+}

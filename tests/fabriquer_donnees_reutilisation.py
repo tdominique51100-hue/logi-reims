@@ -22,6 +22,15 @@ FEUILLE = RACINE / "mobile" / "test" / "donnees" / "programme_reutilisation.xlsx
 ATTENDU = RACINE / "mobile" / "test" / "donnees" / "occupation_reutilisation_attendue.json"
 # Alertes voie V calculées par le PC (version 1.4.0), que l'appli Android doit retrouver.
 ATTENDU_VOIE_V = RACINE / "mobile" / "test" / "donnees" / "alertes_voie_v_attendues.json"
+# Dévoiement calculé par le PC (version 1.5.0), que l'appli Android doit retrouver.
+ATTENDU_DEVOIEMENT = RACINE / "mobile" / "test" / "donnees" / "devoiement_attendu.json"
+# Voies modifiées et trains annulés sur le programme de démonstration (1.2.0),
+# que l'appli Android doit dessiner comme le PC.
+DEMO = RACINE / "mobile" / "test" / "donnees" / "programme_demo.xlsx"
+ATTENDU_SAISIES = RACINE / "mobile" / "test" / "donnees" / "occupation_saisies_attendue.json"
+SAISIES_DEMO = {"voies": {"Programme:28:839612": "a", "Programme:8:2712": "voie 12",
+                          "Programme:14:839703": "B", "Programme:12:839257": "A"},
+                "annules": ["Programme:29:839721"]}
 # Deux lignes dont la voie du train (B) diffère de la voie de la réutilisation (C).
 DEUX_VOIES = RACINE / "mobile" / "test" / "donnees" / "programme_deux_voies.xlsx"
 LIGNES_DEUX_VOIES = [
@@ -169,6 +178,65 @@ def ecrire_alertes_voie_v():
                               encoding="utf-8")
 
 
+def calculer_devoiement(chemin=FEUILLE):
+    """Dévoiement calculé par le PC sur la feuille d'essai, à 09:00, écart de
+    5 min : retards 2720 (+50 min) et 839854 (+25 min), et le train 839722
+    (voie A) mis sur « V »."""
+    if str(RACINE) not in sys.path:
+        sys.path.insert(0, str(RACINE))
+    import logi_convergences as lc
+
+    lignes = lc.link_material(lc.workbook_schedule_full(chemin)["occupations"])
+    retards, maintenant, ecart = {"2720": 50, "839854": 25}, 9 * 60, 5
+    voies = {_cle(lignes, "839722 → 839722", role): "V" for role in ("depart", "arrivee")}
+    occupations = lc.track_occupations(lc.apply_track_entries(lignes, voies, set()))
+    barres = lc.effective_bars(occupations, lambda partie: retards.get(partie["train"], 0), maintenant)
+    proposition = lc.propose_devoiement(barres, ecart)
+    effet = None
+    if proposition["changes"]:
+        premier = proposition["changes"][0]
+        e = lc.devoiement_effect(barres, premier["unit"]["id"], premier["to"], ecart)
+        effet = {"unite": premier["unit"]["id"], "voie": premier["to"], "regles": e["solved"],
+                 "nouveaux_problemes": e["new_problems"], "nouvelles_convergences": e["new_convergences"],
+                 "texte": e["text"]}
+    return {
+        "retards": retards, "maintenant": maintenant, "ecart": ecart, "saisies": {"voies": voies},
+        "barres": [{"train": b["train"], "track": b["track"], "real_start": b["real_start"],
+                    "real_end": b["real_end"], "frozen": b["frozen"], "passed": b["passed"]} for b in barres],
+        "problemes": [lc.problem_text(p) for p in lc.track_problems(barres)],
+        "unites": [{"id": u["id"], "train": u["train"], "track": u["track"], "movable": u["movable"]}
+                   for u in lc.devoiement_units(barres)],
+        "proposition": {"changements": [{"train": c["unit"]["train"], "de": c["from"], "vers": c["to"]}
+                                        for c in proposition["changes"]],
+                        "restants": proposition["remaining"], "texte": proposition["text"]},
+        "effet": effet,
+    }
+
+
+def calculer_occupation_saisies(chemin=DEMO):
+    """Occupation des voies du programme de démonstration avec SAISIES_DEMO."""
+    if str(RACINE) not in sys.path:
+        sys.path.insert(0, str(RACINE))
+    import logi_convergences as lc
+
+    lignes = lc.workbook_schedule_full(chemin)["occupations"]
+    occ = lc.track_occupations(lc.apply_track_entries(lignes, SAISIES_DEMO["voies"], set(SAISIES_DEMO["annules"])))
+    return {"saisies": SAISIES_DEMO, "occupations": [
+        {"key": o["key"], "train": o["train"], "track": o["track"], "kind": o["kind"], "conflict": o["conflict"],
+         "conflicts_with": o["conflicts_with"], "cancelled": o["cancelled"], "label": lc.track_label(o),
+         "text": lc.track_occupation_text(o)} for o in occ]}
+
+
+def ecrire_occupation_saisies():
+    ATTENDU_SAISIES.write_text(json.dumps(calculer_occupation_saisies(), ensure_ascii=False, indent=1) + "\n",
+                               encoding="utf-8")
+
+
+def ecrire_devoiement():
+    ATTENDU_DEVOIEMENT.write_text(json.dumps(calculer_devoiement(), ensure_ascii=False, indent=1) + "\n",
+                                  encoding="utf-8")
+
+
 def main():
     ecrire_feuille()
     ecrire_feuille(DEUX_VOIES, LIGNES_DEUX_VOIES)
@@ -177,6 +245,10 @@ def main():
     print(f"Résultat attendu écrit : {ATTENDU.relative_to(RACINE)}")
     ecrire_alertes_voie_v()
     print(f"Alertes voie V attendues écrites : {ATTENDU_VOIE_V.relative_to(RACINE)}")
+    ecrire_devoiement()
+    print(f"Dévoiement attendu écrit : {ATTENDU_DEVOIEMENT.relative_to(RACINE)}")
+    ecrire_occupation_saisies()
+    print(f"Saisies attendues écrites : {ATTENDU_SAISIES.relative_to(RACINE)}")
     return 0
 
 

@@ -177,6 +177,19 @@ class _Ligne extends StatelessWidget {
     return Row(
       children: [
         PanneauVoie(c.voie, taille: 28),
+        // Voie modifiée à la main (onglets Départs, Voies ou Dévoiement).
+        if (c.voieModifiee)
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Text(
+              '⇄',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: cTexteBleu,
+              ),
+            ),
+          ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

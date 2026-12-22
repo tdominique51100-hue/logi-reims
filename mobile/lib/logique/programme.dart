@@ -204,13 +204,20 @@ class Circulation {
     required this.lieu,
     required this.zone,
     required this.minutes,
-  });
+    this.cle = '',
+    String? voieProgramme,
+  }) : voieProgramme = voieProgramme ?? voie;
   final String train;
   final String parite; // « P » (pair) ou « I » (impair)
-  final String voie;
+  final String voie; // voie retenue (saisie du jour comprise)
   final String lieu; // origine (arrivée) ou terminus (départ)
   final String zone;
   final double minutes;
+
+  /// Clé de la ligne Excel (feuille:ligne:train), vide si inconnue.
+  final String cle;
+  final String voieProgramme; // voie écrite dans le programme Excel
+  bool get voieModifiee => voie != voieProgramme;
   String get heure => clockText(minutes.floorToDouble());
 }
 
@@ -288,6 +295,8 @@ class LigneVoie {
     this.groupeArrivee,
     this.groupeDepart,
     this.annulesPartiels = const [],
+    this.partieArrivee,
+    this.partieDepart,
   }) : voieProgramme = voieProgramme ?? voie;
   final String train;
   final String voie; // voie retenue (celle du programme ou celle saisie)
@@ -320,6 +329,13 @@ class LigneVoie {
   // Barre calculée par lierMateriel (mêmes champs que link_material du PC).
   /// Lignes Excel réunies, départ d'abord (vide : la ligne elle-même).
   final List<Partie> parties;
+
+  /// Ligne Excel dont l'heure d'arrivée (de départ) est le début (la fin)
+  /// de la barre, ou null : une mise en place ou un départ au garage ne sont
+  /// pas des heures du programme. Remplies par lierMateriel ; servent au
+  /// dévoiement (version 1.5.0), comme arrival_part / departure_part du PC.
+  final Partie? partieArrivee;
+  final Partie? partieDepart;
   final String placement; // '', 'garage_in' (mise en place), 'garage_out'
   final String texteMiseEnPlace; // « de GRIL », « vers 27B », « vers garage »
   final bool estime; // durée estimée (manœuvre de garage sans heure)
@@ -349,6 +365,8 @@ class LigneVoie {
     String? voieDemandee,
     List<Partie> annulesPartiels = const [],
   }) => LigneVoie(
+    partieArrivee: partieArrivee,
+    partieDepart: partieDepart,
     train: train,
     voie: voie,
     arrivee: arrivee,

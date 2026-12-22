@@ -199,7 +199,9 @@ class _Aide extends StatelessWidget {
     (
       '3. Convergences',
       'Les paires arrivée / départ à examiner selon la matrice A–G, les sens pair/impair et les zones. '
-          'Réglez l\'écart maximal avec − et +. L\'alerte sonne 5 min avant l\'arrivée prévue.',
+          'Réglez l\'écart maximal avec − et +. L\'alerte sonne 5 min avant l\'arrivée prévue. '
+          'Les voies modifiées (onglets Départs, Voies et Dévoiement) et les trains annulés sont pris en compte ; '
+          'les heures restent celles du programme. Une voie modifiée est marquée « ⇄ ».',
     ),
     (
       '4. Voies',
@@ -213,38 +215,51 @@ class _Aide extends StatelessWidget {
           'pointillés) ; la tête (T PASS) et la queue (Q SP) d\'un même train ne déclenchent pas d\'alerte entre elles ; '
           'le matériel et la colonne Divers sont rappelés dans la fiche. En rouge : deux trains sur la même '
           'voie en même temps. Touchez un train pour son détail ; loupes pour zoomer, « Maintenant » pour l\'heure actuelle. '
-          'Depuis la fiche d\'un train, choisissez une autre voie (A à G) ou annulez le train : le changement vaut pour '
+          'Depuis la fiche d\'un train, choisissez une autre voie (A à G ou V) ou annulez le train : le changement vaut pour '
           'son arrivée et son départ (les deux lignes Excel d\'une barre « X → Y »), le train est redessiné sur sa nouvelle voie (repère ⇄) et les chevauchements sont '
           'recalculés. Un train annulé reste visible, barré en gris, et libère la voie. Ce sont les mêmes saisies que '
           'dans l\'onglet Départs (dans les deux sens), effacées au changement de jour.',
     ),
     (
-      '5. Comparaison',
+      '5. Dévoiement',
+      'L\'onglet Dévoiement liste les voies qui seront occupées par deux trains en même temps, retards compris '
+          '(le plus grand entre Carto Tchoo et votre saisie) : un train en retard qui bloque le suivant, ou qui arrive '
+          'sur une voie déjà prise. « Proposer » cherche les changements de voie qui règlent ces problèmes en déplaçant '
+          'le moins de trains possible (trois au plus par groupe de problèmes), sans créer d\'autre voie occupée ni de '
+          'convergence, en évitant la voie V et en préférant déplacer les trains en retard ; un train déjà à quai '
+          'n\'est jamais déplacé. Touchez un train ou un problème pour ouvrir sa fiche : essayez une voie ou un retard, '
+          'la ligne du bas dit ce que cela règle ou crée (en rouge si une voie occupée ou une convergence est créée). '
+          'Rien n\'est changé avant « Appliquer » : la voie est alors modifiée comme dans les onglets Départs et Voies '
+          '(repère ⇄), et la proposition devient périmée si les retards ou les voies changent entre-temps.',
+    ),
+    (
+      '6. Comparaison',
       'Chaque train du programme face au même train sur Carto Tchoo : heure, voie, terminus ou origine, '
           'retard et sa cause. Les trains passés (ou dont l\'arrivée est signalée) sont retirés.',
     ),
     (
-      '6. Alarmes et acquittement',
+      '7. Alarmes et acquittement',
       'Une alarme sonne (son d\'alarme répété) et s\'affiche en plein écran : rouge pour un départ, orange '
           'pour une convergence, bleu pour une arrivée sur la voie V (itinéraire à ouvrir à la main, 5 minutes '
           'avant l\'arrivée prévue, voie saisie à la main comprise). Appuyez sur ACQUITTER, '
           'dans l\'appli ou directement sur la notification, téléphone verrouillé. Faites un essai depuis cet écran.',
     ),
     (
-      '7. Pour des alarmes fiables',
+      '8. Pour des alarmes fiables',
       'Laissez les notifications autorisées. Dans les paramètres Android de l\'appli, mettez la batterie sur '
           '« Non restreinte » (ou désactivez l\'optimisation de la batterie) : sinon certains téléphones retardent '
           'les alarmes. Le son d\'alarme passe même en mode silencieux, sauf si « Ne pas déranger » bloque les alarmes. '
           'Hors appli, les retards ne sont plus relevés : les alarmes gardent les derniers retards connus.',
     ),
     (
-      '8. Limites',
+      '9. Limites',
       'Carto Tchoo est une source publique indicative ; elle ne signale pas les trains supprimés. L\'analyse des '
           'convergences repose sur le planning Excel : elle ne lit ni les itinéraires ni le PAI et ne remplace pas '
-          'les consignes de sécurité.',
+          'les consignes de sécurité. Le dévoiement y ajoute les retards connus : sa proposition est indicative, '
+          'vérifiez avant d\'annoncer une voie.',
     ),
     (
-      '9. Mises à jour',
+      '10. Mises à jour',
       'Au démarrage, l\'appli regarde si une version plus récente est publiée : un bandeau bleu propose alors de la '
           'télécharger. Ouvrez le fichier téléchargé (Android peut demander d\'autoriser votre navigateur à installer '
           'des applis) : il s\'installe par-dessus l\'ancienne version, programme et réglages conservés. '

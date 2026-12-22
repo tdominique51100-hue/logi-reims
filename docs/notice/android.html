@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Logi Reims 1.4.1 — Notice de l'appli Android</title>
+<title>Logi Reims 1.5.0 — Notice de l'appli Android</title>
 <link rel="stylesheet" href="charte.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <h1>LOGI REIMS</h1>
       <div class="sous">Les départs, les alarmes et les voies de la gare de Reims dans la poche</div>
     </div>
-    <div class="version">VERSION 1.4.1</div>
+    <div class="version">VERSION 1.5.0</div>
   </div>
   <div class="ecrans">
     <figure><img src="tel/img/t01_departs.png" alt="Départs"></figure>
@@ -25,7 +25,7 @@
   </div>
   <p class="chapeau">L'appli Logi Reims pour Android reprend l'essentiel du logiciel PC : elle lit le même programme Excel du jour, suit les retards publiés par Carto Tchoo et <b>fait sonner le téléphone 5 minutes avant chaque départ, chaque convergence et chaque arrivée sur la voie V</b>, même appli fermée et écran verrouillé.</p>
   <div class="encadre info"><b class="titre">Vous utilisez le logiciel sur PC ?</b>Il a sa propre notice : <b>Notice_Logi_Reims.pdf</b>, jointe à la même page de téléchargement.</div>
-  <div class="pied"><span>Logi Reims 1.4.1 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
+  <div class="pied"><span>Logi Reims 1.5.0 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
 </div>
 
 <!-- ===================== SOMMAIRE ===================== -->
@@ -38,6 +38,7 @@
     <li>Corriger un train</li>
     <li>Convergences</li>
     <li>Voies</li>
+    <li>Dévoiement</li>
     <li>Comparaison avec Carto Tchoo</li>
     <li>Les alarmes et ACQUITTER</li>
     <li>Quitter : Garder actif ou Fin de service</li>
@@ -46,14 +47,22 @@
     <li>Limites et fiche mémo</li>
   </ol>
   <div class="encadre astuce"><b class="titre">Comment lire les images</b>Les cadres jaunes numérotés <span class="num">1</span> renvoient à la légende à côté de chaque écran. Les trains et les heures viennent du même programme d'exemple que la notice PC (2 décembre 2026, 8 h 30), comparé à un vrai relevé Carto Tchoo de ce jour-là. Pour l'exemple, le 839719 a 10 minutes de retard saisies à la main, le 2709 part voie C au lieu de D et le 839607 est annulé.</div>
-  <h3>Les quatre onglets du bas</h3>
+  <h3>Les cinq onglets du bas</h3>
   <div class="quatre">
     <div class="carte"><h4>Départs</h4><p>Les prochains départs, avec le retard retenu et sa cause.</p></div>
     <div class="carte orange"><h4>Convergences</h4><p>Les arrivées et départs proches qui se croisent, à vérifier.</p></div>
     <div class="carte quai"><h4>Voies</h4><p>Qui occupe quelle voie, et quand ; les chevauchements en rouge.</p></div>
+    <div class="carte violet"><h4>Dévoiement</h4><p>Avec les retards, les voies occupées à venir et les changements de voie qui les règlent.</p></div>
     <div class="carte vert"><h4>Comparaison</h4><p>Le programme face à Carto Tchoo : heure, voie, terminus, retard.</p></div>
   </div>
-  <p>Le petit chiffre rouge sur chaque onglet compte ce qui demande votre attention : départs à venir, paires à examiner, chevauchements, écarts avec Carto Tchoo.</p>
+  <p>Le petit chiffre rouge sur chaque onglet compte ce qui demande votre attention : départs à venir, paires à examiner, chevauchements, voies occupées à venir, écarts avec Carto Tchoo.</p>
+  <div class="encadre info"><b class="titre">Nouveau dans la version 1.5.0</b>
+    <ul class="serre">
+      <li>Onglet <b>Dévoiement</b> : un train en retard qui bloque une voie est signalé ; « Proposer » cherche le moins de changements de voie, sans créer de convergence (chapitre 7).</li>
+      <li>Les <b>convergences suivent les voies modifiées</b> ; un train annulé n'en donne plus (chapitre 5).</li>
+      <li>Bouton <b>V</b> dans les fiches de voie ; un train passé sur V est dessiné sur la ligne V (chapitre 6).</li>
+    </ul>
+  </div>
 </section>
 
 <!-- ===================== 1 ===================== -->
@@ -65,16 +74,16 @@
     <li>Android demande d'<b>autoriser l'installation depuis cette source</b> : touchez <b>Paramètres</b>, activez l'autorisation pour l'appli qui ouvre le fichier (Fichiers, Gmail, Drive, Chrome…), puis revenez en arrière.</li>
     <li>Touchez <b>Installer</b>. Si Google Play Protect affiche « Appli inconnue », choisissez <b>Installer quand même</b> : c'est normal pour une appli qui ne vient pas du Play Store.</li>
     <li>Ouvrez <b>Logi Reims</b> et <b>autorisez les notifications</b> quand Android le demande. Sans elles, <b>aucune alarme ne peut sonner</b>.</li>
-    <li>Faites tout de suite les réglages du chapitre 10 (batterie « Non restreinte », essai d'alarme).</li>
+    <li>Faites tout de suite les réglages du chapitre 11 (batterie « Non restreinte », essai d'alarme).</li>
   </ol>
-  <div class="encadre info"><b class="titre">Une seule installation</b>Les versions suivantes s'installent par-dessus, en gardant le programme chargé et vos réglages (chapitre 11). Seule exception : une très ancienne version, d'avant la clé de signature fixe, doit être désinstallée une dernière fois (appui long sur l'icône › Désinstaller).</div>
+  <div class="encadre info"><b class="titre">Une seule installation</b>Les versions suivantes s'installent par-dessus, en gardant le programme chargé et vos réglages (chapitre 12). Seule exception : une très ancienne version, d'avant la clé de signature fixe, doit être désinstallée une dernière fois (appui long sur l'icône › Désinstaller).</div>
   <div class="encadre attention"><b class="titre">Les menus varient selon les téléphones</b>Samsung, Xiaomi, Huawei… n'écrivent pas tous les mêmes mots. Cherchez « Sources inconnues », « Installer des applis inconnues » ou « Autoriser depuis cette source ».</div>
 
   <h2 class="suite"><span class="panneau">2</span>Charger le programme du jour</h2>
   <ol class="etapes">
     <li>Enregistrez le classeur Excel du jour sur le téléphone : pièce jointe d'un mail › <b>Télécharger</b>, ou dossier Drive.</li>
     <li>Dans Logi Reims, touchez la <b>première icône en haut</b> (flèche vers le haut, « Charger le programme Excel » ; repère <span class="num">1</span> page suivante).</li>
-    <li>Choisissez le fichier. Son nom s'affiche à côté de <b>Programme</b> (repère <span class="num">3</span>) et les quatre onglets se remplissent.</li>
+    <li>Choisissez le fichier. Son nom s'affiche à côté de <b>Programme</b> (repère <span class="num">3</span>) et les cinq onglets se remplissent.</li>
   </ol>
   <ul>
     <li>Le programme <b>reste en mémoire</b> : inutile de le recharger en rouvrant l'appli. Un nouveau programme dans la journée remplace l'ancien.</li>
@@ -91,13 +100,13 @@
     <figure><img src="tel/annot/t01_departs.png" alt="Onglet Départs"></figure>
     <div>
       <div class="legende une">
-        <div><span class="num">1</span><span>Les quatre icônes, de gauche à droite : <b>charger le programme</b>, <b>actualiser Carto Tchoo</b>, <b>réglages et aide</b>, <b>quitter</b> (chapitre 9).</span></div>
+        <div><span class="num">1</span><span>Les quatre icônes, de gauche à droite : <b>charger le programme</b>, <b>actualiser Carto Tchoo</b>, <b>réglages et aide</b>, <b>quitter</b> (chapitre 10).</span></div>
         <div><span class="num">2</span><span><b>Horloge du téléphone</b> : toutes les alarmes se basent sur elle.</span></div>
         <div><span class="num">3</span><span><b>Voyants</b> : Carto Tchoo (heure du dernier relevé, nombre de retards) et Programme (nom du fichier). Point vert : tout va bien ; orange : des retards publiés, ou programme d'un autre jour ; rouge : Carto Tchoo « inaccessible » (les derniers retards connus restent) ; gris : en attente.</span></div>
         <div><span class="num">4</span><span><b>Filtre</b> des destinations : Toutes, Zone 1, Zone 2.</span></div>
         <div><span class="num">5</span><span><b>Compteurs</b> : départs à venir, trains en retard, retard maximal, écarts avec Carto Tchoo.</span></div>
         <div><span class="num">6</span><span><b>Un départ en retard</b> : heure estimée en orange, heure prévue barrée, et la <b>cause</b> publiée par Carto Tchoo (« Réutilisation d'un train »).</span></div>
-        <div><span class="num">7</span><span><b>Les quatre onglets</b>, avec leur compteur.</span></div>
+        <div><span class="num">7</span><span><b>Les cinq onglets</b>, avec leur compteur.</span></div>
       </div>
       <h3>Lire une carte de départ</h3>
       <p>À gauche l'<b>heure de départ estimée</b> (prévue + retard), au centre le <b>terminus</b>, le numéro du train et le temps restant, à droite la <b>voie</b>. Le retard retenu est le <b>plus grand</b> entre Carto Tchoo et votre saisie.</p>
@@ -163,7 +172,8 @@
       <ul>
         <li><b>Zone 1</b> : Dijon, Culmont-Chalindrey, Sedan, Charleville-Mézières, Laon, Saint-Dizier.</li>
         <li><b>Zone 2</b> : Lunéville, Champagne-Ardenne TGV, Épernay, Paris Est, Fismes.</li>
-        <li>La <b>voie V</b> n'entre pas dans les convergences : elle a sa propre alarme (chapitre 8).</li>
+        <li>La <b>voie V</b> n'entre pas dans les convergences : elle a sa propre alarme (chapitre 9).</li>
+        <li><b>Les convergences suivent les voies modifiées</b> dans les onglets Départs, Voies ou Dévoiement (marquées ⇄) ; un train annulé n'en donne pas. Les heures restent celles du programme.</li>
       </ul>
       <div class="encadre securite"><b class="titre">Alerte indicative</b>L'analyse repose sur le programme Excel : elle ne lit ni les itinéraires ni le PAI. Vérifiez selon la consigne en vigueur.</div>
     </div>
@@ -176,7 +186,7 @@
   <div class="tel-texte">
     <figure><img src="tel/annot/t05_voies.png" alt="Onglet Voies"></figure>
     <div>
-      <p>Une ligne par voie (A à G, puis les autres voies du programme comme V), l'heure de gauche à droite : c'est l'<b>occupation théorique</b> d'après le programme et vos saisies (les retards n'y sont pas pris en compte). Faites glisser la frise du doigt pour avancer dans la journée.</p>
+      <p>Une ligne par voie (A à G, puis les autres voies du programme comme V), l'heure de gauche à droite : c'est l'<b>occupation théorique</b> d'après le programme et vos saisies (les retards n'y sont pas pris en compte : ils le sont dans l'onglet Dévoiement, chapitre 7). Faites glisser la frise du doigt pour avancer dans la journée.</p>
       <div class="legende une">
         <div><span class="num">1</span><span><b>Nombre de trains</b> et, en rouge, de <b>chevauchements</b>.</span></div>
         <div><span class="num">2</span><span><b>Loupes − et +</b> pour zoomer ; la cible revient à <b>maintenant</b>.</span></div>
@@ -225,7 +235,60 @@
 
 <!-- ===================== 7 ===================== -->
 <section>
-  <h2><span class="panneau">7</span>Comparaison avec Carto Tchoo</h2>
+  <h2><span class="panneau">7</span>Dévoiement</h2>
+  <div class="tel-texte">
+    <figure><img src="tel/annot/t18_devoiement.png" alt="Onglet Dévoiement"></figure>
+    <div>
+      <p>Un train en retard reste à quai plus longtemps que prévu, ou arrive quand sa voie est déjà prise. Cet onglet refait l'occupation des voies avec les <b>heures réelles</b> (heure prévue + retard retenu) et signale les <b>voies occupées</b> à venir. Pour l'exemple, le 839714 a 21 minutes de retard.</p>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Un problème</b> : le 839655 arrive voie G à 09:22, alors que le 839714 (+21 min) y est à quai jusqu'à 09:27. Touchez-le pour ouvrir la fiche du train qui arrive.</span></div>
+        <div><span class="num">2</span><span><b>Proposer</b> : calcule la proposition avec les voies et les retards du moment.</span></div>
+        <div><span class="num">3</span><span><b>La proposition</b> : ici 2 changements, qui règlent aussi le chevauchement de la voie E, sans créer de convergence.</span></div>
+        <div><span class="num">4</span><span><b>Appliquer</b> : écrit les nouvelles voies, comme une saisie de l'onglet Voies. Rien ne change avant.</span></div>
+        <div><span class="num">5</span><span><b>L'onglet</b> et son compteur de voies occupées. Plus bas : les <b>trains à venir</b>, par heure réelle.</span></div>
+      </div>
+      <h3>Comment la proposition est choisie</h3>
+      <ul class="serre">
+        <li>Un train <b>déjà à quai</b> garde sa voie ; un train compte pour un seul changement, arrivée et départ compris.</li>
+        <li>Elle règle les voies occupées <b>sans en créer d'autre ni créer de convergence</b>.</li>
+        <li>Voies A à G et V essayées, <b>1 changement, puis 2, puis 3</b> ; à égalité, le moins de trains sur V, puis de préférence un train en retard.</li>
+        <li>Sinon : « Solution partielle : il reste N problème(s) ».</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="ecrans petits">
+    <figure><img src="tel/annot/t19_devoiement_fiche.png" alt="Fiche d'un train"><figcaption>La fiche d'un train : essayer une voie ou un retard</figcaption></figure>
+    <figure><img src="tel/annot/t20_devoiement_applique.png" alt="Après Appliquer"><figcaption>Après « Appliquer »</figcaption></figure>
+  </div>
+  <div class="deux">
+    <div>
+      <h3 class="premier">La fiche d'un train</h3>
+      <div class="legende une">
+        <div><span class="num">1</span><span><b>Retard (minutes)</b> : un retard annoncé, gardé dans les mêmes saisies que l'onglet Départs.</span></div>
+        <div><span class="num">2</span><span><b>La voie à essayer</b>, ou <b>Programme</b> pour revenir à la voie prévue.</span></div>
+        <div><span class="num">3</span><span><b>L'effet du choix</b>, tout de suite : problèmes réglés, voies occupées ou convergences créées (en rouge).</span></div>
+        <div><span class="num">4</span><span><b>Appliquer</b> enregistre la voie et le retard.</span></div>
+      </div>
+      <p>Un train à quai garde sa voie : « Train à quai : voie non modifiable ».</p>
+    </div>
+    <div>
+      <h3 class="premier">Après « Appliquer »</h3>
+      <div class="legende une">
+        <div><span class="num">1</span><span>Plus aucune voie occupée à venir.</span></div>
+        <div><span class="num">2</span><span>Le rappel « Dévoiement appliqué : 839913 → 839918 voie A · 839714 voie B ».</span></div>
+      </div>
+      <p>Les nouvelles voies valent aussi dans les onglets Départs, Voies et Convergences, avec leurs alarmes. Si un retard ou une voie change après le calcul : « Les données ont changé : touchez à nouveau Proposer ».</p>
+      <div class="encadre securite"><b class="titre">Proposition indicative</b>Elle repose sur le programme Excel et les retards connus, pas sur l'occupation réelle. Vérifiez avant d'annoncer une voie.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 8 ===================== -->
+<section>
+  <h2><span class="panneau">8</span>Comparaison avec Carto Tchoo</h2>
   <div class="tel-texte">
     <figure><img src="tel/annot/t08_comparaison.png" alt="Onglet Comparaison"></figure>
     <div>
@@ -252,7 +315,7 @@
 
 <!-- ===================== 8 ===================== -->
 <section>
-  <h2><span class="panneau">8</span>Les alarmes et ACQUITTER</h2>
+  <h2><span class="panneau">9</span>Les alarmes et ACQUITTER</h2>
   <div class="ecrans mini">
     <figure><img src="tel/annot/t11_alarme_depart.png" alt="Alarme départ"><figcaption>Départ (rouge)</figcaption></figure>
     <figure><img src="tel/img/t12_alarme_voie_v.png" alt="Alarme voie V"><figcaption>Voie V (bleu)</figcaption></figure>
@@ -280,7 +343,7 @@
 
 <!-- ===================== 9 ===================== -->
 <section>
-  <h2><span class="panneau">9</span>Quitter : Garder actif ou Fin de service</h2>
+  <h2><span class="panneau">10</span>Quitter : Garder actif ou Fin de service</h2>
   <p>Le bouton <b>Retour</b> d'Android, ou l'icône <b>marche / arrêt</b> en haut à droite, ouvre la fenêtre « Quitter Logi Reims ».</p>
   <div class="ecrans petits">
     <figure><img src="tel/annot/t15_quitter.png" alt="Quitter Logi Reims"><figcaption>La fenêtre « Quitter Logi Reims »</figcaption></figure>
@@ -297,7 +360,7 @@
 
 <!-- ===================== 10 ===================== -->
 <section>
-  <h2><span class="panneau">10</span>Réglages pour des alarmes fiables</h2>
+  <h2><span class="panneau">11</span>Réglages pour des alarmes fiables</h2>
   <div class="tel-texte">
     <figure><img src="tel/annot/t09_reglages.png" alt="Réglages"></figure>
     <div>
@@ -322,7 +385,7 @@
 
 <!-- ===================== 11 ===================== -->
 <section>
-  <h2><span class="panneau">11</span>Mettre à jour l'appli</h2>
+  <h2><span class="panneau">12</span>Mettre à jour l'appli</h2>
   <div class="tel-texte petit">
     <figure><img src="tel/annot/t17_mise_a_jour.png" alt="Bandeau de mise à jour"></figure>
     <div>
@@ -340,7 +403,7 @@
       <h3 class="premier">Dans les réglages</h3>
       <div class="legende une">
         <div><span class="num">1</span><span><b>Vérifier les mises à jour au démarrage</b> : peut être désactivé.</span></div>
-        <div><span class="num">2</span><span><b>Rechercher une mise à jour</b> : vérifier à tout moment ; la version installée est écrite dessous (1.4.1).</span></div>
+        <div><span class="num">2</span><span><b>Rechercher une mise à jour</b> : vérifier à tout moment ; la version installée est écrite dessous (1.5.0).</span></div>
         <div><span class="num">3</span><span><b>Voir toutes les versions publiées</b> : ouvre la page de téléchargement, avec les notices.</span></div>
         <div><span class="num">4</span><span><b>Mode d'emploi</b> intégré : le résumé de cette notice, toujours dans la poche.</span></div>
       </div>
@@ -350,11 +413,11 @@
 
 <!-- ===================== 12 ===================== -->
 <section class="memo">
-  <h2><span class="panneau">12</span>Limites et fiche mémo — appli Android</h2>
+  <h2><span class="panneau">13</span>Limites et fiche mémo — appli Android</h2>
   <div class="encadre securite"><b class="titre">À retenir</b>
     <ul class="serre">
       <li>Logi Reims est une <b>aide</b> : il ne commande aucun itinéraire et ne remplace ni les enclenchements, ni l'IHM, ni les consignes.</li>
-      <li>Convergences, voies et alarme voie V sont calculées sur le <b>programme Excel</b> et vos saisies, pas sur la situation réelle.</li>
+      <li>Convergences, voies et alarme voie V sont calculées sur le <b>programme Excel</b> et vos saisies ; le dévoiement y ajoute les retards connus. Rien ne lit la situation réelle.</li>
       <li>Carto Tchoo est une source publique <b>indicative</b> ; elle ne signale pas les trains supprimés : annulez-les à la main.</li>
       <li>Appli fermée, les retards ne sont plus relevés : les alarmes gardent les derniers retards connus.</li>
     </ul>
@@ -390,6 +453,7 @@
         <li>Info terrain : toucher le départ › retard ou voie › Enregistrer.</li>
         <li>Train supprimé : toucher le départ › Annuler le train.</li>
         <li>Voie occupée en double : onglet Voies, barres <span class="couleur" style="background:#B0122C;color:#fff">rouges</span> ; toucher le train › Déplacer sur la voie.</li>
+        <li>Train en retard qui bloque une voie : onglet Dévoiement › <b>Proposer</b> › vérifier › <b>Appliquer</b>.</li>
         <li>Quitter pendant le service : <b>Garder actif</b>.</li>
       </ul>
     </div>

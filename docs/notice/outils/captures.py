@@ -37,6 +37,20 @@ app.geometry("1440x880+0+0")
 boxes = {}
 
 
+def show_row(tree, row):
+    """Fait défiler le tableau jusqu'à voir la ligne en entier : « see » se
+    contente d'une ligne coupée en bas, et le repère entourerait du vide."""
+    tree.see(row)
+    app.update()
+    for _ in range(3):
+        box = tree.bbox(row)
+        if box and box[1] + box[3] <= tree.winfo_height():
+            return
+        tree.yview_scroll(1, "units")
+        app.update()
+    raise RuntimeError(f"ligne {row} impossible à montrer en entier")
+
+
 def all_widgets(w):
     yield w
     for c in w.winfo_children():
@@ -176,7 +190,7 @@ def saisie_retard():
     tree = app.departure_tree
     key = row_key(tree, "839719", 3)
     tree.selection_set(key)
-    tree.see(key)
+    show_row(tree, key)
     app._edit_departure()
     dlg = last_toplevel()
     dlg.geometry("+525+300")
@@ -320,10 +334,100 @@ def voies_menu():
     app.after(500, capture)
 
 
+# Dévoiement : le 839714 prend 21 min de retard (saisi dans la fiche) et bloque
+# le 839655 sur la voie G ; « Proposer » le met sur la voie A. Les saisies
+# d'avant sont rétablies ensuite (les captures suivantes n'en dépendent pas).
+DEVOIEMENT = {}
+
+
+def text_box(w):
+    """Cadre du seul texte d'une étiquette étirée sur toute la largeur."""
+    w.update_idletasks()
+    return [w.winfo_rootx(), w.winfo_rooty(), min(w.winfo_reqwidth(), w.winfo_width()), w.winfo_height()]
+
+
+def devoiement_unite(train):
+    return next(u for u in lc.devoiement_units(app._devoiement_bars()) if u["train"] == train)
+
+
+@step(2500)
+def devoiement():
+    DEVOIEMENT["avant"] = (dict(app.manual_delays), dict(app.track_changes))
+    app.geometry("1440x880+0+0")
+    app.select_tab(3)
+    part = next(b["arrival_part"] for b in devoiement_unite("839714")["bars"] if b.get("arrival_part"))
+    app._apply_devoiement_changes([], (part["key"], 21))
+    app._propose_devoiement()
+    app.update()
+    problems, units = app.devoiement_problems_tree, app.devoiement_units_tree
+    status = [w for w in all_widgets(app) if isinstance(w, lc.ttk.Label)
+              and str(w.cget("textvariable")) == str(app.devoiement_status)][0]
+    first = problems.get_children()[0]
+    b = problems.bbox(first)
+    row = next(k for k in units.get_children() if units.item(k, "values")[1] == "839714")
+    show_row(units, row)
+    app.update()
+    r = units.bbox(row)
+    shot("21_devoiement", marks=[
+        (1, [problems.winfo_rootx() + b[0], problems.winfo_rooty() + b[1], b[2], b[3]], "gauche"),
+        (2, find("Proposer"), "haut"),
+        (3, text_box(app.devoiement_text), "droite"),
+        (4, bbox(app.devoiement_apply), "haut"),
+        (5, [units.winfo_rootx() + r[0], units.winfo_rooty() + r[1], r[2], r[3]] if r else None, "gauche"),
+        (6, text_box(status), "droite"),
+    ])
+
+
+@step(1500)
+def devoiement_fiche():
+    dlg = app._open_devoiement_sheet(devoiement_unite("839714")["id"])
+    dlg.update()
+    # Un peu de marge à droite : place pour la pastille du repère 2.
+    dlg.geometry(f"{dlg.winfo_reqwidth() + 40}x{dlg.winfo_reqheight()}+430+150")
+    dlg.update()
+    buttons = {w.cget("text"): w for w in all_widgets(dlg) if isinstance(w, lc.ttk.Button)}
+    buttons["A"].invoke()
+
+    def capture():
+        entry = [w for w in all_widgets(dlg) if isinstance(w, lc.ttk.Entry)][0]
+        effect = [w for w in all_widgets(dlg) if isinstance(w, tk.Label) and w.cget("text").startswith("Voie A")][0]
+        shot("22_devoiement_fiche", win_region(dlg), [
+            (1, union(bbox(entry), bbox(entry.master.winfo_children()[-1])), "droite"),
+            (2, union(*[bbox(buttons[t]) for t in lc.CHOOSABLE_TRACKS], bbox(buttons["Programme (voie G)"])), "droite"),
+            (3, text_box(effect), "droite"),
+            (4, bbox(buttons["Appliquer"]), "haut"),
+        ])
+        dlg.grab_release()
+        dlg.destroy()
+    app.after(600, capture)
+
+
+@step(1500)
+def devoiement_applique():
+    app._apply_devoiement_proposal()
+    app.update()
+    card = app.devoiement_text.master
+    problems = app.devoiement_problems_tree
+    top = problems.master.master
+    region = [0, top.winfo_rooty() - 10, 1440, card.winfo_rooty() + card.winfo_height() + 12 - top.winfo_rooty() + 10]
+    shot("23_devoiement_applique", region, [
+        (1, bbox(problems), "gauche"),
+        (2, text_box(app.devoiement_text), "droite"),
+    ])
+    delays, tracks = DEVOIEMENT["avant"]
+    app.manual_delays.clear()
+    app.manual_delays.update(delays)
+    app.track_changes.clear()
+    app.track_changes.update(tracks)
+    app._save_departure_settings()
+    app._refresh_departures()
+    app._tracks_changed()
+
+
 @step(2500)
 def comparaison():
     app.geometry("1440x880+0+0")
-    app.select_tab(3)
+    app.select_tab(4)
     tree = app.compare_tree
     tree.yview_moveto(0)
     app.update()
@@ -419,7 +523,7 @@ def uic():
 @step(1200)
 def mise_a_jour():
     app._show_update_dialog({
-        "version": "1.5.0",
+        "version": "1.6.0",
         "notes": "Exemple : les nouveautés de la version sont décrites ici.",
         "download": "https://github.com/", "page": "https://github.com/",
     })
@@ -434,7 +538,7 @@ def mise_a_jour():
 def erreur_reseau():
     good = lc.fetch_live_board
     lc.fetch_live_board = lambda uic=None: (None, f"{lc.SRC_NAME} inaccessible (accès direct : certificat HTTPS refusé (inspection du réseau de l'entreprise ?) ; via Windows : HTTP 403)")
-    app.select_tab(3)
+    app.select_tab(4)
     app._request_tchoo()
 
     def capture():
