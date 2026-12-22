@@ -9,9 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logi_reims/ecrans/commun.dart';
 import 'package:logi_reims/ecrans/convergences.dart';
 import 'package:logi_reims/ecrans/departs.dart';
+import 'package:logi_reims/ecrans/devoiement.dart';
 import 'package:logi_reims/ecrans/reglages.dart';
 import 'package:logi_reims/ecrans/voies.dart';
 import 'package:logi_reims/etat.dart';
+import 'package:logi_reims/logique/devoiement.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/logique/mises_a_jour.dart';
 import 'package:logi_reims/logique/voies.dart';
@@ -42,6 +44,7 @@ void main() {
   Future<(EtatAppli, AlarmesFausses)> preparer(
     WidgetTester tester, {
     String fichier = 'programme_demo.xlsx',
+    DateTime? heure,
   }) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
@@ -57,7 +60,7 @@ void main() {
     final alarmes = AlarmesFausses();
     final etat = EtatAppli(
       alarmes: alarmes,
-      horloge: () => DateTime(2026, 12, 2, 8, 30),
+      horloge: () => heure ?? DateTime(2026, 12, 2, 8, 30),
       source: (uic) async => lireTableau(releve),
       verifierMiseAJour: () async => null,
     );
@@ -262,7 +265,13 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pump();
     expect(tester.takeException(), isNull);
-    for (final onglet in ['Convergences', 'Voies', 'Comparaison', 'Départs']) {
+    for (final onglet in [
+      'Convergences',
+      'Voies',
+      'Dévoiement',
+      'Comparaison',
+      'Départs',
+    ]) {
       await tester.tap(find.text(onglet).last);
       await tester.pump();
       expect(tester.takeException(), isNull, reason: onglet);
@@ -427,6 +436,198 @@ void main() {
       etat.occupations.firstWhere((o) => o.train == '839608 → 839256').voie,
       'V',
     );
+  });
+
+  // Dévoiement (version 1.5.0). Textes calculés par le logiciel Windows sur
+  // le même programme : 839714 en retard de 21 min bloque 839655 sur la voie G.
+  UniteDeplacable unite(EtatAppli etat, String train) =>
+      unitesDeplacables(etat.barres).firstWhere((u) => u.train == train);
+
+  testWidgets('onglet Dévoiement : problème, Proposer, Appliquer', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    final u = unite(etat, '839714');
+    expect(
+      etat.appliquerDevoiement(u, u.voie, retard: 21),
+      'Retard saisi : +21 min',
+    );
+    expect(etat.saisies.retards['Programme:16:839714'], 21);
+    await tester.tap(find.text('Dévoiement'));
+    await tester.pump();
+    expect(
+      find.text(
+        '09:22 · Voie G occupée · 839655 arrive, 839714 (+21 min) est à '
+        'quai jusqu\'à 09:27',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('4 voies occupées'), findsOneWidget);
+    final appliquer = find.widgetWithText(FilledButton, 'Appliquer');
+    expect(tester.widget<FilledButton>(appliquer).onPressed, isNull);
+    await tester.tap(find.text('Proposer'));
+    await tester.pump();
+    expect(
+      find.text(
+        '4 changements · 839714 : voie G → A · 839716 : voie G → A · '
+        '839721 : voie D → A · 839725 : voie D → A · aucune convergence créée',
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(appliquer);
+    await tester.pump();
+    await tester.tap(appliquer);
+    await tester.pump();
+    for (final cle in u.barres.expand((b) => b.ligne.cles)) {
+      expect(etat.saisies.voies[cle], 'A');
+    }
+    expect(etat.problemes, isEmpty);
+    expect(etat.proposition, isNull);
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune voie occupée à venir'), findsOneWidget);
+    expect(
+      find.text(
+        'Dévoiement appliqué : 839714 voie A · 839716 voie A · 839721 voie A '
+        '· 839725 voie A',
+      ),
+      findsWidgets,
+    );
+    // La voie déplacée est marquée « ⇄ » dans l'onglet Départs aussi.
+    expect(etat.departs.firstWhere((d) => d.train == '839714').voie, 'A');
+  });
+
+  testWidgets('fiche : effet d\'un choix de voie et d\'un retard', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    final u = unite(etat, '839714');
+    etat.appliquerDevoiement(u, u.voie, retard: 21);
+    String? message;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FicheDevoiement(
+            etat: etat,
+            uniteId: u.id,
+            fait: (m) => message = m,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Voie G (actuelle) : 1 voie occupée'), findsOneWidget);
+    expect(find.text('retard retenu : +21 min'), findsOneWidget);
+    expect(find.byType(BoutonVoie), findsNWidgets(8));
+    await tester.tap(find.widgetWithText(BoutonVoie, 'C'));
+    await tester.pump();
+    final effet = find.text(
+      'Voie C : règle 1 problème · crée 1 voie occupée · ne crée aucune '
+      'convergence',
+    );
+    expect(effet, findsOneWidget);
+    expect(tester.widget<Text>(effet).style?.color, cTexteRouge);
+    await tester.tap(find.widgetWithText(BoutonVoie, 'B'));
+    await tester.pump();
+    expect(
+      find.text(
+        'Voie B : règle 1 problème · ne crée aucune voie occupée · ne crée '
+        'aucune convergence',
+      ),
+      findsOneWidget,
+    );
+    // Retard d'essai : rien n'est enregistré avant « Appliquer ».
+    await tester.tap(find.widgetWithText(BoutonVoie, 'G'));
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.pump();
+    expect(
+      find.text('Voie G (actuelle) : aucune voie occupée'),
+      findsOneWidget,
+    );
+    expect(find.text('retard retenu : aucun'), findsOneWidget);
+    expect(etat.saisies.retards['Programme:16:839714'], 21);
+    final appliquer = find.widgetWithText(FilledButton, 'Appliquer');
+    await tester.ensureVisible(appliquer);
+    await tester.tap(appliquer);
+    expect(message, 'Retard saisi effacé');
+    expect(etat.saisies.retards.containsKey('Programme:16:839714'), isFalse);
+  });
+
+  testWidgets('fiche : un train à quai garde sa voie', (tester) async {
+    final (etat, _) = await preparer(
+      tester,
+      heure: DateTime(2026, 12, 2, 9, 0),
+    );
+    final u = unite(etat, '839714');
+    expect(u.figee, isTrue);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FicheDevoiement(etat: etat, uniteId: u.id, fait: (_) {}),
+        ),
+      ),
+    );
+    expect(find.text('Train à quai : voie non modifiable'), findsOneWidget);
+    for (final b in tester.widgetList<BoutonVoie>(find.byType(BoutonVoie))) {
+      expect(b.onPressed, isNull, reason: b.voie);
+    }
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Programme (voie G)'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('proposition périmée quand un retard change', (tester) async {
+    final (etat, _) = await preparer(tester);
+    await tester.tap(find.text('Dévoiement'));
+    await tester.pump();
+    await tester.tap(find.text('Proposer'));
+    await tester.pump();
+    final appliquer = find.widgetWithText(FilledButton, 'Appliquer');
+    expect(tester.widget<FilledButton>(appliquer).onPressed, isNotNull);
+    expect(etat.propositionPerimee, isFalse);
+    // Retard saisi dans l'onglet Départs après « Proposer ».
+    etat.modifierDepart('Programme:16:839714', retard: 21);
+    await tester.pump();
+    expect(etat.propositionPerimee, isTrue);
+    expect(
+      find.text('Les données ont changé : touchez à nouveau Proposer'),
+      findsOneWidget,
+    );
+    expect(tester.widget<FilledButton>(appliquer).onPressed, isNull);
+    final avant = Map.of(etat.saisies.voies);
+    etat.appliquerProposition();
+    expect(etat.saisies.voies, avant);
+  });
+
+  testWidgets('onglet Dévoiement : petit écran et grande police', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(tester);
+    final u = unite(etat, '839714');
+    etat.appliquerDevoiement(u, u.voie, retard: 21);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.tap(find.text('Dévoiement'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Proposer'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    // Toucher un problème ouvre la fiche du train qui arrive le plus tard.
+    final probleme = find.textContaining('09:22 · Voie G occupée');
+    await tester.ensureVisible(probleme);
+    await tester.pump();
+    await tester.tap(probleme);
+    await tester.pumpAndSettle();
+    expect(find.byType(FicheDevoiement), findsOneWidget);
+    expect(find.text('Train 839655'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('alarme en plein écran et bouton ACQUITTER', (tester) async {

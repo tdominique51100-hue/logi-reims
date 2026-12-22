@@ -379,7 +379,8 @@ ThemeData themeLogiReims() {
   );
 }
 
-/// Bouton d'une voie (A à G) des fiches : bleu nuit pour la voie choisie.
+/// Bouton d'une voie (A à G et V) des fiches : bleu nuit pour la voie
+/// choisie ; grisé sans [onPressed] (train à quai dans l'onglet Dévoiement).
 class BoutonVoie extends StatelessWidget {
   const BoutonVoie(
     this.voie, {
@@ -389,16 +390,24 @@ class BoutonVoie extends StatelessWidget {
   });
   final String voie;
   final bool actuelle;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final forme = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(8),
     );
+    final actif = onPressed != null;
     final texte = Text(
       voie,
-      style: texteSignal(18, couleur: actuelle ? Colors.white : cEncre),
+      style: texteSignal(
+        18,
+        couleur: actuelle && actif
+            ? Colors.white
+            : actif
+            ? cEncre
+            : cTexteAnnule,
+      ),
     );
     return SizedBox(
       height: 44,

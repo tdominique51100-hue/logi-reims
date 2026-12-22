@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'logique/convergences.dart';
 import 'logique/departs.dart';
+import 'logique/devoiement.dart';
+import 'logique/devoiement.dart' as devoiement show appliquerDevoiement;
 import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
 import 'logique/reutilisation.dart';
@@ -81,6 +83,31 @@ class EtatAppli extends ChangeNotifier {
   List<Occupation> occupations = const []; // onglet « Voies »
   ResultatComparaison? comparaison;
 
+  // --- Dévoiement : barres de l'onglet Voies aux heures réelles (retards
+  // compris), voies occupées par deux trains, et dernière proposition.
+  List<BarreReelle> barres = const [];
+  List<ProblemeVoie> problemes = const [];
+  Proposition? proposition;
+  DateTime? heureBarres; // dernier calcul des heures réelles
+
+  /// Dernière action de l'onglet (proposition calculée, dévoiement appliqué).
+  String? noteDevoiement;
+
+  /// Message de la carte Proposition après « Appliquer » (null sinon).
+  String? messageDevoiement;
+  Map<String, int> _retardsSource = const {};
+  String _signature = '';
+  Set<String> _figees = const {};
+
+  /// Vrai si les voies, retards ou annulations ont changé depuis
+  /// « Proposer », ou si un train proposé est arrivé à quai entre-temps.
+  bool get propositionPerimee {
+    final p = proposition;
+    return p != null &&
+        (p.signature != _signature ||
+            p.changements.any((c) => _figees.contains(c.unite.id)));
+  }
+
   bool get programmeDuJour =>
       programme?.date == null || memeJour(programme!.date!, horloge());
 
@@ -137,6 +164,8 @@ class EtatAppli extends ChangeNotifier {
       programme = p;
       nomFichier = nom;
       erreurProgramme = null;
+      proposition = null; // l'onglet Dévoiement repart de zéro
+      noteDevoiement = messageDevoiement = null;
       if (enregistrer) {
         _prefs?.setString('programme_b64', base64Encode(octets));
         _prefs?.setString('programme_nom', nom);
@@ -240,6 +269,89 @@ class EtatAppli extends ChangeNotifier {
     }
     _enregistrerSaisies();
     _recalculer();
+  }
+
+  // -------------------------------------------------------------------------
+  // Dévoiement
+  // -------------------------------------------------------------------------
+  /// Heure actuelle en minutes, ou null si le programme n'est pas du jour
+  /// (aucun train n'est alors à quai).
+  double? _minuteDevoiement(DateTime now) =>
+      programmeDuJour ? now.hour * 60 + now.minute.toDouble() : null;
+
+  /// Retard d'une ligne Excel : le plus grand entre Carto Tchoo et la saisie
+  /// (règle de l'onglet Départs). [essai] : retard d'essai de la fiche.
+  List<BarreReelle> _barres(List<Occupation> occ, (String, int)? essai) =>
+      barresReelles(occ, (p) {
+        final saisi = essai != null && essai.$1 == p.cle
+            ? essai.$2
+            : saisies.retards[p.cle] ?? 0;
+        return retardRetenu(p.train, _retardsSource, saisi).$1;
+      }, maintenant: _minuteDevoiement(horloge()));
+
+  /// Barres aux heures réelles avec un retard d'essai (fiche d'un train),
+  /// sans rien enregistrer.
+  List<BarreReelle> barresEssai(String? cle, int minutes) =>
+      cle == null ? barres : _barres(occupations, (cle, minutes));
+
+  /// Cherche les changements de voie qui règlent les voies occupées.
+  void proposer() {
+    proposition = proposerDevoiement(barres, ecartMax);
+    messageDevoiement = null;
+    noteDevoiement = 'proposition calculée à ${_hms(horloge())}';
+    notifyListeners();
+  }
+
+  /// Applique la proposition, sauf si elle est périmée. Renvoie le message
+  /// affiché (null si rien n'a été appliqué).
+  String? appliquerProposition() {
+    final p = proposition;
+    if (p == null || propositionPerimee || p.changements.isEmpty) return null;
+    return _appliquerDevoiement(p.changements, null);
+  }
+
+  /// Fiche d'un train : met [u] sur [voie] (sauf train à quai) et enregistre
+  /// [retard] sur sa ligne d'arrivée (ou de départ) s'il a changé.
+  String? appliquerDevoiement(UniteDeplacable u, String voie, {int? retard}) {
+    final partie = u.partieRetard;
+    final saisi = partie == null ? 0 : saisies.retards[partie.cle] ?? 0;
+    return _appliquerDevoiement(
+      [if (voie != u.voie && !u.figee) ChangementVoie(u, u.voie, voie)],
+      partie != null && retard != null && retard != saisi
+          ? (partie.cle, retard)
+          : null,
+    );
+  }
+
+  String? _appliquerDevoiement(
+    List<ChangementVoie> changements,
+    (String, int)? retard,
+  ) {
+    devoiement.appliquerDevoiement(saisies, changements);
+    if (retard != null) {
+      if (retard.$2 > 0) {
+        saisies.retards[retard.$1] = retard.$2;
+      } else {
+        saisies.retards.remove(retard.$1);
+      }
+    }
+    final String message;
+    if (changements.isNotEmpty) {
+      message =
+          'Dévoiement appliqué : '
+          '${changements.map((c) => '${c.unite.train} voie ${c.vers}').join(' · ')}';
+    } else if (retard != null) {
+      message = retard.$2 > 0
+          ? 'Retard saisi : +${retard.$2} min'
+          : 'Retard saisi effacé';
+    } else {
+      return null;
+    }
+    proposition = null;
+    messageDevoiement = noteDevoiement = message;
+    _enregistrerSaisies();
+    _recalculer();
+    return message;
   }
 
   void basculerAnnulation(String cle) {
@@ -392,6 +504,7 @@ class EtatAppli extends ChangeNotifier {
     final retards = retardsAuto
         ? (tableau?.retards ?? const <String, int>{})
         : const <String, int>{};
+    _retardsSource = retards;
     if (p != null) {
       departs = calculerDeparts(
         programme: p,
@@ -417,6 +530,15 @@ class EtatAppli extends ChangeNotifier {
       convergences = const [];
       occupations = const [];
     }
+    // Dévoiement : heures réelles des barres et voies occupées à venir.
+    barres = _barres(occupations, null);
+    problemes = problemesVoies(barres);
+    heureBarres = now;
+    _signature = signatureBarres(barres);
+    _figees = {
+      for (final u in unitesDeplacables(barres))
+        if (u.figee) u.id,
+    };
     if (tableau != null && retardsAuto) {
       comparaison = comparer(
         _programmePourComparaison(),

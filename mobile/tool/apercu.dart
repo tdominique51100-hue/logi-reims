@@ -43,7 +43,15 @@ Future<void> main() async {
     'en_service': params['horsservice'] == null,
     'saisies_jour': '${depart.year}-${depart.month}-${depart.day}',
     'saisies': jsonEncode({
-      'retards': {'Programme:${params['ligne'] ?? '0'}:839719': 10},
+      'retards': {
+        'Programme:${params['ligne'] ?? '0'}:839719': 10,
+        // ?retard=Programme:16:839714=21 : retard saisi qui crée une voie
+        // occupée (démonstration de l'onglet Dévoiement).
+        if (params['retard'] != null)
+          params['retard']!.split('=').first: int.parse(
+            params['retard']!.split('=').last,
+          ),
+      },
       // ?voie=Programme:28:839612=A&annule=Programme:29:839721 : saisies
       // d'essai pour l'onglet Voies.
       'voies': {

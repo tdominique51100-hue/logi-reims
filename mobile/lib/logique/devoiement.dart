@@ -262,6 +262,37 @@ class UniteDeplacable {
   final int retard;
   final bool figee; // à quai
   final bool deplacable; // ni à quai, ni passé, ni annulé
+
+  /// Ligne Excel dont le retard se saisit dans la fiche : l'arrivée du train,
+  /// sinon son départ (null pour une mise en place sans départ connu).
+  Partie? get partieRetard =>
+      barres.map((b) => b.partieArrivee).nonNulls.firstOrNull ??
+      barres.map((b) => b.partieDepart).nonNulls.firstOrNull;
+
+  /// « SEDAN → EPERNAY », « de SEDAN », « vers EPERNAY », ou le lieu d'une
+  /// mise en place.
+  String get trajet {
+    final origine = barres
+        .where((b) => b.partieArrivee != null && b.ligne.origine.isNotEmpty)
+        .map((b) => b.ligne.origine)
+        .firstOrNull;
+    final terminus = barres
+        .where((b) => b.partieDepart != null && b.ligne.terminus.isNotEmpty)
+        .map((b) => b.ligne.terminus)
+        .firstOrNull;
+    if (origine != null && terminus != null) return '$origine → $terminus';
+    if (origine != null) return 'de $origine';
+    if (terminus != null) return 'vers $terminus';
+    return barres
+            .where((b) => b.ligne.placement.isNotEmpty)
+            .map((b) => b.ligne.texteMiseEnPlace)
+            .where((t) => t.isNotEmpty)
+            .firstOrNull ??
+        '';
+  }
+
+  /// Une barre du train a une voie saisie (onglets Départs, Voies, Dévoiement).
+  bool get voieModifiee => barres.any((b) => b.ligne.voieModifiee);
 }
 
 /// Groupes d'indices reliés de proche en proche, dans l'ordre de leur plus
