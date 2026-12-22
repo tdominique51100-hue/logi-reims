@@ -1,0 +1,101 @@
+"""Affichage net (version 1.5.0) : facteur d'échelle de Windows, tailles en
+pixels agrandies, fenêtres bornées à l'écran."""
+import re
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import logi_convergences as lc  # noqa: E402
+
+SOURCE = (Path(__file__).resolve().parents[1] / "logi_convergences.py").read_text(encoding="utf-8")
+E_ACCESSDENIED = -2147024891   # déclaration déjà faite (manifeste, appel précédent)
+E_INVALIDARG = -2147024809
+
+
+class _Appel:
+    """Fausse fonction Windows : note chaque appel, renvoie une valeur ou échoue."""
+
+    def __init__(self, journal, nom, retour, echoue=False):
+        self.journal, self.nom, self.retour, self.echoue = journal, nom, retour, echoue
+
+    def __call__(self, *args):
+        self.journal.append((self.nom, args))
+        if self.echoue:
+            raise OSError("refusé")
+        return self.retour
+
+
+def faux_windll(journal, shcore=0, user32=1, sans_shcore=False, shcore_echoue=False):
+    w = SimpleNamespace(user32=SimpleNamespace(SetProcessDPIAware=_Appel(journal, "user32", user32)))
+    if not sans_shcore:
+        w.shcore = SimpleNamespace(SetProcessDpiAwareness=_Appel(journal, "shcore", shcore, shcore_echoue))
+    return w
+
+
+def test_facteur_selon_les_points_par_pouce():
+    assert lc.ui_scale_factor(96) == 1.0
+    assert lc.ui_scale_factor(95.9) == 1.0
+    assert lc.ui_scale_factor(120) == 1.25
+    assert lc.ui_scale_factor(144) == 1.5
+    assert lc.ui_scale_factor(192) == 2.0
+
+
+def test_facteur_borne_et_valeurs_invalides():
+    assert lc.ui_scale_factor(72) == 1.0
+    assert lc.ui_scale_factor(600) == 3.0
+    for mauvais in (None, 0, -5, float("nan"), "x"):
+        assert lc.ui_scale_factor(mauvais) == 1.0
+
+
+def test_mise_a_l_echelle_d_une_taille():
+    assert lc.scaled(12, 1.0) == 12
+    assert lc.scaled(12, 1.5) == 18
+    assert lc.scaled(5, 1.5) == 8          # 7,5 arrondi au-dessus
+    assert lc.scaled(1, 1.25) == 1
+    assert lc.scaled(1, 1.5) == 2
+    assert lc.scaled(0, 2.0) == 0
+    assert lc.scaled(-4, 1.5) == -6
+    assert lc.scaled((0, 12, 0, 10), 1.5) == (0, 18, 0, 15)
+    assert lc.scaled(2.5, 2.0) == 5.0 and isinstance(lc.scaled(2.5, 2.0), float)
+
+
+def test_px_suit_le_facteur_de_l_ecran(monkeypatch):
+    monkeypatch.setattr(lc, "UI_SCALE", 1.5)
+    assert lc.px(10) == 15
+    assert lc.px((0, 2)) == (0, 3)
+
+
+def test_taille_bornee_a_l_ecran():
+    assert lc.fit_window_size(1440, 880, 1920, 1032) == (1440, 880)
+    assert lc.fit_window_size(2160, 1320, 1920, 1032) == (1920, 1032)
+    assert lc.fit_window_size(1800, 1100, 1366, 728) == (1366, 728)
+    assert lc.fit_window_size(1440, 880, 0, 0) == (1440, 880)   # écran inconnu : taille demandée
+
+
+def test_declaration_sans_effet_hors_windows():
+    journal = []
+    assert lc.enable_dpi_awareness(os_name="posix", windll=faux_windll(journal)) is False
+    assert journal == []
+
+
+def test_declaration_au_niveau_du_systeme():
+    journal = []
+    assert lc.enable_dpi_awareness(os_name="nt", windll=faux_windll(journal)) is True
+    assert journal == [("shcore", (1,))]
+    journal = []
+    assert lc.enable_dpi_awareness(os_name="nt", windll=faux_windll(journal, shcore=E_ACCESSDENIED)) is True
+    assert journal == [("shcore", (1,))]
+
+
+def test_declaration_de_repli_puis_echec_sans_erreur():
+    journal = []
+    assert lc.enable_dpi_awareness(os_name="nt", windll=faux_windll(journal, sans_shcore=True)) is True
+    assert journal == [("user32", ())]
+    journal = []
+    assert lc.enable_dpi_awareness(os_name="nt", windll=faux_windll(journal, shcore=E_INVALIDARG)) is True
+    assert journal == [("shcore", (1,)), ("user32", ())]
+    journal = []
+    assert lc.enable_dpi_awareness(os_name="nt", windll=faux_windll(journal, shcore_echoue=True, user32=0)) is False
+    assert journal == [("shcore", (1,)), ("user32", ())]

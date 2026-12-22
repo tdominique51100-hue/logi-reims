@@ -2070,6 +2070,10 @@ C_SOURCE = {"ok": CHARTE["vert_source"], "warn": "#F5A524", "error": "#F0525F", 
 # Segoe UI. Fixée au démarrage de la fenêtre (pick_ui_font).
 UI_FONT = "Segoe UI"
 UI_FONT_SEMI = "Segoe UI"
+# Facteur d'agrandissement de l'écran (1,0 à 100 % ; 1,25 à 125 % ; 1,5 à 150 %),
+# lu au démarrage de la fenêtre (ui_scale_factor). Toute taille en pixels passe
+# par px() ; les polices, en points, s'agrandissent déjà toutes seules.
+UI_SCALE = 1.0
 
 
 def round_rect(canvas, x1, y1, x2, y2, r, **options):
@@ -2113,6 +2117,73 @@ def fit_dialog_height(requested, screen, minimum=520, margin=80):
     return min(max(minimum, requested), screen - margin)
 
 
+def ui_scale_factor(pixels_per_inch):
+    """Facteur d'agrandissement de l'écran : points par pouce ÷ 96 (96 = 100 %
+    sous Windows), arrondi au centième et borné entre 1 et 3. Une valeur
+    inexploitable donne 1 (tailles d'origine)."""
+    try:
+        ratio = float(pixels_per_inch) / 96
+    except (TypeError, ValueError):
+        return 1.0
+    if not ratio > 0:  # zéro, négatif ou NaN
+        return 1.0
+    return min(3.0, max(1.0, round(ratio, 2)))
+
+
+def scaled(value, factor):
+    """Taille multipliée par le facteur d'écran. Entier : arrondi au plus proche
+    (au moins 1 pour une taille positive, 0 reste 0) ; flottant (coordonnée,
+    épaisseur de trait) : non arrondi ; tuple ou liste : chaque élément."""
+    if isinstance(value, (tuple, list)):
+        return tuple(scaled(v, factor) for v in value)
+    if isinstance(value, float):
+        return value * factor
+    if value == 0:
+        return 0
+    size = max(1, int(abs(value) * factor + 0.5))
+    return size if value > 0 else -size
+
+
+def px(value):
+    """Taille en pixels écrite pour un écran à 100 %, adaptée à l'écran réel."""
+    return scaled(value, UI_SCALE)
+
+
+def enable_dpi_awareness(os_name=None, windll=None):
+    """Déclare à Windows que le logiciel gère lui-même la mise à l'échelle de
+    l'écran : sans cela, Windows étire la fenêtre comme une image et le texte
+    est flou à 125 % ou 150 %. Niveau « système » et non « par écran » : Tk 8.6
+    ne redessine pas la fenêtre quand elle passe sur un écran d'une autre
+    échelle, les tailles y seraient fausses. À appeler avant de créer la
+    fenêtre. Renvoie True si la déclaration est en place ; aucune erreur ne
+    sort (on garde alors l'affichage d'avant, flou mais utilisable)."""
+    if (os.name if os_name is None else os_name) != "nt":
+        return False
+    windll = getattr(ctypes, "windll", None) if windll is None else windll
+    if windll is None:
+        return False
+    try:
+        result = windll.shcore.SetProcessDpiAwareness(1)
+        # 0 : fait ; E_ACCESSDENIED : déjà déclaré (manifeste ou appel précédent).
+        if result in (0, -2147024891):
+            return True
+    except (AttributeError, OSError):
+        pass
+    try:
+        return bool(windll.user32.SetProcessDPIAware())  # Windows plus ancien
+    except (AttributeError, OSError):
+        return False
+
+
+def fit_window_size(width, height, area_width, area_height):
+    """Taille de fenêtre bornée à la zone utile de l'écran (si elle est connue)."""
+    if area_width and area_width > 0:
+        width = min(width, area_width)
+    if area_height and area_height > 0:
+        height = min(height, area_height)
+    return width, height
+
+
 def pick_ui_font(families):
     """Police principale de l'interface selon les polices installées."""
     return "Bahnschrift" if "Bahnschrift" in families else "Segoe UI"
@@ -2129,13 +2200,13 @@ def pick_semibold_font(families, base):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        global UI_FONT, UI_FONT_SEMI
+        global UI_FONT, UI_FONT_SEMI, UI_SCALE
+        UI_SCALE = ui_scale_factor(self.winfo_fpixels("1i"))
         families = set(tkfont.families(self))
         UI_FONT = pick_ui_font(families)
         UI_FONT_SEMI = pick_semibold_font(families, UI_FONT)
         self.title(f"Logi Reims {APP_VERSION} — départs, convergences et {SRC_NAME}")
-        self.geometry("1440x880")
-        self.minsize(1120, 700)
+        self._set_size(self, 1440, 880, 1120, 700)
         self.configure(bg=C_BG)
         try:
             self.iconbitmap(str(resource_path(Path("assets") / "logi_reims_icon.ico")))
@@ -2475,6 +2546,15 @@ class App(tk.Tk):
             widget.bind("<Enter>", lambda _e, w=label, i=index: w.configure(fg=C_NAVY) if i != self._current_tab() else None)
             widget.bind("<Leave>", lambda _e: self._refresh_tab_bar())
         return label, line
+
+    def _set_size(self, window, width, height, min_width=None, min_height=None):
+        """Taille d'une fenêtre donnée pour un écran à 100 % : agrandie au facteur
+        de l'écran, puis bornée à la zone utile de l'écran principal."""
+        _left, _top, area_width, area_height = monitor_work_areas(self)[0]
+        width, height = fit_window_size(px(width), px(height), area_width, area_height)
+        window.geometry(f"{width}x{height}")
+        if min_width is not None and min_height is not None:
+            window.minsize(*fit_window_size(px(min_width), px(min_height), area_width, area_height))
 
     def _current_tab(self):
         try:
@@ -4377,6 +4457,7 @@ def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--carte":
         run_map_window(sys.argv[2])
     else:
+        enable_dpi_awareness()  # avant la fenêtre : texte net sur un écran agrandi
         App().mainloop()
 
 
