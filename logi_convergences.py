@@ -511,27 +511,33 @@ def track_label(o):
     return f"{train} ▸" if o["kind"] == "arrivee" else f"▸ {train}" if o["kind"] == "depart" else train
 
 
-def layout_track(items, first, zoom, measure):
+def track_px_per_minute(zoom, scale):
+    """Pixels par minute de la frise : niveau de zoom (à 100 %) × facteur d'écran."""
+    return zoom * scale
+
+
+def layout_track(items, first, zoom, measure, scale=1.0):
     """Met en page les occupations d'une voie (même règle que l'appli Android).
 
     Chaque élément reçoit son étendue horizontale en pixels, numéro du train
     compris avec une marge de 4 px (« left », « right »), « inside » (numéro écrit dans la barre) et
     un couloir (« lane ») : deux éléments qui se toucheraient vont dans des
     couloirs différents, pour que rien ne se superpose quel que soit le zoom.
-    Renvoie (placements, nombre de couloirs).
+    « scale » : facteur d'écran appliqué aux petites marges (1 : mêmes valeurs
+    que l'appli Android). Renvoie (placements, nombre de couloirs).
     """
     placed = []
     for o in items:
         xa = (o["start"] - first) * zoom
         width = measure(track_label(o))
         if o["kind"] == "sejour":
-            xb = max(xa + 3, (o["end"] - first) * zoom)
-            inside = width + 6 <= xb - xa
-            placed.append({"item": o, "left": xa, "right": xb if inside else xb + 7 + width, "inside": inside})
+            xb = max(xa + 3 * scale, (o["end"] - first) * zoom)
+            inside = width + 6 * scale <= xb - xa
+            placed.append({"item": o, "left": xa, "right": xb if inside else xb + 7 * scale + width, "inside": inside})
         elif o["kind"] == "arrivee":
-            placed.append({"item": o, "left": xa - 2, "right": xa + 9 + width, "inside": False})
+            placed.append({"item": o, "left": xa - 2 * scale, "right": xa + 9 * scale + width, "inside": False})
         else:
-            placed.append({"item": o, "left": xa - 9 - width, "right": xa + 2, "inside": False})
+            placed.append({"item": o, "left": xa - 9 * scale - width, "right": xa + 2 * scale, "inside": False})
     placed.sort(key=lambda p: p["left"])
     lane_ends = []
     for p in placed:
@@ -2448,9 +2454,9 @@ class App(tk.Tk):
         header = tk.Frame(self, bg=C_NAVY, height=px(76))
         header.pack(fill="x")
         header.pack_propagate(False)
-        mark = tk.Canvas(header, width=42, height=42, bg=C_NAVY, highlightthickness=0)
-        round_rect(mark, 0, 0, 42, 42, 6, fill=C_SIGNAL, outline="")
-        mark.create_text(21, 22, text="LR", fill=C_NAVY, font=(UI_FONT_SEMI, 14, "bold"))
+        mark = tk.Canvas(header, width=px(42), height=px(42), bg=C_NAVY, highlightthickness=0)
+        round_rect(mark, 0, 0, px(42), px(42), px(6), fill=C_SIGNAL, outline="")
+        mark.create_text(px(21), px(22), text="LR", fill=C_NAVY, font=(UI_FONT_SEMI, 14, "bold"))
         mark.pack(side="left", padx=px((28, 16)))
         title_block = tk.Frame(header, bg=C_NAVY)
         title_block.pack(side="left", padx=px((0, 18)))
@@ -2522,8 +2528,8 @@ class App(tk.Tk):
             tk.Frame(parent, bg=C_NAVY_2, width=px(1), height=px(22)).pack(side="left")
         pill = tk.Frame(parent, bg=C_NAVY, padx=px(16))
         pill.pack(side="left")
-        dot = tk.Canvas(pill, width=9, height=9, bg=C_NAVY, highlightthickness=0)
-        dot.create_oval(0, 0, 8, 8, fill=C_SOURCE["idle"], outline="", tags=("dot",))
+        dot = tk.Canvas(pill, width=px(9), height=px(9), bg=C_NAVY, highlightthickness=0)
+        dot.create_oval(0, 0, px(9) - 1, px(9) - 1, fill=C_SOURCE["idle"], outline="", tags=("dot",))
         dot.pack(side="left", pady=px((2, 0)))
         tk.Label(pill, text=label, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT, 10, "bold")).pack(side="left", padx=px((7, 0)))
         detail = tk.Label(pill, text="", bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9))
@@ -2632,6 +2638,7 @@ class App(tk.Tk):
         ttk.Label(footer, text="Alerte T−5 min sur horaires planifiés · « Écart estimé » tient compte des retards connus", style="BgMuted.TLabel").pack(side="right")
 
     # -- Onglet Occupation des voies ----------------------------------------
+    # Tailles de la frise pour un écran à 100 % (px() au moment du dessin).
     TRACK_ROW_H = 52
     TRACK_AXIS_H = 32
     TRACK_ZOOMS = (2, 3, 4, 6, 8, 12)
@@ -2658,11 +2665,11 @@ class App(tk.Tk):
                            ("arrivee", "Arrivée seule"), ("depart", "Départ seul")):
             fill, outline, _inside, _outside = TRACK_BAR_COLORS[kind]
             tick = kind in ("arrivee", "depart")
-            swatch = tk.Canvas(legend, width=6 if tick else 22, height=14, bg=C_CARD, highlightthickness=0)
+            swatch = tk.Canvas(legend, width=px(6 if tick else 22), height=px(14), bg=C_CARD, highlightthickness=0)
             if tick:
-                round_rect(swatch, 1, 0, 5, 14, 2, fill=fill, outline="")
+                round_rect(swatch, px(1), 0, px(5), px(14), px(2), fill=fill, outline="")
             else:
-                round_rect(swatch, 1, 1, 21, 13, 3, fill=fill, outline=outline or "", width=1.5,
+                round_rect(swatch, px(1), px(1), px(21), px(13), px(3), fill=fill, outline=outline or "", width=px(1.5),
                            dash="-" if kind == "estime" else None)
             swatch.pack(side="left", padx=px((0, 6)))
             tk.Label(legend, text=text, bg=C_CARD, fg="#374151", font=(UI_FONT, 9)).pack(side="left", padx=px((0, 18)))
@@ -2673,7 +2680,7 @@ class App(tk.Tk):
         strip = tk.Frame(card, bg="#FAFBFC", padx=px(18), pady=px(10))
         strip.pack(side="bottom", fill="x")
         tk.Frame(card, bg=C_BORDER, height=px(1)).pack(side="bottom", fill="x")
-        self.track_sign = tk.Canvas(strip, width=34, height=34, bg="#FAFBFC", highlightthickness=0)
+        self.track_sign = tk.Canvas(strip, width=px(34), height=px(34), bg="#FAFBFC", highlightthickness=0)
         self.track_sign.pack(side="left", padx=px((0, 14)))
         self.track_info = tk.StringVar(value="Chargez un programme Excel pour afficher l’occupation des voies.")
         # L'aide est placée d'abord (elle garde sa place) ; un détail long passe à la ligne.
@@ -2687,8 +2694,8 @@ class App(tk.Tk):
         scroll.pack(side="bottom", fill="x", padx=px((78, 6)), pady=px((2, 2)))
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
-        height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(track_rows(self.occupations)) + 2
-        self.track_labels = tk.Canvas(area, width=72, height=height, bg=C_CARD, highlightthickness=0)
+        height = px(self.TRACK_AXIS_H) + px(self.TRACK_ROW_H) * len(track_rows(self.occupations)) + px(2)
+        self.track_labels = tk.Canvas(area, width=px(72), height=height, bg=C_CARD, highlightthickness=0)
         self.track_labels.pack(side="left", fill="y")
         tk.Frame(area, bg=C_BORDER, width=px(1)).pack(side="left", fill="y")
         self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
@@ -2718,7 +2725,7 @@ class App(tk.Tk):
         visible = self.track_canvas.winfo_height()
         if not geometry or visible <= 1:  # onglet pas encore affiché
             return
-        needed = visible < geometry[2] + 2
+        needed = visible < geometry[2] + px(2)
         if needed and not self._track_vscroll_shown:
             self.track_vscroll.pack(side="right", fill="y", before=self.track_canvas)
         elif not needed and self._track_vscroll_shown:
@@ -2744,6 +2751,9 @@ class App(tk.Tk):
         last = int(-(-max(ends) // 60)) * 60
         return first, max(last, first + 60)
 
+    def _track_px_per_minute(self):
+        return track_px_per_minute(self.track_zoom, UI_SCALE)
+
     def _scroll_tracks_to_now(self):
         if not self.occupations:
             return
@@ -2752,24 +2762,27 @@ class App(tk.Tk):
         minute = now.hour * 60 + now.minute
         if minute < first and minute + 1440 <= last:
             minute += 1440
-        width = max(1, (last - first) * self.track_zoom)
+        zoom = self._track_px_per_minute()
+        width = max(1, (last - first) * zoom)
         visible = self.track_canvas.winfo_width()
         if visible <= 1:  # onglet pas encore affiché : on recommencera à son ouverture
             self._tracks_scroll_pending = True
             return
         self._tracks_scroll_pending = False
-        target = (minute - first) * self.track_zoom - visible / 3
+        target = (minute - first) * zoom - visible / 3
         self.track_canvas.xview_moveto(max(0.0, min(1.0, target / width)))
 
     def _track_sign(self, canvas, x, y, track, size=36, alert=False, bg=C_CARD):
         """Panneau de voie : carré bleu nuit (voies A à G) ou contour (autres voies, ex. V)."""
         planned = track in TRACKS
-        round_rect(canvas, x, y, x + size, y + size, 5, fill=C_NAVY if planned else C_CARD, outline=C_NAVY, width=2)
-        canvas.create_text(x + size / 2, y + size / 2 + 1, text=track, fill="#FFFFFF" if planned else C_NAVY,
-                           font=(UI_FONT_SEMI, 15 if size >= 34 else 12))
+        font_size = 15 if size >= 34 else 12
+        size = px(size)  # « size » : côté du panneau pour un écran à 100 %
+        round_rect(canvas, x, y, x + size, y + size, px(5), fill=C_NAVY if planned else C_CARD, outline=C_NAVY, width=px(2))
+        canvas.create_text(x + size / 2, y + size / 2 + px(1), text=track, fill="#FFFFFF" if planned else C_NAVY,
+                           font=(UI_FONT_SEMI, font_size))
         if alert:
-            canvas.create_oval(x + size - 9, y - 6, x + size + 7, y + 10, fill=C_DANGER, outline=bg, width=2)
-            canvas.create_text(x + size - 1, y + 2, text="!", fill="#FFFFFF", font=(UI_FONT, 8, "bold"))
+            canvas.create_oval(x + size - px(9), y - px(6), x + size + px(7), y + px(10), fill=C_DANGER, outline=bg, width=px(2))
+            canvas.create_text(x + size - px(1), y + px(2), text="!", fill="#FFFFFF", font=(UI_FONT, 8, "bold"))
 
     def _track_now_minutes(self, first=None, last=None):
         """Heure actuelle en minutes sur la frise (None si le programme n'est pas celui du jour)."""
@@ -2786,18 +2799,18 @@ class App(tk.Tk):
         labels.delete("all")
         canvas.delete("all")
         tracks = track_rows(self.occupations)  # A à G, puis les voies hors plan (ex. V)
-        top, row_h, zoom = self.TRACK_AXIS_H, self.TRACK_ROW_H, self.track_zoom
-        labels.create_rectangle(0, 0, 72, top, fill=C_NAVY, outline="")
+        top, row_h, zoom = px(self.TRACK_AXIS_H), px(self.TRACK_ROW_H), self._track_px_per_minute()
+        labels.create_rectangle(0, 0, px(72), top, fill=C_NAVY, outline="")
         for i, track in enumerate(tracks):
             y = top + i * row_h
-            self._track_sign(labels, 18, y + (row_h - 36) / 2, track)
-            labels.create_line(0, y + row_h - 1, 72, y + row_h - 1, fill=C_SOFT_LINE)
+            self._track_sign(labels, px(18), y + (row_h - px(36)) // 2, track)
+            labels.create_line(0, y + row_h - 1, px(72), y + row_h - 1, fill=C_SOFT_LINE, width=px(1))
         if not self.occupations:
             self.track_count.configure(text="")
             self.track_conflicts.pack_forget()
             canvas.configure(scrollregion=(0, 0, 1, 1))
-            canvas.create_rectangle(0, 0, 4000, top, fill=C_NAVY, outline="")
-            canvas.create_text(20, top + row_h * 2, anchor="w", fill=C_MUTED, font=(UI_FONT, 11),
+            canvas.create_rectangle(0, 0, px(4000), top, fill=C_NAVY, outline="")
+            canvas.create_text(px(20), top + row_h * 2, anchor="w", fill=C_MUTED, font=(UI_FONT, 11),
                                text="Aucune occupation de voie : chargez un programme Excel.")
             return
         first, last = self._track_range()
@@ -2815,38 +2828,38 @@ class App(tk.Tk):
         layouts, y = [], top
         for track in tracks:
             items = [o for o in self.occupations if o["track"] == track]
-            placed, count = layout_track(items, first, zoom, label_font.measure)
-            h = max(row_h, count * 22 + 12)
+            placed, count = layout_track(items, first, zoom, label_font.measure, UI_SCALE)
+            h = max(row_h, count * px(22) + px(12))
             layouts.append((track, y, h, placed, count))
             y += h
         height = y
-        canvas.configure(scrollregion=(0, 0, width + 60, height + 2))
+        canvas.configure(scrollregion=(0, 0, width + px(60), height + px(2)))
         labels.delete("all")
-        labels.configure(height=height + 2, scrollregion=(0, 0, 72, height + 2))
-        canvas.configure(height=height + 2)
-        labels.create_rectangle(0, 0, 72, top, fill=C_NAVY, outline="")
+        labels.configure(height=height + px(2), scrollregion=(0, 0, px(72), height + px(2)))
+        canvas.configure(height=height + px(2))
+        labels.create_rectangle(0, 0, px(72), top, fill=C_NAVY, outline="")
         for track, ty, h, placed, _count in layouts:
             alert = any(p["item"]["conflict"] and not p["item"]["cancelled"] for p in placed)
-            self._track_sign(labels, 18, ty + (h - 36) / 2, track, alert=alert)
-            labels.create_line(0, ty + h - 1, 72, ty + h - 1, fill=C_SOFT_LINE)
-            canvas.create_line(0, ty + h - 1, width + 60, ty + h - 1, fill=C_SOFT_LINE)
+            self._track_sign(labels, px(18), ty + (h - px(36)) // 2, track, alert=alert)
+            labels.create_line(0, ty + h - 1, px(72), ty + h - 1, fill=C_SOFT_LINE, width=px(1))
+            canvas.create_line(0, ty + h - 1, width + px(60), ty + h - 1, fill=C_SOFT_LINE, width=px(1))
         # Axe des heures sur bleu nuit ; graduations (toutes les heures, et 15 ou 30 min).
-        canvas.create_rectangle(0, 0, width + 60, top, fill=C_NAVY, outline="")
-        step = 15 if zoom >= 4 else 30
+        canvas.create_rectangle(0, 0, width + px(60), top, fill=C_NAVY, outline="")
+        step = 15 if zoom >= 4 * UI_SCALE else 30
         for minute in range(first, last + 1, step):
             major = minute % 60 == 0
-            canvas.create_line(x(minute), top, x(minute), height, fill=C_BORDER if major else "#F1F3F6")
-            canvas.create_line(x(minute), top - (8 if major else 5), x(minute), top, fill="#5A7196")
-            if major or zoom >= 6:
+            canvas.create_line(x(minute), top, x(minute), height, fill=C_BORDER if major else "#F1F3F6", width=px(1))
+            canvas.create_line(x(minute), top - px(8 if major else 5), x(minute), top, fill="#5A7196", width=px(1))
+            if major or zoom >= 6 * UI_SCALE:
                 canvas.create_text(x(minute), top / 2, text=clock_text(minute), fill="#FFFFFF" if major else C_NAVY_TEXT,
                                    font=(UI_FONT_SEMI, 10))
 
         for track, ty, h, placed, count in layouts:
-            lane_h = (h - 12) / count
+            lane_h = (h - px(12)) / count
             for p in placed:
                 o = p["item"]
-                ya = ty + 6 + p["lane"] * lane_h + 1
-                yb = ya + lane_h - 2
+                ya = ty + px(6) + p["lane"] * lane_h + px(1)
+                yb = ya + lane_h - px(2)
                 ym = (ya + yb) / 2
                 xa = x(o["start"])
                 tag = f"occ{id(o)}"
@@ -2856,25 +2869,25 @@ class App(tk.Tk):
                 fill, outline, inside, outside = TRACK_BAR_COLORS[kind]
                 selected = self._track_selected is not None and occupation_keys(o) == self._track_selected
                 if o["kind"] == "sejour":
-                    xb = max(xa + 4, x(o["end"]))
+                    xb = max(xa + px(4), x(o["end"]))
                     if selected:
-                        round_rect(canvas, xa - 4, ya - 4, xb + 4, yb + 4, 6, fill="", outline=C_NAVY, width=2, tags=(tag,))
+                        round_rect(canvas, xa - px(4), ya - px(4), xb + px(4), yb + px(4), px(6), fill="", outline=C_NAVY, width=px(2), tags=(tag,))
                     # Pointillés : durée estimée (manœuvre de garage sans heure). Motif « - » :
                     # seul rendu fiable à 1,5 px sous Windows et Linux.
-                    round_rect(canvas, xa, ya, xb, yb, 4, fill=fill, outline=outline or "", width=1.5,
+                    round_rect(canvas, xa, ya, xb, yb, px(4), fill=fill, outline=outline or "", width=px(1.5),
                                dash="-" if outline else None, tags=(tag,))
                     if p["inside"]:
                         canvas.create_text((xa + xb) / 2, ym, text=track_label(o), fill=inside, font=font, tags=(tag,))
                     else:
-                        canvas.create_text(xb + 6, ym, anchor="w", text=track_label(o), fill=outside, font=font, tags=(tag,))
+                        canvas.create_text(xb + px(6), ym, anchor="w", text=track_label(o), fill=outside, font=font, tags=(tag,))
                 else:
                     if selected:
-                        canvas.create_rectangle(xa - 5, ya - 3, xa + 5, yb + 3, outline=C_NAVY, width=2, tags=(tag,))
-                    round_rect(canvas, xa - 2, ya, xa + 2, yb, 2, fill=fill, outline="", tags=(tag,))
+                        canvas.create_rectangle(xa - px(5), ya - px(3), xa + px(5), yb + px(3), outline=C_NAVY, width=px(2), tags=(tag,))
+                    round_rect(canvas, xa - px(2), ya, xa + px(2), yb, px(2), fill=fill, outline="", tags=(tag,))
                     if o["kind"] == "arrivee":
-                        canvas.create_text(xa + 7, ym, anchor="w", text=track_label(o), fill=outside, font=font, tags=(tag,))
+                        canvas.create_text(xa + px(7), ym, anchor="w", text=track_label(o), fill=outside, font=font, tags=(tag,))
                     else:
-                        canvas.create_text(xa - 7, ym, anchor="e", text=track_label(o), fill=outside, font=font, tags=(tag,))
+                        canvas.create_text(xa - px(7), ym, anchor="e", text=track_label(o), fill=outside, font=font, tags=(tag,))
                 canvas.tag_bind(tag, "<Enter>", lambda _e, t=tag: self._show_track_item(t))
                 canvas.tag_bind(tag, "<Button-1>", lambda _e, t=tag: self._select_track_item(t))
                 canvas.tag_bind(tag, "<Button-3>", lambda e, t=tag: self._track_menu(t, e))
@@ -2918,12 +2931,12 @@ class App(tk.Tk):
             self._render_tracks()
             canvas.xview_moveto(view)
             return
-        top, zoom = self.TRACK_AXIS_H, self.track_zoom
+        top, zoom = px(self.TRACK_AXIS_H), self._track_px_per_minute()
         if first <= minute <= last:
             xn = (minute - first) * zoom
-            canvas.create_line(xn, top, xn, height, fill=C_NAVY, width=2, tags=("now",))
-            canvas.create_rectangle(xn - 48, 0, xn + 48, top - 1, fill=C_NAVY, outline="", tags=("now",))  # cache l'heure voisine
-            round_rect(canvas, xn - 26, 5, xn + 26, top - 5, 11, fill=C_SIGNAL, outline="", tags=("now",))
+            canvas.create_line(xn, top, xn, height, fill=C_NAVY, width=px(2), tags=("now",))
+            canvas.create_rectangle(xn - px(48), 0, xn + px(48), top - 1, fill=C_NAVY, outline="", tags=("now",))  # cache l'heure voisine
+            round_rect(canvas, xn - px(26), px(5), xn + px(26), top - px(5), px(11), fill=C_SIGNAL, outline="", tags=("now",))
             canvas.create_text(xn, top / 2, text=clock_text(int(minute) % 1440), fill=C_NAVY,
                                font=(UI_FONT_SEMI, 10, "bold"), tags=("now",))
 

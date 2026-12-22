@@ -1,13 +1,18 @@
 """Affichage net (version 1.5.0) : facteur d'échelle de Windows, tailles en
 pixels agrandies, fenêtres bornées à l'écran."""
+import inspect
 import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import logi_convergences as lc  # noqa: E402
+from test_occupation_voies import _ligne  # noqa: E402
 
 SOURCE = (Path(__file__).resolve().parents[1] / "logi_convergences.py").read_text(encoding="utf-8")
 E_ACCESSDENIED = -2147024891   # déclaration déjà faite (manifeste, appel précédent)
@@ -134,3 +139,34 @@ def test_fenetres_d_alarme_a_l_echelle():
     assert boites["voie_v"] == (1140, 576, 870, 612)
     assert boites["convergence"] == (1140, 576, 870, 1206)
     assert lc.alarm_popup_geometry("departure", 0, 0, 1920, 1040) == (760, 330, 580, 12)
+
+
+CANEVAS_EN_DUR = re.compile(r"tk\.Canvas\(.*\b(width|height)=(?!0\b)\d")
+# webview.create_window : fenêtre de la carte, qui gère elle-même son échelle.
+TRAIT_EN_DUR = re.compile(r"(?<!webview\.)\b(create_\w+|round_rect)\(.*\bwidth=(?!0\b)\d")
+
+
+def test_aucune_taille_de_canevas_ni_de_trait_en_dur():
+    assert lignes(CANEVAS_EN_DUR) == []
+    assert lignes(TRAIT_EN_DUR) == []
+
+
+def _occupations():
+    return lc.track_occupations([_ligne("A1", "D", 622, 630), _ligne("A2", "D", arrivee=624),
+                                 _ligne("A3", "D", 630, 640), _ligne("A4", "D", depart=649)])
+
+
+def test_mise_en_page_de_la_frise_a_l_echelle():
+    a, na = lc.layout_track(_occupations(), 600, 4, lambda t: len(t) * 10)
+    b, nb = lc.layout_track(_occupations(), 600, 4 * 1.5, lambda t: len(t) * 15, scale=1.5)
+    assert na == nb
+    for pa, pb in zip(a, b):
+        assert pb["left"] == pytest.approx(pa["left"] * 1.5)
+        assert pb["right"] == pytest.approx(pa["right"] * 1.5)
+        assert (pb["lane"], pb["inside"]) == (pa["lane"], pa["inside"])
+
+
+def test_frise_utilise_le_zoom_a_l_echelle():
+    assert lc.track_px_per_minute(6, 1.5) == 9.0
+    for nom in ("_render_tracks", "_scroll_tracks_to_now", "_draw_track_now"):
+        assert "self.track_zoom" not in inspect.getsource(getattr(lc.App, nom)), nom
