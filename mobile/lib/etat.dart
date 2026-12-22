@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'logique/convergences.dart';
 import 'logique/departs.dart';
 import 'logique/mises_a_jour.dart';
 import 'logique/programme.dart';
@@ -402,7 +403,10 @@ class EtatAppli extends ChangeNotifier {
         saisies: saisies,
         maintenant: now,
       );
-      convergences = trouverConvergences(p.arrivees, p.departs, ecartMax);
+      // Voies retenues (saisies des onglets Départs, Voies et Dévoiement) et
+      // trains annulés comptent ; les heures restent celles du programme.
+      final pts = pointsConvergence(p.lignesVoies, saisies);
+      convergences = trouverConvergences(pts.arrivees, pts.departs, ecartMax);
       // Barres de matériel (réutilisation, mises en place, garage), puis
       // saisies du jour : même chaîne que le logiciel Windows.
       occupations = occupationsVoies(

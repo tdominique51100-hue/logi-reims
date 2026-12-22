@@ -53,3 +53,13 @@ def test_voie_v_saisie_dessinee_sur_v():
     assert (o["track"], o["requested_track"]) == ("A", "12")
     assert "hors voies A–G et V" in lc.track_occupation_text(o)
     assert lc.CHOOSABLE_TRACKS == ("A", "B", "C", "D", "E", "F", "G", "V")
+
+
+def test_fichier_attendu_saisies_a_jour():
+    """Le fichier relu par l'appli Android suit les textes du PC (1.5.0 :
+    « hors voies A–G et V »)."""
+    import json
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import fabriquer_donnees_reutilisation as fabrique
+    attendu = json.loads(fabrique.ATTENDU_SAISIES.read_text(encoding="utf-8"))
+    assert attendu == json.loads(json.dumps(fabrique.calculer_occupation_saisies(), ensure_ascii=False))

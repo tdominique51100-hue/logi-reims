@@ -11,7 +11,6 @@ import '../logique/voies.dart';
 import 'commun.dart';
 
 /// Voies proposées dans la fiche d'un train (changement de voie).
-const _voies = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const _zooms = [2.0, 3.0, 4.0, 6.0, 8.0]; // points par minute
 const _hauteurAxe = 30.0;
 const _largeurEtiquettes = 52.0;
@@ -489,7 +488,7 @@ class _PanneauLigne extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final principale = _voies.contains(voie);
+    final principale = voies.contains(voie);
     return SizedBox(
       width: 46,
       height: 40,
@@ -652,10 +651,12 @@ class FicheTrain extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              for (final v in _voies)
+              for (final v in voiesChoisissables)
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(left: v == _voies.first ? 0 : 6),
+                    padding: EdgeInsets.only(
+                      left: v == voiesChoisissables.first ? 0 : 5,
+                    ),
                     child: BoutonVoie(
                       v,
                       actuelle: v == o.voie,

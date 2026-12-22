@@ -159,7 +159,7 @@ void main() {
     expect(dans(find.text('RETARD MANUEL (MINUTES)')), findsOneWidget);
     expect(dans(find.text('VOIE MODIFIÉE')), findsOneWidget);
     expect(dans(find.textContaining('Programme')), findsOneWidget);
-    expect(dans(find.byType(BoutonVoie)), findsNWidgets(7));
+    expect(dans(find.byType(BoutonVoie)), findsNWidgets(8)); // A à G et V
     expect(dans(find.text('Annuler le train')), findsOneWidget);
     expect(dans(find.text('Voir la gare sur Carto Tchoo')), findsOneWidget);
     await tester.enterText(dans(find.byType(TextField)), '10');
@@ -385,7 +385,7 @@ void main() {
     ]) {
       expect(find.text(titre), findsOneWidget);
     }
-    for (final v in 'ABCDEFG'.split('')) {
+    for (final v in 'ABCDEFGV'.split('')) {
       expect(boutonVoie(v), findsOneWidget);
     }
     expect(find.text('Annuler le train'), findsOneWidget);
@@ -394,6 +394,38 @@ void main() {
     expect(
       etat.occupations.firstWhere((o) => o.train == '839608 → 839256').voie,
       'D',
+    );
+  });
+
+  testWidgets('fiche d\'un train : voie V, petit écran et grande police', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(
+      tester,
+      fichier: 'programme_reutilisation.xlsx',
+    );
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final o = etat.occupations.firstWhere((o) => o.train == '839608 → 839256');
+    String? message;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FicheTrain(etat: etat, occupation: o, fait: (m) => message = m),
+        ),
+      ),
+    );
+    expect(find.byType(BoutonVoie), findsNWidgets(8));
+    expect(tester.takeException(), isNull);
+    final v = find.widgetWithText(BoutonVoie, 'V');
+    await tester.ensureVisible(v);
+    await tester.tap(v);
+    expect(message, 'Train 839608 → 839256 déplacé sur la voie V');
+    expect(
+      etat.occupations.firstWhere((o) => o.train == '839608 → 839256').voie,
+      'V',
     );
   });
 

@@ -24,6 +24,13 @@ ATTENDU = RACINE / "mobile" / "test" / "donnees" / "occupation_reutilisation_att
 ATTENDU_VOIE_V = RACINE / "mobile" / "test" / "donnees" / "alertes_voie_v_attendues.json"
 # Dévoiement calculé par le PC (version 1.5.0), que l'appli Android doit retrouver.
 ATTENDU_DEVOIEMENT = RACINE / "mobile" / "test" / "donnees" / "devoiement_attendu.json"
+# Voies modifiées et trains annulés sur le programme de démonstration (1.2.0),
+# que l'appli Android doit dessiner comme le PC.
+DEMO = RACINE / "mobile" / "test" / "donnees" / "programme_demo.xlsx"
+ATTENDU_SAISIES = RACINE / "mobile" / "test" / "donnees" / "occupation_saisies_attendue.json"
+SAISIES_DEMO = {"voies": {"Programme:28:839612": "a", "Programme:8:2712": "voie 12",
+                          "Programme:14:839703": "B", "Programme:12:839257": "A"},
+                "annules": ["Programme:29:839721"]}
 # Deux lignes dont la voie du train (B) diffère de la voie de la réutilisation (C).
 DEUX_VOIES = RACINE / "mobile" / "test" / "donnees" / "programme_deux_voies.xlsx"
 LIGNES_DEUX_VOIES = [
@@ -206,6 +213,25 @@ def calculer_devoiement(chemin=FEUILLE):
     }
 
 
+def calculer_occupation_saisies(chemin=DEMO):
+    """Occupation des voies du programme de démonstration avec SAISIES_DEMO."""
+    if str(RACINE) not in sys.path:
+        sys.path.insert(0, str(RACINE))
+    import logi_convergences as lc
+
+    lignes = lc.workbook_schedule_full(chemin)["occupations"]
+    occ = lc.track_occupations(lc.apply_track_entries(lignes, SAISIES_DEMO["voies"], set(SAISIES_DEMO["annules"])))
+    return {"saisies": SAISIES_DEMO, "occupations": [
+        {"key": o["key"], "train": o["train"], "track": o["track"], "kind": o["kind"], "conflict": o["conflict"],
+         "conflicts_with": o["conflicts_with"], "cancelled": o["cancelled"], "label": lc.track_label(o),
+         "text": lc.track_occupation_text(o)} for o in occ]}
+
+
+def ecrire_occupation_saisies():
+    ATTENDU_SAISIES.write_text(json.dumps(calculer_occupation_saisies(), ensure_ascii=False, indent=1) + "\n",
+                               encoding="utf-8")
+
+
 def ecrire_devoiement():
     ATTENDU_DEVOIEMENT.write_text(json.dumps(calculer_devoiement(), ensure_ascii=False, indent=1) + "\n",
                                   encoding="utf-8")
@@ -221,6 +247,8 @@ def main():
     print(f"Alertes voie V attendues écrites : {ATTENDU_VOIE_V.relative_to(RACINE)}")
     ecrire_devoiement()
     print(f"Dévoiement attendu écrit : {ATTENDU_DEVOIEMENT.relative_to(RACINE)}")
+    ecrire_occupation_saisies()
+    print(f"Saisies attendues écrites : {ATTENDU_SAISIES.relative_to(RACINE)}")
     return 0
 
 

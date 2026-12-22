@@ -204,13 +204,20 @@ class Circulation {
     required this.lieu,
     required this.zone,
     required this.minutes,
-  });
+    this.cle = '',
+    String? voieProgramme,
+  }) : voieProgramme = voieProgramme ?? voie;
   final String train;
   final String parite; // « P » (pair) ou « I » (impair)
-  final String voie;
+  final String voie; // voie retenue (saisie du jour comprise)
   final String lieu; // origine (arrivée) ou terminus (départ)
   final String zone;
   final double minutes;
+
+  /// Clé de la ligne Excel (feuille:ligne:train), vide si inconnue.
+  final String cle;
+  final String voieProgramme; // voie écrite dans le programme Excel
+  bool get voieModifiee => voie != voieProgramme;
   String get heure => clockText(minutes.floorToDouble());
 }
 

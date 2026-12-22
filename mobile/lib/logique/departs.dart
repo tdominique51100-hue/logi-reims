@@ -230,7 +230,7 @@ List<Alerte> calculerAlertes({
     final a = c.arrivee, d = c.depart;
     alertes.add(
       Alerte(
-        cle: 'conv:${a.train}:${d.train}:${a.minutes}',
+        cle: cleAlarmeConvergence(c),
         type: TypeAlerte.convergence,
         debut: jour.add(Duration(seconds: (c.alerteA * 60).round())),
         fin: jour.add(Duration(seconds: (a.minutes * 60).round())),
@@ -255,6 +255,14 @@ List<Alerte> calculerAlertes({
     );
   }
   return alertes;
+}
+
+/// Identité d'une alarme de convergence, indépendante de la place de la paire
+/// dans la liste : une paire dont une voie change est une nouvelle paire
+/// (même règle que convergence_alarm_key du logiciel Windows).
+String cleAlarmeConvergence(Convergence c) {
+  final a = c.arrivee, d = c.depart;
+  return 'conv:${a.train}:${a.minutes}:${a.voie}:${d.train}:${d.minutes}:${d.voie}';
 }
 
 /// Ce qu'il faut faire des alarmes à un instant donné.
