@@ -109,6 +109,13 @@ def test_mise_en_place_occupe_la_voie():
     assert lc.problem_text(p) == "10:25 · Voie C occupée · 102 occupe la voie, 101 (+15 min) est à quai jusqu'à 10:35"
 
 
+def test_le_train_a_quai_montre_le_retard_de_son_depart():
+    a = _barre("X → Y", "C", 600, 620, arr_train="X", dep_train="Y")
+    b = _barre("102", "C", 625, 650)
+    (p,) = lc.track_problems(lc.effective_bars([a, b], retards({"Y": 15})))
+    assert lc.problem_text(p) == "10:25 · Voie C occupée · 102 arrive, X → Y (+15 min) est à quai jusqu'à 10:35"
+
+
 def test_voie_v_aussi_et_exclusions():
     bars = [_barre("101", "V", 600, 610), _barre("102", "V", 615, 640)]
     assert len(lc.track_problems(lc.effective_bars(bars, retards({"101": 20})))) == 1

@@ -843,19 +843,18 @@ def track_problems(bars):
     return problems
 
 
-def _shown_delay(b):
-    return b["arrival_delay"] if b.get("arrival_part") else b["departure_delay"]
-
-
 def problem_text(p):
-    """« 10:20 · Voie C occupée · 839653 (+20 min) arrive, 12345 est à quai jusqu'à 10:40 »."""
-    def who(b):
-        delay = _shown_delay(b)
+    """« 10:20 · Voie C occupée · 839653 (+20 min) arrive, 12345 est à quai jusqu'à 10:40 ».
+
+    Le train qui arrive montre le retard de son arrivée ; le train à quai, le
+    plus grand de ses deux retards (un départ en retard le garde à quai)."""
+    def who(b, delay):
         return f"{b['train']} (+{delay} min)" if delay > 0 else b["train"]
     later, earlier = p["later"], p["earlier"]
     verb = "arrive" if later.get("arrival_part") else "occupe la voie"
-    return (f"{clock_text(later['real_start'])} · Voie {p['track']} occupée · {who(later)} {verb}, "
-            f"{who(earlier)} est à quai jusqu'à {clock_text(earlier['real_end'])}")
+    return (f"{clock_text(later['real_start'])} · Voie {p['track']} occupée · {who(later, later['arrival_delay'])} {verb}, "
+            f"{who(earlier, max(earlier['arrival_delay'], earlier['departure_delay']))} est à quai jusqu'à "
+            f"{clock_text(earlier['real_end'])}")
 
 
 def _realtime_endpoints(bars):
@@ -2290,7 +2289,8 @@ class App(tk.Tk):
         # Bouton principal bleu nuit, bouton secondaire blanc bordé, bouton léger (texte bleu).
         style.configure("Primary.TButton", font=(fs, 10), padding=(16, 8), background=C_NAVY, foreground="#FFFFFF",
                         borderwidth=0, focuscolor=C_NAVY, lightcolor=C_NAVY, darkcolor=C_NAVY)
-        style.map("Primary.TButton", background=[("active", "#16305A"), ("pressed", "#06142A")], foreground=[("disabled", "#D8E1EB")])
+        style.map("Primary.TButton", background=[("disabled", "#AEB8C7"), ("active", "#16305A"), ("pressed", "#06142A")],
+                  foreground=[("disabled", "#F4F6F9")])
         style.configure("Secondary.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
                         borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
         style.map("Secondary.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
@@ -2420,9 +2420,11 @@ class App(tk.Tk):
         departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         tracks_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
+        devoiement_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
         self.tab_buttons = []
         for frame, text in ((departure_tab, "Départs en direct"), (convergence_tab, "Convergences"),
-                            (tracks_tab, "Occupation des voies"), (compare_tab, f"Comparaison {SRC_NAME}")):
+                            (tracks_tab, "Occupation des voies"), (devoiement_tab, "Dévoiement"),
+                            (compare_tab, f"Comparaison {SRC_NAME}")):
             notebook.add(frame, text=text)
             self.tab_buttons.append(self._tab_button(tab_bar, text, len(self.tab_buttons)))
         notebook.bind("<<NotebookTabChanged>>", lambda _e: self._refresh_tab_bar())
@@ -2430,6 +2432,7 @@ class App(tk.Tk):
         self._build_convergence_tab(convergence_tab)
         self._build_departures_tab(departure_tab)
         self._build_tracks_tab(tracks_tab)
+        self._build_devoiement_tab(devoiement_tab)
         self._build_compare_tab(compare_tab)
         self._set_pill(self.pill_excel, "idle", "aucun fichier")
         self._set_pill(self.pill_sncf, "idle", "en attente")
@@ -2852,6 +2855,7 @@ class App(tk.Tk):
         self.track_canvas.xview_moveto(view)
         if message:
             self.track_info.set(message)
+        self._refresh_devoiement()
 
     def _track_menu(self, tag, event):
         """Menu d'un train de l'occupation des voies : changer sa voie ou l'annuler."""
@@ -2926,6 +2930,392 @@ class App(tk.Tk):
                 self._show_track_item(new_tag)
                 break
 
+    # -- Onglet Dévoiement (1.5.0) ------------------------------------------
+    def _caps_title(self, parent, title, note=""):
+        """Titre de bloc en petites capitales (charte 1.4.0), note grise à côté."""
+        tk.Label(parent, text=title.upper(), bg=C_CARD, fg=C_NAVY, font=(UI_FONT_SEMI, 10)).pack(side="left")
+        if note:
+            tk.Label(parent, text=note, bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(side="left", padx=(6, 0))
+
+    def _auto_vscroll(self, wrap, tree):
+        """Barre verticale d'une liste, montrée seulement quand toutes ses lignes
+        ne tiennent pas dans la hauteur visible (comme l'onglet Voies)."""
+        scroll = ttk.Scrollbar(wrap, orient="vertical", command=tree.yview)
+
+        def update(first, last):
+            scroll.set(first, last)
+            needed = float(first) > 0 or float(last) < 1
+            if needed and not scroll.winfo_manager():
+                scroll.pack(side="right", fill="y", before=tree)
+            elif not needed and scroll.winfo_manager():
+                scroll.pack_forget()
+        tree.configure(yscrollcommand=update)
+
+    def _build_devoiement_tab(self, content):
+        self.devoiement_proposal = None
+        self.devoiement_note = ""  # dernière action (proposition, dévoiement appliqué), rappelée dans la ligne d'état
+        self.devoiement_status = tk.StringVar(value="")
+        self.devoiement_problem_items, self.devoiement_unit_items = {}, {}
+
+        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer.pack(fill="x", side="bottom")  # placé d'abord : toujours visible, même fenêtre réduite
+        ttk.Label(footer, textvariable=self.devoiement_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
+        ttk.Label(footer, text=f"Heures réelles : retards SNCF Live, {SRC_NAME} et saisis · rien n’est changé sans « Appliquer »",
+                  style="BgMuted.TLabel").pack(side="right")
+
+        # 1. Voies occupées par deux trains, retards compris.
+        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card.pack(fill="x", pady=(0, 12))
+        head = ttk.Frame(card, style="Plain.TFrame")
+        head.pack(fill="x", pady=(0, 9))
+        self._caps_title(head, "Problèmes à venir", "(retards compris)")
+        ttk.Button(head, text="Proposer", style="Primary.TButton", command=self._propose_devoiement).pack(side="right")
+        self.devoiement_count = tk.Label(head, text="", bg=C_CARD, fg=C_MUTED, font=(UI_FONT_SEMI, 10))
+        self.devoiement_count.pack(side="right", padx=(0, 14))
+        wrap = ttk.Frame(card, style="Plain.TFrame")
+        wrap.pack(fill="x")
+        tree = ttk.Treeview(wrap, columns=("heure", "voie", "probleme"), show="headings", selectmode="browse", height=4)
+        for col, label, width in (("heure", "Heure", 80), ("voie", "Voie", 60), ("probleme", "Problème", 760)):
+            tree.heading(col, text=label.upper())
+            tree.column(col, width=width, anchor="w" if col == "probleme" else "center", stretch=col == "probleme")
+        tree.tag_configure("probleme", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
+        tree.tag_configure("vide", background="#FFFFFF", foreground=C_MUTED)
+        tree.pack(side="left", fill="both", expand=True)
+        self._auto_vscroll(wrap, tree)
+        tree.bind("<ButtonRelease-1>", lambda e: self._devoiement_click(e, tree, self.devoiement_problem_items))
+        self.devoiement_problems_tree = tree
+
+        # 2. Proposition (Proposer), appliquée seulement par « Appliquer ».
+        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 12))
+        card.pack(fill="x", pady=(0, 12))
+        head = ttk.Frame(card, style="Plain.TFrame")
+        head.pack(fill="x", pady=(0, 6))
+        self._caps_title(head, "Proposition", "(le moins de changements de voie, sans créer de convergence)")
+        self.devoiement_apply = ttk.Button(head, text="Appliquer", style="Primary.TButton", state="disabled",
+                                           command=self._apply_devoiement_proposal)
+        self.devoiement_apply.pack(side="right")
+        self.devoiement_text = tk.Label(card, text="Cliquez sur « Proposer » pour chercher les changements de voie.",
+                                        bg=C_CARD, fg=C_MUTED, font=(UI_FONT_SEMI, 11), anchor="w", justify="left")
+        self.devoiement_text.pack(fill="x")
+        self.devoiement_lines = tk.Label(card, text="", bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 10), anchor="w", justify="left")
+        for label in (self.devoiement_text, self.devoiement_lines):
+            label.bind("<Configure>", lambda e, w=label: w.configure(wraplength=max(200, e.width - 4)))
+
+        # 3. Trains à venir : clic → fiche du train (essai d'une voie ou d'un retard).
+        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card.pack(fill="both", expand=True)
+        head = ttk.Frame(card, style="Plain.TFrame")
+        head.pack(fill="x", pady=(0, 9))
+        self._caps_title(head, "Trains à venir")
+        ttk.Label(head, text="Clic sur un train ou un problème : essayer une autre voie ou un retard", style="Muted.TLabel").pack(side="right")
+        wrap = ttk.Frame(card, style="Plain.TFrame")
+        wrap.pack(fill="both", expand=True)
+        cols = (("heure", "Heure réelle", 100), ("train", "Train", 170), ("voie", "Voie", 70),
+                ("retard", "Retard", 90), ("trajet", "Trajet", 420))
+        tree = ttk.Treeview(wrap, columns=[c[0] for c in cols], show="headings", selectmode="browse")
+        for col, label, width in cols:
+            tree.heading(col, text=label.upper())
+            tree.column(col, width=width, anchor="w" if col == "trajet" else "center", stretch=col in ("train", "trajet"))
+        tree.tag_configure("probleme", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
+        tree.tag_configure("quai", background="#FFFFFF", foreground=C_MUTED)
+        tree.tag_configure("normal", background="#FFFFFF", foreground=C_TEXT)
+        tree.tag_configure("normal_alt", background="#FAFBFC", foreground=C_TEXT)
+        tree.pack(side="left", fill="both", expand=True)
+        self._auto_vscroll(wrap, tree)
+        tree.bind("<ButtonRelease-1>", lambda e: self._devoiement_click(e, tree, self.devoiement_unit_items))
+        self.devoiement_units_tree = tree
+        self._refresh_devoiement()
+
+    def _devoiement_now(self):
+        """Heure actuelle en minutes, ou None si le programme n'est pas celui du jour."""
+        if self.schedule_date != date.today():
+            return None
+        now = datetime.now()
+        return now.hour * 60 + now.minute
+
+    def _devoiement_gap(self):
+        """Écart des convergences réglé en haut de la fenêtre (5 min si illisible)."""
+        try:
+            gap = float(self.max_gap.get().replace(",", "."))
+        except ValueError:
+            return 5
+        return gap if 0 <= gap <= 60 else 5
+
+    def _devoiement_bars(self, extra=None):
+        """Barres de l'onglet Voies aux heures réelles. Retard d'une ligne Excel :
+        le plus grand entre le retard automatique et la saisie manuelle (règle
+        de l'onglet Départs). « extra » : retards d'essai {clé: minutes} de la
+        fiche d'un train, à la place des saisies."""
+        manual = {**self.manual_delays, **(extra or {})}
+
+        def delay_of(part):
+            try:
+                typed = int(manual.get(part["key"], 0) or 0)
+            except (TypeError, ValueError):
+                typed = 0
+            return self._effective_delay(part["train"], typed)[0]
+        return effective_bars(self.occupations, delay_of, self._devoiement_now())
+
+    @staticmethod
+    def _unit_route(unit):
+        """« SEDAN → EPERNAY », « de SEDAN » ou « vers EPERNAY »."""
+        origin = next((b.get("origin") for b in unit["bars"] if b.get("arrival_part") and b.get("origin")), "")
+        destination = next((b.get("destination") for b in unit["bars"]
+                            if b.get("departure_part") and b.get("destination")), "")
+        if origin and destination:
+            return f"{origin} → {destination}"
+        if origin:
+            return f"de {origin}"
+        if destination:
+            return f"vers {destination}"
+        return next((b.get("placement_text") for b in unit["bars"] if b.get("placement_text")), "")
+
+    def _refresh_devoiement(self):
+        """Recalcule l'onglet Dévoiement : voies occupées, trains à venir, et
+        proposition périmée si les voies, retards ou annulations ont changé."""
+        if not hasattr(self, "devoiement_problems_tree"):
+            return
+        bars = self._devoiement_bars() if self.occupations else []
+        problems = track_problems(bars)
+        units = devoiement_units(bars)
+        in_problem = {b["key"] for p in problems for b in (p["later"], p["earlier"])}
+
+        tree = self.devoiement_problems_tree
+        view = tree.yview()[0]
+        tree.delete(*tree.get_children())
+        self.devoiement_problem_items = {}
+        for i, p in enumerate(problems):
+            iid = f"p{i}"
+            tree.insert("", "end", iid=iid, values=(clock_text(p["time"]), p["track"], problem_text(p)), tags=("probleme",))
+            self.devoiement_problem_items[iid] = p["later"]["key"]
+        if not problems:
+            empty = "Aucune voie occupée à venir" if self.occupations else "Chargez un programme Excel pour afficher les voies occupées."
+            tree.insert("", "end", values=("", "", empty), tags=("vide",))
+        tree.yview_moveto(view)
+        count = len(problems)
+        self.devoiement_count.configure(text=_plural(count, "voie occupée", "voies occupées") if count else "",
+                                        fg=C_DANGER_TEXT)
+
+        tree = self.devoiement_units_tree
+        view = tree.yview()[0]
+        tree.delete(*tree.get_children())
+        self.devoiement_unit_items = {}
+        shown = [u for u in units if not all(b.get("passed") for b in u["bars"])
+                 and not all(b.get("cancelled") for b in u["bars"])]
+        for i, u in enumerate(shown):
+            iid = f"u{i}"
+            changed = any(b.get("track_changed") for b in u["bars"])
+            if any(b["key"] in in_problem for b in u["bars"]):
+                tag = "probleme"
+            elif u["frozen"]:
+                tag = "quai"
+            else:
+                tag = "normal_alt" if i % 2 else "normal"
+            tree.insert("", "end", iid=iid, tags=(tag,), values=(
+                clock_text(u["real_start"]) + ("  à quai" if u["frozen"] else ""), u["train"],
+                u["track"] + (" ⇄" if changed else ""), f"+{u['delay']} min" if u["delay"] else "à l’heure",
+                self._unit_route(u)))
+            self.devoiement_unit_items[iid] = u["id"]
+        tree.yview_moveto(view)
+        if not self.occupations:
+            self.devoiement_status.set("Chargez un programme Excel pour rechercher les voies occupées.")
+        else:
+            clock = "" if self._devoiement_now() is None else f"Heures réelles actualisées à {datetime.now():%H:%M:%S}"
+            self.devoiement_status.set(" · ".join(t for t in (clock or "Programme d’un autre jour : aucun train n’est à quai",
+                                                               self.devoiement_note) if t))
+
+        proposal = self.devoiement_proposal
+        if proposal is not None:
+            frozen = {u["id"] for u in units if u["frozen"]}
+            if devoiement_signature(bars) != proposal["signature"] or \
+                    any(c["unit"]["id"] in frozen for c in proposal["changes"]):
+                self.devoiement_proposal = None
+                self.devoiement_text.configure(text="Les données ont changé : cliquez à nouveau sur Proposer", fg=C_WARN_TEXT)
+                self.devoiement_lines.pack_forget()
+                self.devoiement_apply.configure(state="disabled")
+
+    def _propose_devoiement(self):
+        if not self.occupations:
+            return
+        self._refresh_devoiement()
+        proposal = propose_devoiement(self._devoiement_bars(), self._devoiement_gap())
+        self.devoiement_proposal = proposal
+        if proposal["remaining"]:
+            color = C_DANGER_TEXT
+        else:
+            color = C_OK if proposal["changes"] else C_TEXT
+        self.devoiement_text.configure(text=proposal["text"], fg=color)
+        details = []
+        if proposal["remaining"]:
+            details = [f"• {line}" for line in proposal["lines"]]
+            details += [f"• Reste : {problem_text(p)}" for g in proposal["groups"] for p in g["remaining"]]
+        self.devoiement_lines.configure(text="\n".join(details))
+        if details:
+            self.devoiement_lines.pack(fill="x", pady=(6, 0))
+        else:
+            self.devoiement_lines.pack_forget()
+        self.devoiement_apply.configure(state="normal" if proposal["changes"] else "disabled")
+        self.devoiement_note = f"proposition calculée à {datetime.now():%H:%M:%S}"
+        self._refresh_devoiement()
+
+    def _apply_devoiement_proposal(self):
+        proposal = self.devoiement_proposal
+        self._refresh_devoiement()  # périmée entre-temps ? (le texte le dit alors)
+        if proposal is None or self.devoiement_proposal is not proposal or not proposal["changes"]:
+            return
+        self._apply_devoiement_changes(proposal["changes"])
+
+    def _apply_devoiement_changes(self, changes, delay=None):
+        """Écrit les voies (et le retard de la fiche, (clé, minutes)) dans les
+        saisies du jour, partagées avec les onglets Départs et Voies."""
+        apply_devoiement(self.track_changes, changes)
+        notes = [f"{c['unit']['train']} voie {c['to']}" for c in changes]
+        if delay:
+            key, minutes = delay
+            if minutes:
+                self.manual_delays[key] = minutes
+            else:
+                self.manual_delays.pop(key, None)
+        if notes:
+            message = "Dévoiement appliqué : " + " · ".join(notes)
+        elif delay:
+            message = f"Retard saisi : +{delay[1]} min" if delay[1] else "Retard saisi effacé"
+        else:
+            return
+        self.devoiement_proposal = None
+        self.devoiement_text.configure(text=message, fg=C_OK)
+        self.devoiement_lines.pack_forget()
+        self.devoiement_apply.configure(state="disabled")
+        self.devoiement_note = message
+        self._save_departure_settings()
+        self._refresh_departures()
+        self._tracks_changed(message)
+
+    def _devoiement_click(self, event, tree, items):
+        """Clic sur un problème (train qui arrive le plus tard) ou sur un train."""
+        iid = tree.identify_row(event.y)
+        if iid not in items:
+            return
+        if tree is self.devoiement_problems_tree:
+            later_key = items[iid]
+            unit = next((u for u in devoiement_units(self._devoiement_bars())
+                         if any(b["key"] == later_key for b in u["bars"])), None)
+            if unit:
+                self._open_devoiement_sheet(unit["id"])
+        else:
+            self._open_devoiement_sheet(items[iid])
+
+    def _open_devoiement_sheet(self, unit_id):
+        """Fiche d'un train : essayer une voie ou un retard, voir l'effet, appliquer."""
+        unit = next((u for u in devoiement_units(self._devoiement_bars()) if u["id"] == unit_id), None)
+        if unit is None:
+            return
+        part = next((b["arrival_part"] for b in unit["bars"] if b.get("arrival_part")), None) or \
+            next((b["departure_part"] for b in unit["bars"] if b.get("departure_part")), None)
+        key = part["key"] if part else None
+        try:
+            typed = int(self.manual_delays.get(key, 0) or 0) if key else 0
+        except (TypeError, ValueError):
+            typed = 0
+        current, planned = unit["track"], unit["planned_track"]
+        chosen = tk.StringVar(value=current)
+
+        dlg = tk.Toplevel(self)
+        dlg.title(f"Dévoiement · train {unit['train']}")
+        dlg.configure(bg=C_CARD)
+        dlg.resizable(False, False)
+        dlg.transient(self)
+        dlg.grab_set()
+        body = tk.Frame(dlg, bg=C_CARD, padx=20, pady=16)
+        body.pack(fill="both", expand=True)
+        tk.Label(body, text=f"Train {unit['train']} · voie {current} (programme : {planned})", bg=C_CARD, fg=C_NAVY,
+                 font=(UI_FONT_SEMI, 13)).pack(anchor="w")
+        route = self._unit_route(unit)
+        tk.Label(body, text=f"{clock_text(unit['real_start'])} – {clock_text(unit['real_end'])} (heures réelles)"
+                 + (f" · {route}" if route else ""), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(anchor="w", pady=(2, 12))
+
+        row = tk.Frame(body, bg=C_CARD)
+        row.pack(fill="x", pady=(0, 12))
+        tk.Label(row, text="Retard (minutes)", bg=C_CARD, fg=C_LABEL, font=(UI_FONT, 10)).pack(side="left")
+        delay_var = tk.StringVar(value=str(typed))
+        entry = ttk.Entry(row, textvariable=delay_var, width=6, justify="center")
+        entry.pack(side="left", padx=(10, 10))
+        retained = tk.Label(row, text="", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9))
+        retained.pack(side="left")
+        if key is None:
+            entry.configure(state="disabled")
+
+        tk.Label(body, text="VOIE", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8, "bold")).pack(anchor="w")
+        buttons = tk.Frame(body, bg=C_CARD)
+        buttons.pack(fill="x", pady=(4, 6))
+        track_buttons = {}
+        for track in CHOOSABLE_TRACKS:
+            b = ttk.Button(buttons, text=track, width=3, command=lambda t=track: choose(t))
+            b.pack(side="left", padx=(0, 4))
+            track_buttons[track] = b
+        program = ttk.Button(buttons, text=f"Programme (voie {planned})", style="CardGhost.TButton",
+                             command=lambda: choose(planned))
+        program.pack(side="left", padx=(8, 0))
+        if unit["frozen"]:
+            for b in (*track_buttons.values(), program):
+                b.configure(state="disabled")
+            tk.Label(body, text="Train à quai : voie non modifiable", bg=C_CARD, fg=C_WARN_TEXT,
+                     font=(UI_FONT_SEMI, 10)).pack(anchor="w", pady=(0, 4))
+        effect = tk.Label(body, text="", bg=C_CARD, fg=C_TEXT, font=(UI_FONT_SEMI, 10), anchor="w", justify="left",
+                          wraplength=520)
+        effect.pack(fill="x", pady=(6, 0))
+
+        def trial_delay():
+            try:
+                minutes = int(delay_var.get().strip() or 0)
+            except ValueError:
+                return None
+            return minutes if minutes >= 0 else None
+
+        def update(*_args):
+            for track, b in track_buttons.items():
+                b.configure(style="Primary.TButton" if track == chosen.get() else "Secondary.TButton")
+            minutes = trial_delay()
+            if minutes is None:
+                effect.configure(text="Le retard doit être un nombre entier positif.", fg=C_DANGER_TEXT)
+                return
+            bars = self._devoiement_bars({key: minutes} if key else None)
+            unit_now = next((u for u in devoiement_units(bars) if u["id"] == unit_id), unit)
+            retained.configure(text=f"retard retenu : +{unit_now['delay']} min" if unit_now["delay"] else "retard retenu : aucun")
+            track = chosen.get()
+            if track == current:
+                keys = {b["key"] for b in unit_now["bars"]}
+                count = sum(1 for p in track_problems(bars) if p["later"]["key"] in keys or p["earlier"]["key"] in keys)
+                text = f"Voie {track} (actuelle) : " + (_plural(count, "voie occupée", "voies occupées") if count
+                                                         else "aucune voie occupée")
+                effect.configure(text=text, fg=C_DANGER_TEXT if count else C_OK)
+                return
+            result = devoiement_effect(bars, unit_id, track, self._devoiement_gap())
+            created = result["new_problems"] or result["new_convergences"]
+            effect.configure(text=result["text"], fg=C_DANGER_TEXT if created else C_OK)
+
+        def choose(track):
+            chosen.set(track)
+            update()
+
+        def apply():
+            minutes = trial_delay()
+            if minutes is None:
+                messagebox.showerror("Valeur invalide", "Le retard doit être un nombre entier positif.", parent=dlg)
+                return
+            changes = [] if chosen.get() == current else [{"unit": unit, "from": current, "to": chosen.get()}]
+            delay = (key, minutes) if key and minutes != typed else None
+            dlg.destroy()
+            self._apply_devoiement_changes(changes, delay)
+
+        delay_var.trace_add("write", update)
+        actions = tk.Frame(dlg, bg=C_CARD, padx=20, pady=14)
+        actions.pack(fill="x")
+        ttk.Button(actions, text="Fermer", style="Secondary.TButton", command=dlg.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(actions, text="Appliquer", style="Primary.TButton", command=apply).pack(side="right")
+        update()
+        return dlg
+
     def _open_user_manual(self):
         dlg = tk.Toplevel(self)
         dlg.title("Mode d’emploi — Logi Reims")
@@ -2937,7 +3327,7 @@ class App(tk.Tk):
         header = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 16, 20, 10))
         header.pack(fill="x")
         ttk.Label(header, text="Mode d’emploi", style="BgSection.TLabel", font=(UI_FONT_SEMI, 17)).pack(anchor="w")
-        ttk.Label(header, text="Départs en direct, alertes, convergences et occupation des voies", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(header, text="Départs en direct, alertes, convergences, occupation des voies et dévoiement", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 0))
 
         frame = ttk.Frame(dlg, padding=(20, 0, 20, 12))
         frame.pack(fill="both", expand=True)
@@ -2954,14 +3344,15 @@ class App(tk.Tk):
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée. Les voies modifiées (onglets Départs, Voies et Dévoiement) et les trains annulés sont pris en compte ; les heures restent celles du programme. Une voie modifiée est marquée « ⇄ »."),
             ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait bleu nuit, heure en jaune). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G ou V), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique."),
-            ("5. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté, les alertes Voie V (itinéraire à ouvrir à la main, 5 minutes avant chaque arrivée prévue sur la voie V, voie saisie à la main comprise) au milieu, les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
-            ("6. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
-            ("7. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
-            (f"8. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
-            (f"9. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
-            (f"10. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (un double-clic dans la comparaison aussi) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
-            ("11. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
-            ("12. Mises à jour", f"Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée (option « Vérifier les mises à jour au démarrage » du menu Options). Si c’est le cas, une fenêtre propose de la télécharger : fermez Logi Reims, remplacez l’ancien fichier EXE par le nouveau et relancez-le ; vos réglages sont conservés. Menu Aide › « Rechercher une mise à jour… » pour vérifier à tout moment. Version installée : {APP_VERSION}. Sur un poste d’entreprise, la vérification peut être bloquée par le réseau : rien ne s’affiche alors au démarrage."),
+            ("5. Dévoiement", f"L’onglet « Dévoiement » liste les voies qui seront occupées par deux trains en même temps, retards compris (le plus grand entre SNCF Live, {SRC_NAME} et votre saisie) : un train en retard qui bloque le suivant, ou qui arrive sur une voie déjà prise. « Proposer » cherche les changements de voie qui règlent ces problèmes en déplaçant le moins de trains possible (trois au plus par groupe de problèmes), sans créer d’autre voie occupée ni de convergence, en évitant la voie V et en préférant déplacer les trains en retard ; un train déjà à quai n’est jamais déplacé. Un clic sur un train ou un problème ouvre sa fiche : essayez une voie ou un retard, la ligne du bas dit ce que cela règle ou crée (en rouge si une voie occupée ou une convergence est créée). Rien n’est changé avant « Appliquer » : la voie est alors modifiée comme dans les onglets Départs et Voies (marquée « ⇄ »), et la proposition devient périmée si les retards ou les voies changent entre-temps."),
+            ("6. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté, les alertes Voie V (itinéraire à ouvrir à la main, 5 minutes avant chaque arrivée prévue sur la voie V, voie saisie à la main comprise) au milieu, les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
+            ("7. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
+            ("8. SNCF Live et SSO", "« Se connecter à SNCF Live » ouvre le site dans le navigateur par défaut. Une session SSO ouverte dans le navigateur ne donne pas automatiquement au logiciel l’autorisation d’interroger le service. Si le statut indique que SNCF Live est inaccessible, le réseau du poste peut bloquer la connexion ou nécessiter une autorisation informatique."),
+            (f"9. {SRC_NAME} : retards automatiques", f"Logi Reims interroge {SRC_SITE} environ toutes les 60 secondes pour la gare de Reims (code UIC modifiable dans Options). Les retards publiés (minutes, et cause quand la source la donne) sont appliqués automatiquement à la liste des départs : le retard retenu est le plus grand entre SNCF Live, {SRC_NAME} et votre saisie manuelle ; la colonne « Origine du retard » indique sa provenance. L’option « Retards automatiques {SRC_NAME} » (menu Options ou onglet Comparaison) permet de couper cette source. Dans l’onglet Comparaison, les trains déjà passés (heure + retard dépassée, ou arrivée signalée) sont retirés automatiquement. Sur un poste d’entreprise, si l’accès direct échoue, le logiciel passe par Windows (proxy de l’entreprise, certificats Windows). En cas d’échec, la ligne d’état de l’onglet Comparaison indique la cause : certificat refusé, proxy (HTTP 407), site filtré (HTTP 403, page de blocage) ou absence d’accès Internet."),
+            (f"10. Comparaison avec {SRC_NAME}", f"L’onglet « Comparaison {SRC_NAME} » met côte à côte chaque train du programme Excel et le même train sur {SRC_NAME} : heure, voie, terminus ou origine, retard. Le constat signale « Concordant », « Horaire différent », « Voie différente », « Absent de {SRC_NAME} » ou « Absent du programme Excel ». Seules les prochaines heures publiées par {SRC_NAME} sont comparées. Le filtre « Écarts et retards uniquement » masque les trains concordants."),
+            (f"11. Carte {SRC_NAME}", f"Le bouton « Carte {SRC_NAME} » (ou F6) ouvre la page de la gare (un double-clic dans la comparaison aussi) dans une fenêtre dédiée si le composant pywebview est présent, sinon dans le navigateur. Les données {SRC_NAME} sont publiques et indicatives : en cas de doute, la source officielle fait foi."),
+            ("12. Limites de l’analyse convergence", "L’alerte est indicative et fondée sur le planning Excel. L’application ne lit ni les itinéraires formés, ni les indications LITAG, ni l’occupation des zones du PAI. Vérifiez toujours l’IHM et la consigne ferroviaire en vigueur. Le logiciel ne commande aucun itinéraire et ne remplace pas les enclenchements ni les procédures de sécurité."),
+            ("13. Mises à jour", f"Au démarrage, Logi Reims regarde sur GitHub si une version plus récente est publiée (option « Vérifier les mises à jour au démarrage » du menu Options). Si c’est le cas, une fenêtre propose de la télécharger : fermez Logi Reims, remplacez l’ancien fichier EXE par le nouveau et relancez-le ; vos réglages sont conservés. Menu Aide › « Rechercher une mise à jour… » pour vérifier à tout moment. Version installée : {APP_VERSION}. Sur un poste d’entreprise, la vérification peut être bloquée par le réseau : rien ne s’affiche alors au démarrage."),
         ]
         for title, body in sections:
             manual.insert("end", title + "\n", "title")
@@ -3303,6 +3694,7 @@ class App(tk.Tk):
         self._analyze(skipped)
         self._refresh_departures()
         self._render_tracks()
+        self._refresh_devoiement()
 
     def _departure_context(self, event):
         row = self.departure_tree.identify_row(event.y)
@@ -3607,6 +3999,7 @@ class App(tk.Tk):
             self.api_status.set(f"SNCF Live actualisée à {self.api_last_refresh:%H:%M:%S} · {realtime_count} horaire(s) estimé(s) modifié(s)")
             self._set_pill(self.pill_sncf, "ok", f"{self.api_last_refresh:%H:%M}")
             self._refresh_departures()
+            self._refresh_devoiement()
         else:
             self.api_status.set(status)
             self._set_pill(self.pill_sncf, "error", "inaccessible")
@@ -3675,6 +4068,7 @@ class App(tk.Tk):
         if self.file_path:
             self._refresh_departures()
             self._analyze(0, quiet=True)
+            self._refresh_devoiement()
         else:
             self._update_comparison()
 
@@ -3689,6 +4083,7 @@ class App(tk.Tk):
         if self.file_path:
             self._refresh_departures()
             self._analyze(0, quiet=True)
+            self._refresh_devoiement()
 
     def _edit_tchoo_uic(self):
         dlg = tk.Toplevel(self)
@@ -3844,6 +4239,8 @@ class App(tk.Tk):
         self._analyze(skipped)
         self._refresh_departures()
         self._render_tracks(scroll_to_now=True)
+        self.devoiement_proposal = None
+        self._refresh_devoiement()
         if self.departure_refresh_timer:
             try:
                 self.after_cancel(self.departure_refresh_timer)
@@ -3941,6 +4338,7 @@ class App(tk.Tk):
                         "Fiche 111 / art. 306.2 : alerte basée sur le planning. Vérifier les itinéraires, indications LITAG et zones de transit selon la consigne en vigueur; l’application ne lit pas les états du PAI."
                         , "convergence"
                     )
+        self._refresh_devoiement()  # retards et heure qui avancent : problèmes et proposition périmée
         self.after(15000, self._monitor)
 
     def _monitor_voie_v(self, now):
