@@ -678,8 +678,12 @@ def link_material(rows):
 
     Chaque barre reçoit « parts » (les lignes Excel réunies, départ d'abord),
     « placement », « placement_text », « estimated », « group_in » et
-    « group_out » (règle « même train » de track_occupations). La fonction est
-    idempotente : une ligne qui a déjà « parts » est rendue telle quelle.
+    « group_out » (règle « même train » de track_occupations), ainsi que
+    « arrival_part » et « departure_part » : la ligne Excel dont l'heure
+    d'arrivée (de départ) est le début (la fin) de la barre, ou None (une mise
+    en place ou un départ au garage ne sont pas des heures du programme ;
+    servent au dévoiement, version 1.5.0). La fonction est idempotente : une
+    ligne qui a déjà « parts » est rendue telle quelle.
     """
     def part(row, role):
         return {"key": row.get("key"), "role": role, "train": row["train"]}
@@ -687,7 +691,9 @@ def link_material(rows):
     def bar(row, **fields):
         base = {"placement": "", "placement_text": "", "estimated": False,
                 "group_in": _group(row["train"], row.get("arrival")),
-                "group_out": _group(row["train"], row.get("departure"))}
+                "group_out": _group(row["train"], row.get("departure")),
+                "arrival_part": part(row, "arrivee") if row.get("arrival") is not None else None,
+                "departure_part": part(row, "depart") if row.get("departure") is not None else None}
         return {**row, **base, **fields}
 
     arrivals_only = [i for i, r in enumerate(rows) if "parts" not in r and r.get("arrival") is not None and r.get("departure") is None]
@@ -721,6 +727,7 @@ def link_material(rows):
                 {**row, **dep}, train=f"{row['train']} → {dep['train']}",
                 arrival=arrival, departure=dep["departure"],
                 parts=[part(dep, "depart"), part(row, "arrivee")],
+                arrival_part=part(row, "arrivee"), departure_part=part(dep, "depart"),
                 origin=row.get("origin", ""), destination=dep.get("destination", ""),
                 material=_joined(row.get("material"), dep.get("material")),
                 misc=_joined(row.get("misc"), dep.get("misc")),
@@ -754,6 +761,137 @@ def link_material(rows):
     for linked_row in result:
         linked_row["key"] = linked_row["parts"][0]["key"]
     return result
+
+
+# --- Dévoiement (version 1.5.0) ----------------------------------------------
+# Heures réelles des barres (retards compris), voies occupées par deux trains,
+# convergences en heures réelles, puis recherche des changements de voie.
+
+def _bar_parts(o):
+    """(arrival_part, departure_part) d'une barre ; déduits de ses heures si elle
+    n'est pas passée par link_material."""
+    if "arrival_part" in o or "departure_part" in o:
+        return o.get("arrival_part"), o.get("departure_part")
+
+    def part(role):
+        return {"key": o.get("key"), "role": role, "train": o["train"]}
+    return (part("arrivee") if o.get("arrival") is not None else None,
+            part("depart") if o.get("departure") is not None else None)
+
+
+def effective_bars(occupations, delay_of, now=None):
+    """Barres de l'occupation (sortie de track_occupations) aux heures réelles.
+
+    « delay_of(part) » donne le retard en minutes d'une ligne Excel (une avance
+    compte pour 0). L'arrivée est décalée du retard du train qui arrive, le
+    départ du retard du train qui part ; une mise en place (début sans arrivée)
+    ne bouge pas ; un départ au garage ou une réutilisation (fin sans départ)
+    suit le retard de l'arrivée. La barre garde au moins sa durée prévue,
+    MATERIAL_DEFAULT_MIN minutes au plus. Un repère (sans durée) est décalé
+    en entier. « now » (minutes, None si le programme n'est pas du jour) :
+    « frozen » si le début réel est passé (train à quai), « passed » si la fin
+    réelle l'est. Renvoie des copies : les barres reçues ne changent pas.
+    """
+    result = []
+    for o in occupations:
+        arrival_part, departure_part = _bar_parts(o)
+        da = max(0, int(delay_of(arrival_part) or 0)) if arrival_part else 0
+        dd = max(0, int(delay_of(departure_part) or 0)) if departure_part else 0
+        if o["kind"] in ("arrivee", "depart"):
+            real_start = real_end = o["start"] + (da if arrival_part else dd)
+        else:
+            real_start = o["start"] + da
+            real_end = o["end"] + (dd if departure_part else da)
+            real_end = max(real_end, real_start + min(o["end"] - o["start"], MATERIAL_DEFAULT_MIN))
+        result.append({**o, "arrival_part": arrival_part, "departure_part": departure_part,
+                       "real_start": real_start, "real_end": real_end,
+                       "arrival_delay": da, "departure_delay": dd,
+                       "frozen": now is not None and real_start <= now,
+                       "passed": now is not None and real_end <= now})
+    return result
+
+
+def _bars_overlap(a, b):
+    """Deux barres réelles d'une même voie en conflit (même règle que
+    track_occupations : annulées, parties d'un même train et paires toutes
+    deux passées ne comptent pas)."""
+    if a.get("cancelled") or b.get("cancelled") or (a.get("passed") and b.get("passed")):
+        return False
+    if _same_train_parts(a, b):
+        return False
+    return a["real_start"] < b["real_end"] and b["real_start"] < a["real_end"]
+
+
+def _problem(a, b):
+    later, earlier = (a, b) if (a["real_start"], a["train"]) > (b["real_start"], b["train"]) else (b, a)
+    return {"id": (a["track"], later["key"], earlier["key"]), "track": a["track"],
+            "later": later, "earlier": earlier, "time": later["real_start"]}
+
+
+def track_problems(bars):
+    """Voies occupées par deux trains en même temps, en heures réelles (voie V
+    comprise). « later » est le train qui arrive le plus tard. Tri par heure."""
+    problems = []
+    ordered = sorted(bars, key=lambda b: (b["track"], b["real_start"], b["real_end"], b["train"]))
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1:]:
+            if b["track"] != a["track"]:
+                break
+            if _bars_overlap(a, b):
+                problems.append(_problem(a, b))
+    problems.sort(key=lambda p: (p["time"], p["track"], p["later"]["train"]))
+    return problems
+
+
+def _shown_delay(b):
+    return b["arrival_delay"] if b.get("arrival_part") else b["departure_delay"]
+
+
+def problem_text(p):
+    """« 10:20 · Voie C occupée · 839653 (+20 min) arrive, 12345 est à quai jusqu'à 10:40 »."""
+    def who(b):
+        delay = _shown_delay(b)
+        return f"{b['train']} (+{delay} min)" if delay > 0 else b["train"]
+    later, earlier = p["later"], p["earlier"]
+    verb = "arrive" if later.get("arrival_part") else "occupe la voie"
+    return (f"{clock_text(later['real_start'])} · Voie {p['track']} occupée · {who(later)} {verb}, "
+            f"{who(earlier)} est à quai jusqu'à {clock_text(earlier['real_end'])}")
+
+
+def _realtime_endpoints(bars):
+    """Arrivées et départs des convergences en heures réelles, sur la voie
+    retenue de chaque barre (voies A à G seulement, barres annulées exclues)."""
+    arrivals, departures = [], []
+    seen = set()
+    for b in bars:
+        if b.get("cancelled") or b["track"] not in TRACKS:
+            continue
+        for part, place, minutes, bucket in ((b.get("arrival_part"), b.get("origin"), b["real_start"], arrivals),
+                                              (b.get("departure_part"), b.get("destination"), b["real_end"], departures)):
+            if not part:
+                continue
+            train_text, value = parse_train_number(part["train"])
+            endpoint = str(place or "").strip()
+            zone = classify_zone(endpoint)
+            if value is None or zone is None or (id(bucket), train_text, b["track"], minutes) in seen:
+                continue
+            seen.add((id(bucket), train_text, b["track"], minutes))
+            bucket.append({"train": train_text, "parity": "P" if value % 2 == 0 else "I", "track": b["track"],
+                           "endpoint": endpoint, "zone": zone, "minutes": minutes, "clock": clock_text(minutes),
+                           "key": part["key"], "bar_key": b["key"]})
+    return arrivals, departures
+
+
+def realtime_convergences(bars, max_gap):
+    """Convergences en heures réelles (format de find_conflicts)."""
+    return find_conflicts(*_realtime_endpoints(bars), max_gap)
+
+
+def convergence_pair_id(item):
+    """Identité d'une paire pour savoir si un changement « crée » une convergence :
+    ses deux trains et leurs heures (une paire qui change de voies reste la même)."""
+    return (item["arrival"]["train"], item["arrival"]["minutes"],
+            item["departure"]["train"], item["departure"]["minutes"])
 
 
 def occupation_keys(o):
