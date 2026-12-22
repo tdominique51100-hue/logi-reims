@@ -99,3 +99,38 @@ def test_declaration_de_repli_puis_echec_sans_erreur():
     journal = []
     assert lc.enable_dpi_awareness(os_name="nt", windll=faux_windll(journal, shcore_echoue=True, user32=0)) is False
     assert journal == [("shcore", (1,)), ("user32", ())]
+
+
+TAILLE_EN_DUR = re.compile(r"\b(padx|pady|padding|wraplength|rowheight|borderwidth|arrowsize|bd)=(?!0\b)[\d(]")
+CADRE_EN_DUR = re.compile(r"tk\.Frame\(.*\b(width|height)=(?!0\b)\d")
+FENETRE_EN_DUR = re.compile(r"\.(geometry|minsize)\(\s*(f?\"\d|\d)")
+
+
+def lignes(motif):
+    return [f"{n}: {texte.strip()[:120]}" for n, texte in enumerate(SOURCE.splitlines(), 1) if motif.search(texte)]
+
+
+def test_aucune_marge_en_pixels_ecrite_en_dur():
+    assert lignes(TAILLE_EN_DUR) == []
+
+
+COLONNE_EN_DUR = re.compile(r"\.column\(.*\bwidth=(?!px\()(?!0\b)")
+TEXTE_EN_DUR = re.compile(r"\b(spacing[123]|lmargin[12]|rmargin|highlightthickness)=(?!0\b)[\d(]")
+
+
+def test_colonnes_des_tableaux_et_textes_a_l_echelle():
+    assert lignes(COLONNE_EN_DUR) == []
+    assert lignes(TEXTE_EN_DUR) == []
+
+
+def test_aucune_taille_de_cadre_ou_de_fenetre_en_dur():
+    assert lignes(CADRE_EN_DUR) == []
+    assert lignes(FENETRE_EN_DUR) == []
+
+
+def test_fenetres_d_alarme_a_l_echelle():
+    boites = {c: lc.alarm_popup_geometry(c, 0, 0, 2880, 1800, scale=1.5) for c in ("departure", "voie_v", "convergence")}
+    assert boites["departure"] == (1140, 576, 870, 18)
+    assert boites["voie_v"] == (1140, 576, 870, 612)
+    assert boites["convergence"] == (1140, 576, 870, 1206)
+    assert lc.alarm_popup_geometry("departure", 0, 0, 1920, 1040) == (760, 330, 580, 12)

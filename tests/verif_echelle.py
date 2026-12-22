@@ -1,26 +1,51 @@
 """Contrôle de l'affichage à l'échelle de l'écran (version 1.5.0).
 
-xvfb-run -a -s "-screen 0 2400x1500x24 -dpi 144" python -I tests/verif_echelle.py <dossier_sortie> <board.json> <programme.xlsx>
+FONTCONFIG_FILE=$PWD/docs/notice/outils/fonts.conf xvfb-run -a -s "-screen 0 2400x1500x24 -dpi 144" \\
+    python -I tests/verif_echelle.py <dossier_sortie> <board.json> <programme.xlsx> [dossier_du_logiciel]
 
 Écran simulé à 96 (100 %), 120 (125 %) ou 144 (150 %) points par pouce. Ouvre
 le logiciel sur le programme donné, capture chaque onglet et les fenêtres
 secondaires, et liste dans rapport.txt les textes coupés : widget visible
 dont la taille demandée dépasse la place obtenue. Le rapport à 96 sert de
-référence : à 120 et 144, aucun texte coupé ne doit s'y ajouter. Non lancé
-par pytest (il faut un écran virtuel et ImageMagick).
+référence : à 120 et 144, aucun texte coupé ne doit s'y ajouter. L'horloge
+est fixée au jour du programme de démonstration, pour comparer les captures
+au pixel près ; le 4e argument contrôle une autre version du logiciel. Non
+lancé par pytest (il faut un écran virtuel et ImageMagick).
 """
 import json
 import subprocess
 import sys
 import time
 import tkinter as tk
+from datetime import date, datetime
 from pathlib import Path
 
 OUT, BOARD, XLSX = (Path(a) for a in sys.argv[1:4])
 OUT.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(sys.argv[4] if len(sys.argv) > 4 else Path(__file__).resolve().parents[1])))
 import logi_convergences as lc  # noqa: E402
 
+NOW = datetime(2026, 12, 2, 8, 30, 13)
+
+
+class _FixedType(type):
+    def __instancecheck__(cls, value):
+        return isinstance(value, cls.__mro__[1])
+
+
+class FixedDatetime(datetime, metaclass=_FixedType):
+    @classmethod
+    def now(cls, tz=None):
+        return NOW
+
+
+class FixedDate(date, metaclass=_FixedType):
+    @classmethod
+    def today(cls):
+        return NOW.date()
+
+
+lc.datetime, lc.date = FixedDatetime, FixedDate
 # Pas de réseau : mêmes remplacements que les captures de la notice.
 board_data = json.loads(BOARD.read_text(encoding="utf-8"))
 lc.fetch_live_board = lambda uic=None: (lc.parse_tchoo_board(board_data), lc.TCHOO_OK)
@@ -75,7 +100,7 @@ def capture(name, window):
 pump()
 app.open_file()
 pump(1.5)
-lines.append(f"facteur {lc.UI_SCALE} ; fenêtre {app.winfo_width()}x{app.winfo_height()}")
+lines.append(f"facteur {getattr(lc, 'UI_SCALE', None)} ; fenêtre {app.winfo_width()}x{app.winfo_height()}")
 for index in range(5):
     app.select_tab(index)
     capture(f"onglet_{index}", app)

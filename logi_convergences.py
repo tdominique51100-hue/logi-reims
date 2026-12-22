@@ -1431,20 +1431,22 @@ ALARM_COLORS = {
 }
 
 
-def alarm_popup_geometry(category, left, top, screen_width, screen_height):
+def alarm_popup_geometry(category, left, top, screen_width, screen_height, scale=1.0):
     """Place d'une fenêtre d'alarme sur un écran : (largeur, hauteur, x, y).
     Départ en haut, voie V au milieu, convergence en bas ; chaque fenêtre fait
     au plus un tiers de la hauteur, pour que les trois tiennent ensemble sans
-    cacher le bouton d'acquittement d'une autre."""
-    width = min(760, max(320, screen_width - 32))
-    height = min(430, max(180, (screen_height - 48) // 3))
+    cacher le bouton d'acquittement d'une autre. « scale » : facteur d'écran."""
+    max_width, min_width, side, max_height, min_height, gaps, edge = (
+        scaled(v, scale) for v in (760, 320, 32, 430, 180, 48, 12))
+    width = min(max_width, max(min_width, screen_width - side))
+    height = min(max_height, max(min_height, (screen_height - gaps) // 3))
     x = left + max(0, (screen_width - width) // 2)
     if category == "departure":
-        y = top + 12
+        y = top + edge
     elif category == "voie_v":
         y = top + (screen_height - height) // 2
     else:
-        y = top + screen_height - height - 12
+        y = top + screen_height - height - edge
     return width, height, x, y
 
 
@@ -2309,25 +2311,25 @@ class App(tk.Tk):
         dlg.configure(bg=C_BG)
         dlg.transient(self)
         dlg.resizable(False, False)
-        body = ttk.Frame(dlg, style="Main.TFrame", padding=(22, 18, 22, 14))
+        body = ttk.Frame(dlg, style="Main.TFrame", padding=px((22, 18, 22, 14)))
         body.pack(fill="both", expand=True)
         tk.Label(body, text=f"Logi Reims {update['version']} est disponible", bg=C_BG, fg=C_TEXT, font=(UI_FONT_SEMI, 15)).pack(anchor="w")
-        ttk.Label(body, text=f"Vous utilisez la version {APP_VERSION}.", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 10))
+        ttk.Label(body, text=f"Vous utilisez la version {APP_VERSION}.", style="BgMuted.TLabel").pack(anchor="w", pady=px((4, 10)))
         if update["notes"]:
             notes = update["notes"] if len(update["notes"]) < 900 else update["notes"][:900] + "…"
-            ttk.Label(body, text=notes, wraplength=520, justify="left", style="BgMuted.TLabel").pack(anchor="w", pady=(0, 10))
-        ttk.Label(body, wraplength=520, justify="left", style="BgMuted.TLabel", text=(
+            ttk.Label(body, text=notes, wraplength=px(520), justify="left", style="BgMuted.TLabel").pack(anchor="w", pady=px((0, 10)))
+        ttk.Label(body, wraplength=px(520), justify="left", style="BgMuted.TLabel", text=(
             "« Télécharger » ouvre le téléchargement du nouvel EXE dans votre navigateur. "
             "Fermez ensuite Logi Reims, remplacez l’ancien fichier EXE par le nouveau "
             "(même dossier, même nom) et relancez-le. Vos réglages sont conservés.")).pack(anchor="w")
         buttons = ttk.Frame(body, style="Main.TFrame")
-        buttons.pack(fill="x", pady=(16, 0))
+        buttons.pack(fill="x", pady=px((16, 0)))
 
         def download():
             webbrowser.open(update["download"], new=2)
             dlg.destroy()
         ttk.Button(buttons, text="Télécharger", style="Primary.TButton", command=download).pack(side="right")
-        ttk.Button(buttons, text="Plus tard", style="Secondary.TButton", command=dlg.destroy).pack(side="right", padx=(0, 8))
+        ttk.Button(buttons, text="Plus tard", style="Secondary.TButton", command=dlg.destroy).pack(side="right", padx=px((0, 8)))
         ttk.Button(buttons, text="Voir la page", style="Secondary.TButton", command=lambda: webbrowser.open(update["page"], new=2)).pack(side="left")
         # Au centre de la fenêtre de Logi Reims.
         dlg.update_idletasks()
@@ -2351,7 +2353,7 @@ class App(tk.Tk):
         self.option_add("*Listbox.selectForeground", C_NAVY)
         style.configure(".", font=(f, 10), background=C_BG, foreground=C_TEXT)
         style.configure("Main.TFrame", background=C_BG)
-        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=1, bordercolor=C_BORDER,
+        style.configure("Card.TFrame", background=C_CARD, relief="solid", borderwidth=px(1), bordercolor=C_BORDER,
                         lightcolor=C_BORDER, darkcolor=C_BORDER)
         style.configure("Plain.TFrame", background=C_CARD)
         style.configure("Title.TLabel", background=C_NAVY, foreground="#FFFFFF", font=(fs, 18))
@@ -2363,25 +2365,25 @@ class App(tk.Tk):
         style.configure("StatLabel.TLabel", background=C_CARD, foreground=C_MUTED, font=(f, 8, "bold"))
         style.configure("StatValue.TLabel", background=C_CARD, foreground=C_TEXT, font=(fs, 22))
         # Bouton principal bleu nuit, bouton secondaire blanc bordé, bouton léger (texte bleu).
-        style.configure("Primary.TButton", font=(fs, 10), padding=(16, 8), background=C_NAVY, foreground="#FFFFFF",
+        style.configure("Primary.TButton", font=(fs, 10), padding=px((16, 8)), background=C_NAVY, foreground="#FFFFFF",
                         borderwidth=0, focuscolor=C_NAVY, lightcolor=C_NAVY, darkcolor=C_NAVY)
         style.map("Primary.TButton", background=[("disabled", "#AEB8C7"), ("active", "#16305A"), ("pressed", "#06142A")],
                   foreground=[("disabled", "#F4F6F9")])
-        style.configure("Secondary.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
-                        borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.configure("Secondary.TButton", font=(fs, 10), padding=px((13, 7)), background=C_CARD, foreground=C_TEXT,
+                        borderwidth=px(1), bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
         style.map("Secondary.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
-        style.configure("Ghost.TButton", font=(f, 10), padding=(9, 6), background=C_BG, foreground=C_ACCENT_DARK,
+        style.configure("Ghost.TButton", font=(f, 10), padding=px((9, 6)), background=C_BG, foreground=C_ACCENT_DARK,
                         borderwidth=0, lightcolor=C_BG, darkcolor=C_BG, focuscolor=C_BG)
         style.map("Ghost.TButton", background=[("active", C_GHOST_HOVER), ("pressed", "#E1E7F1")])
-        style.configure("CardGhost.TButton", font=(f, 10), padding=(9, 6), background=C_CARD, foreground=C_ACCENT_DARK,
+        style.configure("CardGhost.TButton", font=(f, 10), padding=px((9, 6)), background=C_CARD, foreground=C_ACCENT_DARK,
                         borderwidth=0, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
         style.map("CardGhost.TButton", background=[("active", C_GHOST_HOVER), ("pressed", "#E1E7F1")])
-        style.configure("Map.TButton", font=(fs, 10), padding=(13, 7), background=C_CARD, foreground=C_TEXT,
-                        borderwidth=1, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
+        style.configure("Map.TButton", font=(fs, 10), padding=px((13, 7)), background=C_CARD, foreground=C_TEXT,
+                        borderwidth=px(1), bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, focuscolor=C_CARD)
         style.map("Map.TButton", background=[("active", "#F4F6F9"), ("pressed", "#E8EBEF")])
-        style.configure("TSpinbox", padding=5, font=(fs, 11), arrowsize=12, bordercolor=C_FIELD_BORDER,
+        style.configure("TSpinbox", padding=px(5), font=(fs, 11), arrowsize=px(12), bordercolor=C_FIELD_BORDER,
                         lightcolor=C_CARD, darkcolor=C_CARD)
-        style.configure("TCombobox", padding=5, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, arrowsize=13)
+        style.configure("TCombobox", padding=px(5), bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD, arrowsize=px(13))
         style.map("TCombobox", fieldbackground=[("readonly", C_CARD)], background=[("readonly", C_CARD)],
                   selectbackground=[("readonly", C_CARD)], selectforeground=[("readonly", C_TEXT)])
         style.configure("TCheckbutton", background=C_CARD, foreground=C_TEXT, font=(f, 10))
@@ -2389,20 +2391,20 @@ class App(tk.Tk):
         style.map("Bg.TCheckbutton", background=[("active", C_BG)])
         style.configure("BgField.TLabel", background=C_BG, foreground=C_LABEL, font=(f, 10))
         style.configure("BgSection.TLabel", background=C_BG, foreground=C_NAVY, font=(fs, 15))
-        style.configure("TEntry", padding=5, bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD)
+        style.configure("TEntry", padding=px(5), bordercolor=C_FIELD_BORDER, lightcolor=C_CARD, darkcolor=C_CARD)
         # Tableaux : en-têtes en capitales sur gris très clair, lignes hautes et aérées.
-        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=(f, 11), rowheight=40,
+        style.configure("Treeview", background=C_CARD, fieldbackground=C_CARD, foreground=C_TEXT, font=(f, 11), rowheight=px(40),
                         borderwidth=0, relief="flat")
-        style.configure("Treeview.Heading", background=C_HEAD_BG, foreground=C_LABEL, font=(f, 9, "bold"), padding=(9, 9),
+        style.configure("Treeview.Heading", background=C_HEAD_BG, foreground=C_LABEL, font=(f, 9, "bold"), padding=px((9, 9)),
                         relief="flat", borderwidth=0, lightcolor=C_HEAD_BG, darkcolor=C_BORDER)
         style.map("Treeview.Heading", background=[("active", "#ECEFF3")])
         style.map("Treeview", background=[("selected", "#DCE5F5")], foreground=[("selected", C_NAVY)])
-        style.configure("Vertical.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=12,
+        style.configure("Vertical.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=px(12),
                         lightcolor="#D9DDE3", darkcolor="#D9DDE3")
-        style.configure("Horizontal.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=12,
+        style.configure("Horizontal.TScrollbar", background="#D9DDE3", troughcolor=C_CARD, borderwidth=0, arrowsize=px(12),
                         lightcolor="#D9DDE3", darkcolor="#D9DDE3")
         style.configure("TNotebook", background=C_BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
-        style.configure("TNotebook.Tab", background=C_BG, foreground=C_LABEL, padding=(18, 10), font=(f, 11), borderwidth=0)
+        style.configure("TNotebook.Tab", background=C_BG, foreground=C_LABEL, padding=px((18, 10)), font=(f, 11), borderwidth=0)
         style.map("TNotebook.Tab", background=[("selected", C_BG), ("active", "#E8EBEF")], foreground=[("selected", C_NAVY)])
         style.configure("Hidden.TNotebook", background=C_BG, borderwidth=0, tabmargins=0, padding=0,
                         bordercolor=C_BG, lightcolor=C_BG, darkcolor=C_BG)
@@ -2443,60 +2445,60 @@ class App(tk.Tk):
         self.configure(menu=menubar)
         self.bind_all("<F1>", lambda _event: self._open_user_manual())
         # Bandeau bleu nuit : repère LR, nom, sources de données, heure en jaune.
-        header = tk.Frame(self, bg=C_NAVY, height=76)
+        header = tk.Frame(self, bg=C_NAVY, height=px(76))
         header.pack(fill="x")
         header.pack_propagate(False)
         mark = tk.Canvas(header, width=42, height=42, bg=C_NAVY, highlightthickness=0)
         round_rect(mark, 0, 0, 42, 42, 6, fill=C_SIGNAL, outline="")
         mark.create_text(21, 22, text="LR", fill=C_NAVY, font=(UI_FONT_SEMI, 14, "bold"))
-        mark.pack(side="left", padx=(28, 16))
+        mark.pack(side="left", padx=px((28, 16)))
         title_block = tk.Frame(header, bg=C_NAVY)
-        title_block.pack(side="left", padx=(0, 18))
+        title_block.pack(side="left", padx=px((0, 18)))
         ttk.Label(title_block, text="LOGI REIMS", style="Title.TLabel").pack(anchor="w")
         ttk.Label(title_block, text="Gare de Reims · départs, convergences, occupation des voies",
                   style="Subtitle.TLabel").pack(anchor="w")
 
         # Heure + sources de données, à droite du bandeau.
         clock_block = tk.Frame(header, bg=C_NAVY)
-        clock_block.pack(side="right", padx=(0, 28))
-        tk.Frame(header, bg=C_NAVY_2, width=1, height=44).pack(side="right", padx=(0, 22))
+        clock_block.pack(side="right", padx=px((0, 28)))
+        tk.Frame(header, bg=C_NAVY_2, width=px(1), height=px(44)).pack(side="right", padx=px((0, 22)))
         tk.Label(clock_block, textvariable=self.clock_var, bg=C_NAVY, fg=C_SIGNAL, font=(UI_FONT_SEMI, 26),
                  borderwidth=0, pady=0).pack(anchor="e")
         tk.Label(clock_block, textvariable=self.date_var, bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9)).pack(anchor="e")
         pills = tk.Frame(header, bg=C_NAVY)
-        pills.pack(side="right", padx=(0, 4))
+        pills.pack(side="right", padx=px((0, 4)))
         self.pill_sncf = self._status_pill(pills, "SNCF Live")
         self.pill_tchoo = self._status_pill(pills, f"{SRC_NAME}", separator=True)
         self.pill_excel = self._status_pill(pills, "Programme", separator=True)
 
-        content = ttk.Frame(self, style="Main.TFrame", padding=(24, 16, 24, 10))
+        content = ttk.Frame(self, style="Main.TFrame", padding=px((24, 16, 24, 10)))
         content.pack(fill="both", expand=True)
 
         # Carte des commandes.
-        controls = ttk.Frame(content, style="Card.TFrame", padding=(11, 10))
-        controls.pack(fill="x", pady=(0, 10))
+        controls = ttk.Frame(content, style="Card.TFrame", padding=px((11, 10)))
+        controls.pack(fill="x", pady=px((0, 10)))
         ttk.Button(controls, text="Ouvrir le programme Excel", style="Primary.TButton", command=self.open_file).pack(side="left")
-        ttk.Label(controls, text="Écart maximal arrivée / départ", style="Field.TLabel").pack(side="left", padx=(20, 8))
+        ttk.Label(controls, text="Écart maximal arrivée / départ", style="Field.TLabel").pack(side="left", padx=px((20, 8)))
         ttk.Spinbox(controls, from_=0, to=60, width=4, textvariable=self.max_gap, command=self.reanalyze).pack(side="left")
-        ttk.Label(controls, text="min", style="Field.TLabel").pack(side="left", padx=(6, 14))
+        ttk.Label(controls, text="min", style="Field.TLabel").pack(side="left", padx=px((6, 14)))
         ttk.Button(controls, text="Actualiser", style="Secondary.TButton", command=self.reanalyze).pack(side="left")
         ttk.Button(controls, text=f"Carte {SRC_NAME}", style="Map.TButton", command=self._open_tchoo_map).pack(side="right")
-        tk.Frame(controls, bg=C_BORDER, width=1, height=28).pack(side="left", padx=(16, 0))
+        tk.Frame(controls, bg=C_BORDER, width=px(1), height=px(28)).pack(side="left", padx=px((16, 0)))
         self.file_label = ttk.Label(controls, text="Aucun programme sélectionné", style="Field.TLabel")
-        self.file_label.pack(side="left", padx=(12, 4), fill="x", expand=True)
+        self.file_label.pack(side="left", padx=px((12, 4)), fill="x", expand=True)
 
         # Onglets soulignés : barre dessinée au-dessus d'un Notebook sans onglets visibles.
         tab_bar = tk.Frame(content, bg=C_BG)
         tab_bar.pack(fill="x")
-        tk.Frame(content, bg="#DCE0E6", height=1).pack(fill="x")
+        tk.Frame(content, bg="#DCE0E6", height=px(1)).pack(fill="x")
         notebook = ttk.Notebook(content, style="Hidden.TNotebook")
         notebook.pack(fill="both", expand=True)
         self.notebook = notebook
-        convergence_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
-        departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
-        compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
-        tracks_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
-        devoiement_tab = ttk.Frame(notebook, style="Main.TFrame", padding=(0, 12, 0, 0))
+        convergence_tab = ttk.Frame(notebook, style="Main.TFrame", padding=px((0, 12, 0, 0)))
+        departure_tab = ttk.Frame(notebook, style="Main.TFrame", padding=px((0, 12, 0, 0)))
+        compare_tab = ttk.Frame(notebook, style="Main.TFrame", padding=px((0, 12, 0, 0)))
+        tracks_tab = ttk.Frame(notebook, style="Main.TFrame", padding=px((0, 12, 0, 0)))
+        devoiement_tab = ttk.Frame(notebook, style="Main.TFrame", padding=px((0, 12, 0, 0)))
         self.tab_buttons = []
         for frame, text in ((departure_tab, "Départs en direct"), (convergence_tab, "Convergences"),
                             (tracks_tab, "Occupation des voies"), (devoiement_tab, "Dévoiement"),
@@ -2517,15 +2519,15 @@ class App(tk.Tk):
     # -- Bandeau : voyants et horloge ---------------------------------------
     def _status_pill(self, parent, label, separator=False):
         if separator:
-            tk.Frame(parent, bg=C_NAVY_2, width=1, height=22).pack(side="left")
-        pill = tk.Frame(parent, bg=C_NAVY, padx=16)
+            tk.Frame(parent, bg=C_NAVY_2, width=px(1), height=px(22)).pack(side="left")
+        pill = tk.Frame(parent, bg=C_NAVY, padx=px(16))
         pill.pack(side="left")
         dot = tk.Canvas(pill, width=9, height=9, bg=C_NAVY, highlightthickness=0)
         dot.create_oval(0, 0, 8, 8, fill=C_SOURCE["idle"], outline="", tags=("dot",))
-        dot.pack(side="left", pady=(2, 0))
-        tk.Label(pill, text=label, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT, 10, "bold")).pack(side="left", padx=(7, 0))
+        dot.pack(side="left", pady=px((2, 0)))
+        tk.Label(pill, text=label, bg=C_NAVY, fg="#FFFFFF", font=(UI_FONT, 10, "bold")).pack(side="left", padx=px((7, 0)))
         detail = tk.Label(pill, text="", bg=C_NAVY, fg=C_NAVY_TEXT, font=(UI_FONT, 9))
-        detail.pack(side="left", padx=(7, 0))
+        detail.pack(side="left", padx=px((7, 0)))
         return dot, detail
 
     def _set_pill(self, pill, state, detail=""):
@@ -2536,10 +2538,10 @@ class App(tk.Tk):
     def _tab_button(self, bar, text, index):
         """Onglet de la barre soulignée (texte + trait de 3 px quand il est choisi)."""
         cell = tk.Frame(bar, bg=C_BG, cursor="hand2")
-        cell.pack(side="left", padx=(0, 2))
-        label = tk.Label(cell, text=text, bg=C_BG, fg=C_LABEL, font=(UI_FONT, 11), padx=18, pady=11, cursor="hand2")
+        cell.pack(side="left", padx=px((0, 2)))
+        label = tk.Label(cell, text=text, bg=C_BG, fg=C_LABEL, font=(UI_FONT, 11), padx=px(18), pady=px(11), cursor="hand2")
         label.pack()
-        line = tk.Frame(cell, bg=C_BG, height=3)
+        line = tk.Frame(cell, bg=C_BG, height=px(3))
         line.pack(fill="x")
         for widget in (cell, label):
             widget.bind("<Button-1>", lambda _e, i=index: self.select_tab(i))
@@ -2586,17 +2588,17 @@ class App(tk.Tk):
     def _build_convergence_tab(self, content):
 
         stats = ttk.Frame(content, style="Card.TFrame")
-        stats.pack(fill="x", pady=(0, 12))
+        stats.pack(fill="x", pady=px((0, 12)))
         for column in range(3):
             stats.columnconfigure(column, weight=1, uniform="stats")
         self._stat_card(stats, 0, "Paires à examiner", self.stat_conflicts, C_WARN)
         self._stat_card(stats, 1, "Arrivées prises en compte", self.stat_arrivals, C_TEXT)
         self._stat_card(stats, 2, "Départs pris en compte", self.stat_departures, C_TEXT)
 
-        results_card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        results_card = ttk.Frame(content, style="Card.TFrame", padding=px((14, 12, 14, 10)))
         results_card.pack(fill="both", expand=True)
         results_head = ttk.Frame(results_card, style="Plain.TFrame")
-        results_head.pack(fill="x", pady=(0, 9))
+        results_head.pack(fill="x", pady=px((0, 9)))
         ttk.Label(results_head, text="Résultats de l’analyse", style="Section.TLabel").pack(side="left")
         ttk.Label(results_head, text="Croix de la matrice + zones opposées + horaires rapprochés", style="Muted.TLabel").pack(side="right")
 
@@ -2613,7 +2615,7 @@ class App(tk.Tk):
         widths = {"heure": 112, "train_arrivee": 115, "zone_arrivee": 105, "voie_arrivee": 52, "retard_arrivee": 70, "train_depart": 115, "zone_depart": 112, "voie_depart": 52, "retard_depart": 70, "ecart": 100, "ecart_estime": 105, "matrice": 200}
         for col in columns:
             self.results.heading(col, text=headings[col].upper())
-            self.results.column(col, width=widths[col], anchor="center", stretch=(col in ("train_arrivee", "train_depart", "matrice")))
+            self.results.column(col, width=px(widths[col]), anchor="center", stretch=(col in ("train_arrivee", "train_depart", "matrice")))
         self.results.tag_configure("conflict", background=C_WARN_ROW, foreground=C_WARN_ROW_TEXT)
         self.results.tag_configure("alternate", background="#FFFFFF", foreground=C_TEXT)
         self.results.tag_configure("retard", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
@@ -2624,7 +2626,7 @@ class App(tk.Tk):
         self.empty_label = ttk.Label(table_wrap, text="Charge un programme Excel pour afficher les résultats.", style="Muted.TLabel", anchor="center")
         self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
 
-        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer = ttk.Frame(content, style="Main.TFrame", padding=px((2, 10, 2, 0)))
         footer.pack(fill="x", side="bottom", before=results_card)  # toujours visible, même fenêtre réduite
         ttk.Label(footer, textvariable=self.status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
         ttk.Label(footer, text="Alerte T−5 min sur horaires planifiés · « Écart estimé » tient compte des retards connus", style="BgMuted.TLabel").pack(side="right")
@@ -2636,20 +2638,20 @@ class App(tk.Tk):
 
     def _build_tracks_tab(self, content):
         bar = tk.Frame(content, bg=C_BG)
-        bar.pack(fill="x", pady=(0, 10))
+        bar.pack(fill="x", pady=px((0, 10)))
         ttk.Label(bar, text="Occupation théorique des voies", style="BgSection.TLabel").pack(side="left")
-        ttk.Label(bar, text="  de l’arrivée au départ, d’après le programme Excel", style="BgMuted.TLabel").pack(side="left", pady=(3, 0))
+        ttk.Label(bar, text="  de l’arrivée au départ, d’après le programme Excel", style="BgMuted.TLabel").pack(side="left", pady=px((3, 0)))
         ttk.Button(bar, text="Maintenant", style="Secondary.TButton", command=self._scroll_tracks_to_now).pack(side="right")
-        ttk.Button(bar, text="＋", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(1)).pack(side="right", padx=(0, 10))
+        ttk.Button(bar, text="＋", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(1)).pack(side="right", padx=px((0, 10)))
         ttk.Button(bar, text="－", width=3, style="Secondary.TButton", command=lambda: self._zoom_tracks(-1)).pack(side="right")
-        ttk.Label(bar, text="Zoom", style="BgMuted.TLabel").pack(side="right", padx=(0, 6))
-        self.track_conflicts = tk.Label(bar, text="", bg=C_DANGER_ROW, fg=C_DANGER_TEXT, font=(UI_FONT, 10, "bold"), padx=10, pady=2)
+        ttk.Label(bar, text="Zoom", style="BgMuted.TLabel").pack(side="right", padx=px((0, 6)))
+        self.track_conflicts = tk.Label(bar, text="", bg=C_DANGER_ROW, fg=C_DANGER_TEXT, font=(UI_FONT, 10, "bold"), padx=px(10), pady=px(2))
         self.track_count = ttk.Label(bar, text="", style="BgField.TLabel")
-        self.track_count.pack(side="right", padx=(0, 16))
+        self.track_count.pack(side="right", padx=px((0, 16)))
 
-        card = tk.Frame(content, bg=C_CARD, highlightthickness=1, highlightbackground=C_BORDER)
+        card = tk.Frame(content, bg=C_CARD, highlightthickness=px(1), highlightbackground=C_BORDER)
         card.pack(fill="both", expand=True)
-        legend = tk.Frame(card, bg=C_CARD, padx=16, pady=9)
+        legend = tk.Frame(card, bg=C_CARD, padx=px(16), pady=px(9))
         legend.pack(fill="x")
         for kind, text in (("sejour", "Séjour à quai"), ("passe", "Déjà passé"), ("estime", "Durée estimée (10 min)"),
                            ("conflit", "Chevauchement"), ("annule", "Annulé (barré)"),
@@ -2662,33 +2664,33 @@ class App(tk.Tk):
             else:
                 round_rect(swatch, 1, 1, 21, 13, 3, fill=fill, outline=outline or "", width=1.5,
                            dash="-" if kind == "estime" else None)
-            swatch.pack(side="left", padx=(0, 6))
-            tk.Label(legend, text=text, bg=C_CARD, fg="#374151", font=(UI_FONT, 9)).pack(side="left", padx=(0, 18))
+            swatch.pack(side="left", padx=px((0, 6)))
+            tk.Label(legend, text=text, bg=C_CARD, fg="#374151", font=(UI_FONT, 9)).pack(side="left", padx=px((0, 18)))
         tk.Label(legend, text="⇄ voie modifiée à la main", bg=C_CARD, fg=C_ACCENT_DARK, font=(UI_FONT, 9, "bold")).pack(side="left")
-        tk.Frame(card, bg=C_SOFT_LINE, height=1).pack(fill="x")
+        tk.Frame(card, bg=C_SOFT_LINE, height=px(1)).pack(fill="x")
 
         # Bande « train sélectionné » : panneau de la voie + texte d'information.
-        strip = tk.Frame(card, bg="#FAFBFC", padx=18, pady=10)
+        strip = tk.Frame(card, bg="#FAFBFC", padx=px(18), pady=px(10))
         strip.pack(side="bottom", fill="x")
-        tk.Frame(card, bg=C_BORDER, height=1).pack(side="bottom", fill="x")
+        tk.Frame(card, bg=C_BORDER, height=px(1)).pack(side="bottom", fill="x")
         self.track_sign = tk.Canvas(strip, width=34, height=34, bg="#FAFBFC", highlightthickness=0)
-        self.track_sign.pack(side="left", padx=(0, 14))
+        self.track_sign.pack(side="left", padx=px((0, 14)))
         self.track_info = tk.StringVar(value="Chargez un programme Excel pour afficher l’occupation des voies.")
         # L'aide est placée d'abord (elle garde sa place) ; un détail long passe à la ligne.
         tk.Label(strip, text="Clic : détail · clic droit ou double-clic : changer de voie ou annuler · Ctrl + molette : zoom",
-                 bg="#FAFBFC", fg=C_MUTED, font=(UI_FONT, 9), wraplength=300, justify="right").pack(side="right", padx=(16, 0))
+                 bg="#FAFBFC", fg=C_MUTED, font=(UI_FONT, 9), wraplength=px(300), justify="right").pack(side="right", padx=px((16, 0)))
         info = tk.Label(strip, textvariable=self.track_info, bg="#FAFBFC", fg=C_TEXT, font=(UI_FONT_SEMI, 11),
                         anchor="w", justify="left")
         info.pack(side="left", fill="x", expand=True)
-        info.bind("<Configure>", lambda event: info.configure(wraplength=max(200, event.width - 4)))
+        info.bind("<Configure>", lambda event: info.configure(wraplength=max(px(200), event.width - px(4))))
         scroll = ttk.Scrollbar(card, orient="horizontal")
-        scroll.pack(side="bottom", fill="x", padx=(78, 6), pady=(2, 2))
+        scroll.pack(side="bottom", fill="x", padx=px((78, 6)), pady=px((2, 2)))
         area = tk.Frame(card, bg=C_CARD)
         area.pack(fill="both", expand=True)
         height = self.TRACK_AXIS_H + self.TRACK_ROW_H * len(track_rows(self.occupations)) + 2
         self.track_labels = tk.Canvas(area, width=72, height=height, bg=C_CARD, highlightthickness=0)
         self.track_labels.pack(side="left", fill="y")
-        tk.Frame(area, bg=C_BORDER, width=1).pack(side="left", fill="y")
+        tk.Frame(area, bg=C_BORDER, width=px(1)).pack(side="left", fill="y")
         self.track_canvas = tk.Canvas(area, height=height, bg=C_CARD, highlightthickness=0)
         self.track_canvas.pack(side="top", fill="both", expand=True)
         # Barre verticale, montrée seulement si la fenêtre est trop basse pour
@@ -2886,7 +2888,7 @@ class App(tk.Tk):
         self.track_count.configure(text=f"{len(self.occupations)} trains")
         if overlaps:
             self.track_conflicts.configure(text=f"{overlaps} chevauchement" + ("s" if overlaps > 1 else ""))
-            self.track_conflicts.pack(side="right", padx=(0, 10), before=self.track_count)
+            self.track_conflicts.pack(side="right", padx=px((0, 10)), before=self.track_count)
         else:
             self.track_conflicts.pack_forget()
         if self._track_selected is None:
@@ -3020,7 +3022,7 @@ class App(tk.Tk):
         """Titre de bloc en petites capitales (charte 1.4.0), note grise à côté."""
         tk.Label(parent, text=title.upper(), bg=C_CARD, fg=C_NAVY, font=(UI_FONT_SEMI, 10)).pack(side="left")
         if note:
-            tk.Label(parent, text=note, bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(side="left", padx=(6, 0))
+            tk.Label(parent, text=note, bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(side="left", padx=px((6, 0)))
 
     def _auto_vscroll(self, wrap, tree):
         """Barre verticale d'une liste, montrée seulement quand toutes ses lignes
@@ -3042,27 +3044,27 @@ class App(tk.Tk):
         self.devoiement_status = tk.StringVar(value="")
         self.devoiement_problem_items, self.devoiement_unit_items = {}, {}
 
-        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer = ttk.Frame(content, style="Main.TFrame", padding=px((2, 10, 2, 0)))
         footer.pack(fill="x", side="bottom")  # placé d'abord : toujours visible, même fenêtre réduite
         ttk.Label(footer, textvariable=self.devoiement_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
         ttk.Label(footer, text=f"Heures réelles : retards SNCF Live, {SRC_NAME} et saisis · rien n’est changé sans « Appliquer »",
                   style="BgMuted.TLabel").pack(side="right")
 
         # 1. Voies occupées par deux trains, retards compris.
-        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
-        card.pack(fill="x", pady=(0, 12))
+        card = ttk.Frame(content, style="Card.TFrame", padding=px((14, 12, 14, 10)))
+        card.pack(fill="x", pady=px((0, 12)))
         head = ttk.Frame(card, style="Plain.TFrame")
-        head.pack(fill="x", pady=(0, 9))
+        head.pack(fill="x", pady=px((0, 9)))
         self._caps_title(head, "Problèmes à venir", "(retards compris)")
         ttk.Button(head, text="Proposer", style="Primary.TButton", command=self._propose_devoiement).pack(side="right")
         self.devoiement_count = tk.Label(head, text="", bg=C_CARD, fg=C_MUTED, font=(UI_FONT_SEMI, 10))
-        self.devoiement_count.pack(side="right", padx=(0, 14))
+        self.devoiement_count.pack(side="right", padx=px((0, 14)))
         wrap = ttk.Frame(card, style="Plain.TFrame")
         wrap.pack(fill="x")
         tree = ttk.Treeview(wrap, columns=("heure", "voie", "probleme"), show="headings", selectmode="browse", height=4)
         for col, label, width in (("heure", "Heure", 80), ("voie", "Voie", 60), ("probleme", "Problème", 760)):
             tree.heading(col, text=label.upper())
-            tree.column(col, width=width, anchor="w" if col == "probleme" else "center", stretch=col == "probleme")
+            tree.column(col, width=px(width), anchor="w" if col == "probleme" else "center", stretch=col == "probleme")
         tree.tag_configure("probleme", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
         tree.tag_configure("vide", background="#FFFFFF", foreground=C_MUTED)
         tree.pack(side="left", fill="both", expand=True)
@@ -3071,10 +3073,10 @@ class App(tk.Tk):
         self.devoiement_problems_tree = tree
 
         # 2. Proposition (Proposer), appliquée seulement par « Appliquer ».
-        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 12))
-        card.pack(fill="x", pady=(0, 12))
+        card = ttk.Frame(content, style="Card.TFrame", padding=px((14, 12, 14, 12)))
+        card.pack(fill="x", pady=px((0, 12)))
         head = ttk.Frame(card, style="Plain.TFrame")
-        head.pack(fill="x", pady=(0, 6))
+        head.pack(fill="x", pady=px((0, 6)))
         self._caps_title(head, "Proposition", "(le moins de changements de voie, sans créer de convergence)")
         self.devoiement_apply = ttk.Button(head, text="Appliquer", style="Primary.TButton", state="disabled",
                                            command=self._apply_devoiement_proposal)
@@ -3084,13 +3086,13 @@ class App(tk.Tk):
         self.devoiement_text.pack(fill="x")
         self.devoiement_lines = tk.Label(card, text="", bg=C_CARD, fg=C_TEXT, font=(UI_FONT, 10), anchor="w", justify="left")
         for label in (self.devoiement_text, self.devoiement_lines):
-            label.bind("<Configure>", lambda e, w=label: w.configure(wraplength=max(200, e.width - 4)))
+            label.bind("<Configure>", lambda e, w=label: w.configure(wraplength=max(px(200), e.width - px(4))))
 
         # 3. Trains à venir : clic → fiche du train (essai d'une voie ou d'un retard).
-        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card = ttk.Frame(content, style="Card.TFrame", padding=px((14, 12, 14, 10)))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
-        head.pack(fill="x", pady=(0, 9))
+        head.pack(fill="x", pady=px((0, 9)))
         self._caps_title(head, "Trains à venir")
         ttk.Label(head, text="Clic sur un train ou un problème : essayer une autre voie ou un retard", style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
@@ -3100,7 +3102,7 @@ class App(tk.Tk):
         tree = ttk.Treeview(wrap, columns=[c[0] for c in cols], show="headings", selectmode="browse")
         for col, label, width in cols:
             tree.heading(col, text=label.upper())
-            tree.column(col, width=width, anchor="w" if col == "trajet" else "center", stretch=col in ("train", "trajet"))
+            tree.column(col, width=px(width), anchor="w" if col == "trajet" else "center", stretch=col in ("train", "trajet"))
         tree.tag_configure("probleme", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
         tree.tag_configure("quai", background="#FFFFFF", foreground=C_MUTED)
         tree.tag_configure("normal", background="#FFFFFF", foreground=C_TEXT)
@@ -3236,7 +3238,7 @@ class App(tk.Tk):
             details += [f"• Reste : {problem_text(p)}" for g in proposal["groups"] for p in g["remaining"]]
         self.devoiement_lines.configure(text="\n".join(details))
         if details:
-            self.devoiement_lines.pack(fill="x", pady=(6, 0))
+            self.devoiement_lines.pack(fill="x", pady=px((6, 0)))
         else:
             self.devoiement_lines.pack_forget()
         self.devoiement_apply.configure(state="normal" if proposal["changes"] else "disabled")
@@ -3311,20 +3313,20 @@ class App(tk.Tk):
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        body = tk.Frame(dlg, bg=C_CARD, padx=20, pady=16)
+        body = tk.Frame(dlg, bg=C_CARD, padx=px(20), pady=px(16))
         body.pack(fill="both", expand=True)
         tk.Label(body, text=f"Train {unit['train']} · voie {current} (programme : {planned})", bg=C_CARD, fg=C_NAVY,
                  font=(UI_FONT_SEMI, 13)).pack(anchor="w")
         route = self._unit_route(unit)
         tk.Label(body, text=f"{clock_text(unit['real_start'])} – {clock_text(unit['real_end'])} (heures réelles)"
-                 + (f" · {route}" if route else ""), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(anchor="w", pady=(2, 12))
+                 + (f" · {route}" if route else ""), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9)).pack(anchor="w", pady=px((2, 12)))
 
         row = tk.Frame(body, bg=C_CARD)
-        row.pack(fill="x", pady=(0, 12))
+        row.pack(fill="x", pady=px((0, 12)))
         tk.Label(row, text="Retard (minutes)", bg=C_CARD, fg=C_LABEL, font=(UI_FONT, 10)).pack(side="left")
         delay_var = tk.StringVar(value=str(typed))
         entry = ttk.Entry(row, textvariable=delay_var, width=6, justify="center")
-        entry.pack(side="left", padx=(10, 10))
+        entry.pack(side="left", padx=px((10, 10)))
         retained = tk.Label(row, text="", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 9))
         retained.pack(side="left")
         if key is None:
@@ -3332,23 +3334,23 @@ class App(tk.Tk):
 
         tk.Label(body, text="VOIE", bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8, "bold")).pack(anchor="w")
         buttons = tk.Frame(body, bg=C_CARD)
-        buttons.pack(fill="x", pady=(4, 6))
+        buttons.pack(fill="x", pady=px((4, 6)))
         track_buttons = {}
         for track in CHOOSABLE_TRACKS:
             b = ttk.Button(buttons, text=track, width=3, command=lambda t=track: choose(t))
-            b.pack(side="left", padx=(0, 4))
+            b.pack(side="left", padx=px((0, 4)))
             track_buttons[track] = b
         program = ttk.Button(buttons, text=f"Programme (voie {planned})", style="CardGhost.TButton",
                              command=lambda: choose(planned))
-        program.pack(side="left", padx=(8, 0))
+        program.pack(side="left", padx=px((8, 0)))
         if unit["frozen"]:
             for b in (*track_buttons.values(), program):
                 b.configure(state="disabled")
             tk.Label(body, text="Train à quai : voie non modifiable", bg=C_CARD, fg=C_WARN_TEXT,
-                     font=(UI_FONT_SEMI, 10)).pack(anchor="w", pady=(0, 4))
+                     font=(UI_FONT_SEMI, 10)).pack(anchor="w", pady=px((0, 4)))
         effect = tk.Label(body, text="", bg=C_CARD, fg=C_TEXT, font=(UI_FONT_SEMI, 10), anchor="w", justify="left",
-                          wraplength=520)
-        effect.pack(fill="x", pady=(6, 0))
+                          wraplength=px(520))
+        effect.pack(fill="x", pady=px((6, 0)))
 
         def trial_delay():
             try:
@@ -3394,9 +3396,9 @@ class App(tk.Tk):
             self._apply_devoiement_changes(changes, delay)
 
         delay_var.trace_add("write", update)
-        actions = tk.Frame(dlg, bg=C_CARD, padx=20, pady=14)
+        actions = tk.Frame(dlg, bg=C_CARD, padx=px(20), pady=px(14))
         actions.pack(fill="x")
-        ttk.Button(actions, text="Fermer", style="Secondary.TButton", command=dlg.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(actions, text="Fermer", style="Secondary.TButton", command=dlg.destroy).pack(side="right", padx=px((8, 0)))
         ttk.Button(actions, text="Appliquer", style="Primary.TButton", command=apply).pack(side="right")
         update()
         return dlg
@@ -3404,25 +3406,24 @@ class App(tk.Tk):
     def _open_user_manual(self):
         dlg = tk.Toplevel(self)
         dlg.title("Mode d’emploi — Logi Reims")
-        dlg.geometry("780x660")
-        dlg.minsize(620, 480)
+        self._set_size(dlg, 780, 660, 620, 480)
         dlg.configure(bg=C_BG)
         dlg.transient(self)
 
-        header = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 16, 20, 10))
+        header = ttk.Frame(dlg, style="Main.TFrame", padding=px((20, 16, 20, 10)))
         header.pack(fill="x")
         ttk.Label(header, text="Mode d’emploi", style="BgSection.TLabel", font=(UI_FONT_SEMI, 17)).pack(anchor="w")
-        ttk.Label(header, text="Départs en direct, alertes, convergences, occupation des voies et dévoiement", style="BgMuted.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(header, text="Départs en direct, alertes, convergences, occupation des voies et dévoiement", style="BgMuted.TLabel").pack(anchor="w", pady=px((4, 0)))
 
-        frame = ttk.Frame(dlg, padding=(20, 0, 20, 12))
+        frame = ttk.Frame(dlg, padding=px((20, 0, 20, 12)))
         frame.pack(fill="both", expand=True)
-        manual = tk.Text(frame, wrap="word", font=(UI_FONT, 10), bg="white", fg=C_TEXT, relief="flat", padx=18, pady=14, spacing3=4)
+        manual = tk.Text(frame, wrap="word", font=(UI_FONT, 10), bg="white", fg=C_TEXT, relief="flat", padx=px(18), pady=px(14), spacing3=px(4))
         scroll = ttk.Scrollbar(frame, orient="vertical", command=manual.yview)
         manual.configure(yscrollcommand=scroll.set)
         manual.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
-        manual.tag_configure("title", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, spacing1=10, spacing3=4)
-        manual.tag_configure("body", font=(UI_FONT, 10), foreground=C_TEXT, lmargin1=4, lmargin2=4, spacing3=5)
+        manual.tag_configure("title", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, spacing1=px(10), spacing3=px(4))
+        manual.tag_configure("body", font=(UI_FONT, 10), foreground=C_TEXT, lmargin1=px(4), lmargin2=px(4), spacing3=px(5))
 
         sections = [
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
@@ -3444,7 +3445,7 @@ class App(tk.Tk):
             manual.insert("end", body + "\n\n", "body")
         manual.configure(state="disabled")
 
-        actions = ttk.Frame(dlg, style="Main.TFrame", padding=(20, 0, 20, 16))
+        actions = ttk.Frame(dlg, style="Main.TFrame", padding=px((20, 0, 20, 16)))
         actions.pack(fill="x")
         ttk.Button(actions, text="Fermer", style="Primary.TButton", command=dlg.destroy).pack(side="right")
 
@@ -3465,30 +3466,30 @@ class App(tk.Tk):
             messagebox.showerror("Ouverture impossible", f"Impossible d’ouvrir SNCF Live : {exc}")
 
     def _build_departures_tab(self, content):
-        bar = ttk.Frame(content, style="Main.TFrame", padding=(0, 0, 0, 2))
-        bar.pack(fill="x", pady=(0, 10))
+        bar = ttk.Frame(content, style="Main.TFrame", padding=px((0, 0, 0, 2)))
+        bar.pack(fill="x", pady=px((0, 10)))
         ttk.Label(bar, text="Destinations", style="BgField.TLabel").pack(side="left")
         zone = ttk.Combobox(bar, textvariable=self.departure_zone, values=("Toutes les zones", "Zone 1", "Zone 2"), state="readonly", width=19)
-        zone.pack(side="left", padx=(8, 18))
+        zone.pack(side="left", padx=px((8, 18)))
         zone.bind("<<ComboboxSelected>>", lambda _e: self._refresh_departures())
         ttk.Button(bar, text="↻  Actualiser maintenant", style="Ghost.TButton", command=self._refresh_departures).pack(side="left")
-        ttk.Button(bar, text="🔐  Se connecter à SNCF Live", style="Ghost.TButton", command=self._open_sncf_live_sso).pack(side="left", padx=8)
-        ttk.Button(bar, text="ℹ  Source SNCF Live", style="Ghost.TButton", command=lambda: messagebox.showinfo("SNCF Live", "Source : live.sncf.fr · Gare de Reims (02905)\nSynchronisation automatique toutes les 30 secondes.\n\nLa connexion SSO dans Chrome ne donne pas automatiquement accès à l’API interne depuis Logi Reims.")).pack(side="left", padx=8)
-        ttk.Button(bar, text="⚙  Destinations & colonnes", style="Ghost.TButton", command=self._open_data_settings).pack(side="left", padx=8)
-        ttk.Button(bar, text="🧪  Tester l’alerte", style="Ghost.TButton", command=self._test_departure_alert).pack(side="left", padx=8)
+        ttk.Button(bar, text="🔐  Se connecter à SNCF Live", style="Ghost.TButton", command=self._open_sncf_live_sso).pack(side="left", padx=px(8))
+        ttk.Button(bar, text="ℹ  Source SNCF Live", style="Ghost.TButton", command=lambda: messagebox.showinfo("SNCF Live", "Source : live.sncf.fr · Gare de Reims (02905)\nSynchronisation automatique toutes les 30 secondes.\n\nLa connexion SSO dans Chrome ne donne pas automatiquement accès à l’API interne depuis Logi Reims.")).pack(side="left", padx=px(8))
+        ttk.Button(bar, text="⚙  Destinations & colonnes", style="Ghost.TButton", command=self._open_data_settings).pack(side="left", padx=px(8))
+        ttk.Button(bar, text="🧪  Tester l’alerte", style="Ghost.TButton", command=self._test_departure_alert).pack(side="left", padx=px(8))
         self._status_line(bar, self.api_status)
         stats = ttk.Frame(content, style="Card.TFrame")
-        stats.pack(fill="x", pady=(0, 12))
+        stats.pack(fill="x", pady=px((0, 12)))
         for column in range(4):
             stats.columnconfigure(column, weight=1, uniform="dep_stats")
         self._stat_card(stats, 0, "Départs à surveiller", self.departure_count, C_TEXT, last=3)
         self._stat_card(stats, 1, "Trains en retard", self.stat_delayed, C_DANGER, last=3)
         self._stat_card(stats, 2, "Retard maximal", self.stat_max_delay, C_WARN, last=3)
         self._stat_card(stats, 3, f"Écarts avec {SRC_NAME}", self.stat_gaps, C_TEXT, last=3)
-        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card = ttk.Frame(content, style="Card.TFrame", padding=px((14, 12, 14, 10)))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
-        head.pack(fill="x", pady=(0, 9))
+        head.pack(fill="x", pady=px((0, 9)))
         ttk.Label(head, text="Prochains départs", style="Section.TLabel").pack(side="left")
         ttk.Label(head, text=f"Retards SNCF Live / {SRC_NAME} appliqués automatiquement · double-clic ou clic droit pour un retard manuel, la voie ou une annulation", style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
@@ -3497,7 +3498,7 @@ class App(tk.Tk):
         self.departure_tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse")
         for col, label, width in (("heure", "Départ estimé", 115), ("prevu", "Prévu", 80), ("retard", "Retard", 90), ("train", "Train", 95), ("voie", "Voie", 70), ("destination", "Terminus", 220), ("statut", "État", 150), ("source", "Origine du retard", 260)):
             self.departure_tree.heading(col, text=label.upper())
-            self.departure_tree.column(col, width=width, anchor="w" if col in ("destination", "source") else "center", stretch=col in ("destination", "statut", "source"))
+            self.departure_tree.column(col, width=px(width), anchor="w" if col in ("destination", "source") else "center", stretch=col in ("destination", "statut", "source"))
         self.departure_tree.tag_configure("URGENT", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
         self.departure_tree.tag_configure("APPROCHE", background=C_WARN_ROW, foreground=C_WARN_ROW_TEXT)
         self.departure_tree.tag_configure("RETARD", background="#FFFFFF", foreground=C_WARN_ROW_TEXT)
@@ -3515,7 +3516,7 @@ class App(tk.Tk):
         menu.add_command(label="🚫 Annuler / rétablir le train", command=self._toggle_cancelled)
         self.departure_menu = menu
         menu.add_command(label=f"🗺 Voir la gare sur {SRC_NAME}", command=self._open_tchoo_map)
-        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer = ttk.Frame(content, style="Main.TFrame", padding=px((2, 10, 2, 0)))
         footer.pack(fill="x", side="bottom", before=card)  # toujours visible, même fenêtre réduite
         ttk.Label(footer, textvariable=self.departure_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
         ttk.Label(footer, text=f"SNCF Live ~30 s · {SRC_NAME} ~60 s · selon disponibilité du réseau", style="BgMuted.TLabel").pack(side="right")
@@ -3523,25 +3524,25 @@ class App(tk.Tk):
     def _status_line(self, bar, variable):
         """Ligne d'état sous les boutons d'une barre : message complet, renvoyé à la ligne si besoin."""
         label = ttk.Label(bar, textvariable=variable, style="BgMuted.TLabel", anchor="w", justify="left")
-        label.pack(side="bottom", fill="x", pady=(8, 0), before=bar.winfo_children()[0])
-        label.bind("<Configure>", lambda event: label.configure(wraplength=max(200, event.width - 4)))
+        label.pack(side="bottom", fill="x", pady=px((8, 0)), before=bar.winfo_children()[0])
+        label.bind("<Configure>", lambda event: label.configure(wraplength=max(px(200), event.width - px(4))))
         return label
 
     # -- Onglet « Comparaison Carto Tchoo » ---------------------------------
     def _build_compare_tab(self, content):
-        bar = ttk.Frame(content, style="Main.TFrame", padding=(0, 0, 0, 2))
-        bar.pack(fill="x", pady=(0, 10))
+        bar = ttk.Frame(content, style="Main.TFrame", padding=px((0, 0, 0, 2)))
+        bar.pack(fill="x", pady=px((0, 10)))
         ttk.Label(bar, text="Afficher", style="BgField.TLabel").pack(side="left")
         flt = ttk.Combobox(bar, textvariable=self.compare_filter, values=("Tous les trains", "Écarts et retards uniquement", "Départs", "Arrivées"), state="readonly", width=28)
-        flt.pack(side="left", padx=(8, 18))
+        flt.pack(side="left", padx=px((8, 18)))
         flt.bind("<<ComboboxSelected>>", lambda _e: self._render_comparison())
         ttk.Button(bar, text=f"↻  Actualiser {SRC_NAME}", style="Ghost.TButton", command=self._request_tchoo).pack(side="left")
-        ttk.Button(bar, text="🗺  Ouvrir la carte", style="Ghost.TButton", command=self._open_tchoo_map).pack(side="left", padx=8)
-        ttk.Checkbutton(bar, text="Appliquer les retards automatiquement", variable=self.tchoo_enabled, command=self._toggle_tchoo, style="Bg.TCheckbutton").pack(side="left", padx=8)
+        ttk.Button(bar, text="🗺  Ouvrir la carte", style="Ghost.TButton", command=self._open_tchoo_map).pack(side="left", padx=px(8))
+        ttk.Checkbutton(bar, text="Appliquer les retards automatiquement", variable=self.tchoo_enabled, command=self._toggle_tchoo, style="Bg.TCheckbutton").pack(side="left", padx=px(8))
         self._status_line(bar, self.tchoo_status)
 
         stats = ttk.Frame(content, style="Card.TFrame")
-        stats.pack(fill="x", pady=(0, 12))
+        stats.pack(fill="x", pady=px((0, 12)))
         for column in range(4):
             stats.columnconfigure(column, weight=1, uniform="cmp_stats")
         self._stat_card(stats, 0, "Trains concordants", self.stat_cmp_ok, C_OK, last=3)
@@ -3549,10 +3550,10 @@ class App(tk.Tk):
         self._stat_card(stats, 2, "Alertes (voie / retard ≥ 5 min)", self.stat_cmp_alert, C_DANGER, last=3)
         self._stat_card(stats, 3, f"Trains en retard ({SRC_NAME})", self.stat_cmp_delay, C_TEXT, last=3)
 
-        card = ttk.Frame(content, style="Card.TFrame", padding=(14, 12, 14, 10))
+        card = ttk.Frame(content, style="Card.TFrame", padding=px((14, 12, 14, 10)))
         card.pack(fill="both", expand=True)
         head = ttk.Frame(card, style="Plain.TFrame")
-        head.pack(fill="x", pady=(0, 9))
+        head.pack(fill="x", pady=px((0, 9)))
         ttk.Label(head, text=f"Programme Excel ↔ {SRC_NAME}", style="Section.TLabel").pack(side="left")
         ttk.Label(head, text=f"Gauche : programme du jour · droite : données publiées sur {SRC_SITE} · double-clic : ouvrir la carte", style="Muted.TLabel").pack(side="right")
         wrap = ttk.Frame(card, style="Plain.TFrame")
@@ -3567,7 +3568,7 @@ class App(tk.Tk):
             ("retard", "Retard", 75), ("constat", "Constat", 330),
         ):
             self.compare_tree.heading(col, text=label.upper())
-            self.compare_tree.column(col, width=width, anchor="w" if col in ("p_lieu", "c_lieu", "constat") else "center", stretch=col in ("p_lieu", "c_lieu", "constat"))
+            self.compare_tree.column(col, width=px(width), anchor="w" if col in ("p_lieu", "c_lieu", "constat") else "center", stretch=col in ("p_lieu", "c_lieu", "constat"))
         self.compare_tree.tag_configure("ok", background="#FFFFFF", foreground=C_TEXT)
         self.compare_tree.tag_configure("warn", background=C_WARN_ROW, foreground=C_WARN_ROW_TEXT)
         self.compare_tree.tag_configure("alert", background=C_DANGER_ROW, foreground=C_DANGER_TEXT)
@@ -3579,7 +3580,7 @@ class App(tk.Tk):
         self.compare_tree.bind("<Double-1>", lambda _e: self._open_compare_selection())
         self.compare_empty = ttk.Label(wrap, text=f"En attente des données {SRC_NAME}…", style="Muted.TLabel", anchor="center")
         self.compare_empty.place(relx=0.5, rely=0.5, anchor="center")
-        footer = ttk.Frame(content, style="Main.TFrame", padding=(2, 10, 2, 0))
+        footer = ttk.Frame(content, style="Main.TFrame", padding=px((2, 10, 2, 0)))
         footer.pack(fill="x", side="bottom", before=card)  # toujours visible, même fenêtre réduite
         ttk.Label(footer, textvariable=self.compare_status, style="BgMuted.TLabel").pack(side="left", fill="x", expand=True)
         ttk.Label(footer, text=f"Source : {SRC_SITE} (données publiques, à titre indicatif)", style="BgMuted.TLabel").pack(side="right")
@@ -3601,23 +3602,23 @@ class App(tk.Tk):
     def _open_sncf_settings(self):
         dlg = tk.Toplevel(self)
         dlg.title("Connexion à l’API SNCF")
-        dlg.geometry("560x300")
+        self._set_size(dlg, 560, 300)
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Données temps réel SNCF", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=22, pady=(20, 8))
-        ttk.Label(dlg, text="La clé est chiffrée dans le profil Windows de cet utilisateur. Elle n’est pas intégrée au code source ni à l’EXE.", wraplength=500, justify="left").pack(anchor="w", padx=22, pady=(0, 14))
-        form = ttk.Frame(dlg, padding=(22, 4))
+        ttk.Label(dlg, text="Données temps réel SNCF", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=px(22), pady=px((20, 8)))
+        ttk.Label(dlg, text="La clé est chiffrée dans le profil Windows de cet utilisateur. Elle n’est pas intégrée au code source ni à l’EXE.", wraplength=px(500), justify="left").pack(anchor="w", padx=px(22), pady=px((0, 14)))
+        form = ttk.Frame(dlg, padding=px((22, 4)))
         form.pack(fill="x")
-        ttk.Label(form, text="Clé API SNCF").grid(row=0, column=0, sticky="w", pady=(0, 6))
+        ttk.Label(form, text="Clé API SNCF").grid(row=0, column=0, sticky="w", pady=px((0, 6)))
         token_var = tk.StringVar()
         token_entry = ttk.Entry(form, textvariable=token_var, show="•", width=56)
         token_entry.grid(row=1, column=0, sticky="ew")
         form.columnconfigure(0, weight=1)
         status = tk.StringVar(value="Clé enregistrée" if self.sncf_token else "Aucune clé enregistrée")
-        ttk.Label(dlg, textvariable=status, style="Muted.TLabel").pack(anchor="w", padx=22, pady=(10, 0))
+        ttk.Label(dlg, textvariable=status, style="Muted.TLabel").pack(anchor="w", padx=px(22), pady=px((10, 0)))
         forget = tk.BooleanVar(value=False)
-        ttk.Checkbutton(dlg, text="Supprimer la clé enregistrée", variable=forget).pack(anchor="w", padx=22, pady=(10, 0))
+        ttk.Checkbutton(dlg, text="Supprimer la clé enregistrée", variable=forget).pack(anchor="w", padx=px(22), pady=px((10, 0)))
         def test_connection():
             token = token_var.get().strip() or self.sncf_token
             if not token:
@@ -3628,7 +3629,7 @@ class App(tk.Tk):
                 _delays, _station, result, count = _live_delays(token, self.sncf_station_id)
                 self.after(0, lambda: status.set(f"{result} · {count} départ(s) marqués temps réel" if result == "Données SNCF actualisées" else result))
             threading.Thread(target=worker, daemon=True).start()
-        buttons = ttk.Frame(dlg, padding=(22, 16))
+        buttons = ttk.Frame(dlg, padding=px((22, 16)))
         buttons.pack(fill="x", side="bottom")
         ttk.Button(buttons, text="Tester la connexion", command=test_connection).pack(side="left")
         def save_token():
@@ -3652,7 +3653,7 @@ class App(tk.Tk):
             if self.file_path and self.sncf_token:
                 self._request_live_data()
         ttk.Button(buttons, text="Enregistrer", style="Primary.TButton", command=save_token).pack(side="right")
-        ttk.Button(buttons, text="Fermer", command=dlg.destroy).pack(side="right", padx=8)
+        ttk.Button(buttons, text="Fermer", command=dlg.destroy).pack(side="right", padx=px(8))
 
     def _save_departure_settings(self):
         try:
@@ -3664,16 +3665,15 @@ class App(tk.Tk):
     def _open_data_settings(self):
         dlg = tk.Toplevel(self)
         dlg.title("Réglages du programme Excel")
-        dlg.geometry("610x520")
-        dlg.minsize(580, 480)
+        self._set_size(dlg, 610, 520, 580, 480)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=20, pady=(18, 4))
-        ttk.Label(dlg, text="Les en-têtes reconnus sont détectés automatiquement. Ces colonnes servent de secours si leur nom ou leur emplacement change.", wraplength=560, justify="left").pack(anchor="w", padx=20, pady=(0, 12))
+        ttk.Label(dlg, text="Adapter Logi Reims à votre programme", font=(UI_FONT_SEMI, 15), foreground=C_NAVY).pack(anchor="w", padx=px(20), pady=px((18, 4)))
+        ttk.Label(dlg, text="Les en-têtes reconnus sont détectés automatiquement. Ces colonnes servent de secours si leur nom ou leur emplacement change.", wraplength=px(560), justify="left").pack(anchor="w", padx=px(20), pady=px((0, 12)))
         tabs = ttk.Notebook(dlg)
-        tabs.pack(fill="both", expand=True, padx=16, pady=(0, 10))
-        dest_tab = ttk.Frame(tabs, padding=14)
-        cols_tab = ttk.Frame(tabs, padding=14)
+        tabs.pack(fill="both", expand=True, padx=px(16), pady=px((0, 10)))
+        dest_tab = ttk.Frame(tabs, padding=px(14))
+        cols_tab = ttk.Frame(tabs, padding=px(14))
         tabs.add(dest_tab, text="Destinations par zone")
         tabs.add(cols_tab, text="Colonnes Excel")
 
@@ -3682,7 +3682,7 @@ class App(tk.Tk):
         dest_frame.pack(fill="both", expand=True)
         ttk.Label(dest_frame, text="Zone concernée").pack(anchor="w")
         zone_combo = ttk.Combobox(dest_frame, textvariable=zone_var, values=("Zone 1", "Zone 2"), state="readonly", width=20)
-        zone_combo.pack(anchor="w", pady=(4, 10))
+        zone_combo.pack(anchor="w", pady=px((4, 10)))
         list_frame = ttk.Frame(dest_frame)
         list_frame.pack(fill="both", expand=True)
         dest_list = tk.Listbox(list_frame, font=(UI_FONT, 10), activestyle="dotbox", selectmode="browse", height=10)
@@ -3691,9 +3691,9 @@ class App(tk.Tk):
         dest_list.pack(side="left", fill="both", expand=True)
         dest_scroll.pack(side="right", fill="y")
         new_frame = ttk.Frame(dest_frame)
-        new_frame.pack(fill="x", pady=(10, 0))
+        new_frame.pack(fill="x", pady=px((10, 0)))
         new_dest = tk.StringVar()
-        ttk.Entry(new_frame, textvariable=new_dest).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ttk.Entry(new_frame, textvariable=new_dest).pack(side="left", fill="x", expand=True, padx=px((0, 8)))
         def refresh_destinations():
             dest_list.delete(0, tk.END)
             for item in sorted(self.destinations_by_zone.get(zone_var.get(), []), key=plain):
@@ -3713,7 +3713,7 @@ class App(tk.Tk):
                 self._save_departure_settings()
                 self._refresh_departures()
         ttk.Button(new_frame, text="Ajouter", command=add_destination).pack(side="left")
-        ttk.Button(dest_frame, text="Supprimer la destination sélectionnée", command=remove_destination).pack(anchor="e", pady=(8, 0))
+        ttk.Button(dest_frame, text="Supprimer la destination sélectionnée", command=remove_destination).pack(anchor="e", pady=px((8, 0)))
         zone_combo.bind("<<ComboboxSelected>>", lambda _e: refresh_destinations())
         refresh_destinations()
 
@@ -3729,12 +3729,12 @@ class App(tk.Tk):
         ]
         col_vars = {}
         for i, (label, key) in enumerate(col_fields):
-            ttk.Label(cols_tab, text=label).grid(row=i, column=0, sticky="w", pady=8, padx=(0, 14))
+            ttk.Label(cols_tab, text=label).grid(row=i, column=0, sticky="w", pady=px(8), padx=px((0, 14)))
             value = str(config.get(key, "5" if key == "first_row" else "A"))
             var = tk.StringVar(value=value)
-            ttk.Entry(cols_tab, textvariable=var, width=12, justify="center").grid(row=i, column=1, sticky="e", pady=8)
+            ttk.Entry(cols_tab, textvariable=var, width=12, justify="center").grid(row=i, column=1, sticky="e", pady=px(8))
             col_vars[key] = var
-        ttk.Label(cols_tab, text="Exemple : A, B, D… Les lignes d’en-tête reconnues passent avant cette configuration.", style="Muted.TLabel", wraplength=480, justify="left").grid(row=len(col_fields), column=0, columnspan=2, sticky="w", pady=(14, 0))
+        ttk.Label(cols_tab, text="Exemple : A, B, D… Les lignes d’en-tête reconnues passent avant cette configuration.", style="Muted.TLabel", wraplength=px(480), justify="left").grid(row=len(col_fields), column=0, columnspan=2, sticky="w", pady=px((14, 0)))
 
         def save_close():
             columns = dict(config)
@@ -3758,14 +3758,15 @@ class App(tk.Tk):
             dlg.destroy()
             if self.file_path:
                 self._reload_workbook()
-        actions = ttk.Frame(dlg, padding=(16, 0, 16, 14))
+        actions = ttk.Frame(dlg, padding=px((16, 0, 16, 14)))
         # En bas, placés avant les onglets : les boutons restent visibles même
         # si la police ou la mise à l'échelle de Windows agrandit le contenu.
         actions.pack(fill="x", side="bottom", before=tabs)
-        ttk.Button(actions, text="Fermer", command=dlg.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(actions, text="Fermer", command=dlg.destroy).pack(side="right", padx=px((8, 0)))
         ttk.Button(actions, text="Enregistrer et actualiser", style="Primary.TButton", command=save_close).pack(side="right")
         dlg.update_idletasks()
-        dlg.geometry(f"610x{fit_dialog_height(dlg.winfo_reqheight(), dlg.winfo_screenheight())}")
+        height = fit_dialog_height(dlg.winfo_reqheight(), dlg.winfo_screenheight(), px(520), px(80))
+        dlg.geometry(f"{px(610)}x{height}")
 
     def _reload_workbook(self):
         try:
@@ -3801,17 +3802,17 @@ class App(tk.Tk):
         key, train, dest, planned_track = self.departure_tree.selection()[0], values[3], values[5], values[4]
         dlg = tk.Toplevel(self)
         dlg.title(f"Options du train {train}")
-        dlg.geometry("390x255")
+        self._set_size(dlg, 390, 255)
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, justify="center").pack(pady=(18, 12))
-        form = ttk.Frame(dlg, padding=16)
+        ttk.Label(dlg, text=f"Train {train} · {dest}\nVoie prévue : {planned_track}", font=(UI_FONT_SEMI, 12), foreground=C_NAVY, justify="center").pack(pady=px((18, 12)))
+        form = ttk.Frame(dlg, padding=px(16))
         form.pack(fill="both", expand=True)
-        ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=8)
+        ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=px(8))
         delay = tk.StringVar(value=str(self.manual_delays.get(key, 0)))
         ttk.Entry(form, textvariable=delay, width=10).grid(row=0, column=1, sticky="e")
-        ttk.Label(form, text="Voie modifiée (facultatif)").grid(row=1, column=0, sticky="w", pady=8)
+        ttk.Label(form, text="Voie modifiée (facultatif)").grid(row=1, column=0, sticky="w", pady=px(8))
         track = tk.StringVar(value=self.track_changes.get(key, ""))
         ttk.Entry(form, textvariable=track, width=10).grid(row=1, column=1, sticky="e")
         def save():
@@ -3835,9 +3836,9 @@ class App(tk.Tk):
             dlg.destroy()
             self._refresh_departures()
             self._tracks_changed()
-        buttons = ttk.Frame(dlg, padding=12)
+        buttons = ttk.Frame(dlg, padding=px(12))
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=5)
+        ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=px(5))
         ttk.Button(buttons, text="Enregistrer", style="Primary.TButton", command=save).pack(side="right")
 
     def _toggle_cancelled(self):
@@ -3936,8 +3937,8 @@ class App(tk.Tk):
         monitors = monitor_work_areas(self)
         key_label = {"Return": "ENTRÉE", "space": "ESPACE", "Escape": "ÉCHAP"}.get(self.var_touche.get(), self.var_touche.get().upper())
         for left, top, screen_width, screen_height in monitors:
-            width, height, x, y = alarm_popup_geometry(category, left, top, screen_width, screen_height)
-            body_size = 15 if height >= 400 else 13
+            width, height, x, y = alarm_popup_geometry(category, left, top, screen_width, screen_height, UI_SCALE)
+            body_size = 15 if height >= px(400) else 13
             geometry = f"{width}x{height}{x:+d}{y:+d}"
             popup = tk.Toplevel(self)
             popup.title(title)
@@ -3946,12 +3947,12 @@ class App(tk.Tk):
             popup.configure(bg=colors[0])
             popup.attributes("-topmost", True)
             popup.protocol("WM_DELETE_WINDOW", lambda cat=category: self._close_alarm_popups(cat))
-            header = tk.Label(popup, text=f"⚠  {title}", font=(UI_FONT_SEMI, 20), fg="white", bg=colors[0], pady=12)
+            header = tk.Label(popup, text=f"⚠  {title}", font=(UI_FONT_SEMI, 20), fg="white", bg=colors[0], pady=px(12))
             header.pack(fill="x")
-            body = tk.Label(popup, text=message, font=(UI_FONT_SEMI, body_size), fg="white", bg=colors[0], wraplength=width - 52, justify="center", padx=20, pady=12)
-            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=(UI_FONT_SEMI, 12), fg=C_NAVY, bg="white", activebackground="#E5E7EB", relief="flat", padx=18, pady=9, command=lambda cat=category: self._close_alarm_popups(cat))
+            body = tk.Label(popup, text=message, font=(UI_FONT_SEMI, body_size), fg="white", bg=colors[0], wraplength=width - px(52), justify="center", padx=px(20), pady=px(12))
+            acknowledge = tk.Button(popup, text=f"ACQUITTER L’ALARME  ·  {key_label}", font=(UI_FONT_SEMI, 12), fg=C_NAVY, bg="white", activebackground="#E5E7EB", relief="flat", padx=px(18), pady=px(9), command=lambda cat=category: self._close_alarm_popups(cat))
             # Bouton placé avant le message : il reste visible même si le texte est long.
-            acknowledge.pack(side="bottom", pady=(0, 14))
+            acknowledge.pack(side="bottom", pady=px((0, 14)))
             body.pack(fill="both", expand=True)
             for key in {f"<{self.var_touche.get()}>", "<Return>", "<space>", "<Escape>"}:
                 popup.bind(key, lambda _event, cat=category: self._close_alarm_popups(cat))
@@ -4173,14 +4174,14 @@ class App(tk.Tk):
     def _edit_tchoo_uic(self):
         dlg = tk.Toplevel(self)
         dlg.title(f"Gare {SRC_NAME}")
-        dlg.geometry("440x220")
+        self._set_size(dlg, 440, 220)
         dlg.resizable(False, False)
         dlg.transient(self)
         dlg.grab_set()
-        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=(UI_FONT_SEMI, 13), foreground=C_NAVY).pack(anchor="w", padx=20, pady=(18, 4))
-        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur {SRC_SITE}.", wraplength=400, justify="left").pack(anchor="w", padx=20)
+        ttk.Label(dlg, text="Code UIC de la gare surveillée", font=(UI_FONT_SEMI, 13), foreground=C_NAVY).pack(anchor="w", padx=px(20), pady=px((18, 4)))
+        ttk.Label(dlg, text=f"Reims = {TCHOO_REIMS_UIC} (8 chiffres). Le code UIC d'une gare est indiqué sur {SRC_SITE}.", wraplength=px(400), justify="left").pack(anchor="w", padx=px(20))
         var = tk.StringVar(value=self.tchoo_uic)
-        ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=20, pady=12)
+        ttk.Entry(dlg, textvariable=var, width=16, justify="center").pack(anchor="w", padx=px(20), pady=px(12))
 
         def save():
             value = var.get().strip()
@@ -4192,10 +4193,10 @@ class App(tk.Tk):
             self._save_departure_settings()
             dlg.destroy()
             self._request_tchoo()
-        buttons = ttk.Frame(dlg, padding=(20, 0))
+        buttons = ttk.Frame(dlg, padding=px((20, 0)))
         buttons.pack(fill="x")
         ttk.Button(buttons, text="Enregistrer", style="Primary.TButton", command=save).pack(side="right")
-        ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=8)
+        ttk.Button(buttons, text="Annuler", command=dlg.destroy).pack(side="right", padx=px(8))
 
     def _programme_for_comparison(self):
         """Trains du programme Excel du jour : départs (toutes destinations) + arrivées."""
@@ -4284,8 +4285,8 @@ class App(tk.Tk):
         cell = tk.Frame(parent, bg=C_CARD)
         cell.grid(row=0, column=column, sticky="nsew")
         if column:
-            tk.Frame(cell, bg=C_SOFT_LINE, width=1).pack(side="left", fill="y")
-        inner = tk.Frame(cell, bg=C_CARD, padx=22, pady=11)
+            tk.Frame(cell, bg=C_SOFT_LINE, width=px(1)).pack(side="left", fill="y")
+        inner = tk.Frame(cell, bg=C_CARD, padx=px(22), pady=px(11))
         inner.pack(side="left", fill="both", expand=True)
         tk.Label(inner, text=label.upper(), bg=C_CARD, fg=C_MUTED, font=(UI_FONT, 8, "bold")).pack(anchor="w")
         tk.Label(inner, textvariable=value, bg=C_CARD, fg=accent, font=(UI_FONT_SEMI, 21)).pack(anchor="w")
