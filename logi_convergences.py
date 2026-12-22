@@ -894,6 +894,337 @@ def convergence_pair_id(item):
             item["departure"]["train"], item["departure"]["minutes"])
 
 
+def _plural(n, singular, plural=None):
+    """« 1 changement », « 2 changements » (singulier pour 0 et 1)."""
+    return f"{n} {singular if n < 2 else (plural or singular + 's')}"
+
+
+def _union_groups(n, links):
+    """Groupes d'indices reliés de proche en proche, dans l'ordre de leur plus
+    petit indice."""
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i, j in links:
+        ri, rj = find(i), find(j)
+        if ri != rj:
+            parent[max(ri, rj)] = min(ri, rj)
+    groups = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+    return list(groups.values())
+
+
+def _unit_indices(bars):
+    """Barres d'un même train (même voie et même passage : tête et queue,
+    matériels accrochés), qui bougent ensemble."""
+    first, links = {}, []
+    for i, b in enumerate(bars):
+        for group in (b.get("group_in"), b.get("group_out")):
+            if group:
+                k = (b["track"], group)
+                if k in first:
+                    links.append((first[k], i))
+                else:
+                    first[k] = i
+    return _union_groups(len(bars), links)
+
+
+def _make_unit(bars, indices):
+    members = [bars[i] for i in indices]
+    head = members[0]
+    frozen = any(b.get("frozen") for b in members)
+    return {"id": head["key"], "bars": members, "train": head["train"], "track": head["track"],
+            "planned_track": head.get("planned_track", head["track"]),
+            "real_start": min(b["real_start"] for b in members), "real_end": max(b["real_end"] for b in members),
+            "delay": max(max(b["arrival_delay"], b["departure_delay"]) for b in members),
+            "frozen": frozen,
+            "movable": not frozen and not all(b.get("passed") for b in members)
+            and not all(b.get("cancelled") for b in members)}
+
+
+def devoiement_units(bars):
+    """Trains déplaçables d'un bloc (barres réelles d'effective_bars), triés
+    par heure réelle. « movable » : ni à quai, ni passé, ni annulé."""
+    units = [_make_unit(bars, idx) for idx in _unit_indices(bars)]
+    return sorted(units, key=lambda u: (u["real_start"], u["train"]))
+
+
+class _Devoiement:
+    """Calculs de la recherche : quelles paires de barres se chevauchent dans le
+    temps (conflit si elles sont sur la même voie), quelles paires
+    arrivée/départ sont proches (convergence selon leurs voies). Un « état »
+    est un dictionnaire unité → voie, pour les seules unités déplacées par
+    rapport aux voies actuelles."""
+
+    def __init__(self, bars, max_gap):
+        self.bars = bars
+        groups = _unit_indices(bars)
+        self.units = [_make_unit(bars, idx) for idx in groups]
+        self.unit_bars = groups
+        self.unit_of = [0] * len(bars)
+        for u, indices in enumerate(groups):
+            for i in indices:
+                self.unit_of[i] = u
+        self.base = [u["track"] for u in self.units]
+        # Paires de barres qui se chevauchent (heures réelles), quelle que soit la voie.
+        self.partners = [[] for _ in bars]
+        order = sorted(range(len(bars)), key=lambda i: (bars[i]["real_start"], i))
+        for x, i in enumerate(order):
+            for j in order[x + 1:]:
+                if bars[j]["real_start"] >= bars[i]["real_end"]:
+                    break
+                if _bars_overlap(bars[i], bars[j]):
+                    self.partners[i].append(j)
+                    self.partners[j].append(i)
+        # Arrivées et départs (une fois par unité, train et heure).
+        self.arrivals, self.departures = [], []
+        seen = set()
+        for i, b in enumerate(bars):
+            if b.get("cancelled"):
+                continue
+            for part, place, minutes, bucket in ((b.get("arrival_part"), b.get("origin"), b["real_start"], self.arrivals),
+                                                  (b.get("departure_part"), b.get("destination"), b["real_end"], self.departures)):
+                if not part:
+                    continue
+                train_text, value = parse_train_number(part["train"])
+                zone = classify_zone(str(place or "").strip())
+                marker = (id(bucket), self.unit_of[i], train_text, minutes)
+                if value is None or zone is None or marker in seen:
+                    continue
+                seen.add(marker)
+                bucket.append({"bar": i, "unit": self.unit_of[i], "train": train_text, "zone": zone,
+                               "minutes": minutes, "matrix": MATRIX_P if value % 2 == 0 else MATRIX_I})
+        # Paires arrivée/départ assez proches pour converger (selon les voies).
+        self.conv_partners = [[] for _ in self.arrivals]
+        self.conv_by_departure = [[] for _ in self.departures]
+        for a, arr in enumerate(self.arrivals):
+            for d, dep in enumerate(self.departures):
+                if arr["train"] != dep["train"] and arr["zone"] != dep["zone"] \
+                        and abs(arr["minutes"] - dep["minutes"]) <= max_gap:
+                    self.conv_partners[a].append(d)
+                    self.conv_by_departure[d].append(a)
+        self.unit_arrivals = [[] for _ in self.units]
+        self.unit_departures = [[] for _ in self.units]
+        for a, arr in enumerate(self.arrivals):
+            self.unit_arrivals[arr["unit"]].append(a)
+        for d, dep in enumerate(self.departures):
+            self.unit_departures[dep["unit"]].append(d)
+        # Voies occupées et convergences des voies actuelles (point de départ).
+        self.B = {(min(i, j), max(i, j)) for i in range(len(bars)) for j in self.partners[i]
+                  if self.base[self.unit_of[i]] == self.base[self.unit_of[j]]}
+        self.C0 = {(a, d) for a in range(len(self.arrivals)) for d in self.conv_partners[a]
+                   if self._converges({}, a, d)}
+
+    def track(self, state, u):
+        return state.get(u, self.base[u])
+
+    def conflicts(self, state):
+        """Voies occupées dans un état : celles du départ qui ne touchent pas un
+        train déplacé, plus celles des trains déplacés sur leur nouvelle voie."""
+        if not state:
+            return self.B
+        result = {p for p in self.B if self.unit_of[p[0]] not in state and self.unit_of[p[1]] not in state}
+        for i in (i for u in state for i in self.unit_bars[u]):
+            ti = self.track(state, self.unit_of[i])
+            for j in self.partners[i]:
+                if self.track(state, self.unit_of[j]) == ti:
+                    result.add((min(i, j), max(i, j)))
+        return result
+
+    def _converges(self, state, a, d):
+        arr, dep = self.arrivals[a], self.departures[d]
+        return (self.track(state, arr["unit"]), self.track(state, dep["unit"])) in arr["matrix"]
+
+    def convergences(self, state):
+        """Convergences (heures réelles) dans un état, calculées de la même façon."""
+        if not state:
+            return self.C0
+        result = {p for p in self.C0
+                  if self.arrivals[p[0]]["unit"] not in state and self.departures[p[1]]["unit"] not in state}
+        pairs = [(a, d) for u in state for a in self.unit_arrivals[u] for d in self.conv_partners[a]]
+        pairs += [(a, d) for u in state for d in self.unit_departures[u] for a in self.conv_by_departure[d]]
+        result.update(p for p in pairs if self._converges(state, *p))
+        return result
+
+    def conflict_time(self, p):
+        a, b = self.bars[p[0]], self.bars[p[1]]
+        return max(a["real_start"], b["real_start"])
+
+    def issues(self, state, group):
+        """Ce qui empêche un état d'être une solution pour un groupe de
+        problèmes : un problème du groupe encore là, une voie occupée nouvelle,
+        une convergence créée. Triés par heure (puis voie)."""
+        found = [(self.conflict_time(p), 0, self.track(state, self.unit_of[p[0]]), p)
+                 for p in self.conflicts(state) if p in group or p not in self.B]
+        found += [(self.arrivals[p[0]]["minutes"], 1, "", p) for p in self.convergences(state) if p not in self.C0]
+        found.sort(key=lambda x: (x[0], x[1], x[2], x[3]))
+        return found
+
+    def issue_units(self, issue):
+        _time, kind, _track, p = issue
+        if kind == 0:
+            units = [self.unit_of[p[0]], self.unit_of[p[1]]]
+        else:
+            units = [self.arrivals[p[0]]["unit"], self.departures[p[1]]["unit"]]
+        return sorted(set(units), key=lambda u: (self.units[u]["real_start"], self.units[u]["train"]))
+
+    def changed(self, state, start):
+        return [u for u in set(state) | set(start) if self.track(state, u) != self.track(start, u)]
+
+    def tie_key(self, state, start):
+        """Départage : le moins de changements, de trains sur V, de trains à
+        l'heure déplacés, de convergences, puis un ordre fixe."""
+        changed = self.changed(state, start)
+        return (len(changed),
+                sum(self.track(state, u) == MANUAL_TRACK for u in changed),
+                sum(self.units[u]["delay"] == 0 for u in changed),
+                len(self.convergences(state)),
+                tuple(sorted((self.units[u]["real_start"], self.units[u]["train"], self.track(state, u)) for u in changed)))
+
+    def solve(self, start, group, max_changes):
+        """(état retenu, statut) pour un groupe, depuis l'état « start »."""
+        initial = len(self.conflicts(start) & group)
+        if not self.issues(start, group):
+            return start, "ok"
+        best_partial = None
+        for depth in range(1, max_changes + 1):
+            solutions, seen = [], {}
+
+            def explore(state, remaining):
+                nonlocal best_partial
+                key = frozenset(state.items())
+                if seen.get(key, -1) >= remaining:
+                    return
+                seen[key] = remaining
+                issues = self.issues(state, group)
+                if not issues:
+                    solutions.append(dict(state))
+                    return
+                left = len(self.conflicts(state) & group)
+                if left < initial and all(kind == 0 and p in group for _t, kind, _v, p in issues):
+                    candidate = ((left,) + self.tie_key(state, start), dict(state))
+                    if best_partial is None or candidate[0] < best_partial[0]:
+                        best_partial = candidate
+                if remaining == 0:
+                    return
+                for u in self.issue_units(issues[0]):
+                    if not self.units[u]["movable"]:
+                        continue
+                    for track in CHOOSABLE_TRACKS:
+                        if track == self.track(state, u):
+                            continue
+                        new = dict(state)
+                        if track == self.base[u]:
+                            new.pop(u, None)
+                        else:
+                            new[u] = track
+                        explore(new, remaining - 1)
+            explore(dict(start), depth)
+            if solutions:
+                return min(solutions, key=lambda s: self.tie_key(s, start)), "ok"
+        if best_partial:
+            return best_partial[1], "partiel"
+        return start, "aucune"
+
+
+def _overlaps(a, b):
+    return a["real_start"] < b["real_end"] and b["real_start"] < a["real_end"]
+
+
+def _change_text(c):
+    return f"{c['unit']['train']} : voie {c['from']} → {c['to']}"
+
+
+def propose_devoiement(bars, max_gap, max_changes=3):
+    """Proposition de dévoiement (spec du 22/12/2026) : règle les voies
+    occupées en déplaçant le moins de trains possible, sans créer de voie
+    occupée ni de convergence (3 changements au plus par groupe de problèmes).
+
+    Les problèmes dont les trains essayés se recoupent forment un groupe ;
+    les groupes sont résolus dans l'ordre des heures, chacun à partir des
+    changements retenus pour les précédents. Renvoie {changes, groups,
+    remaining, text, lines, signature}.
+    """
+    search = _Devoiement(bars, max_gap)
+    signature = devoiement_signature(bars)
+    problems = sorted(search.B, key=lambda p: (search.conflict_time(p), bars[p[0]]["track"], p))
+    if not problems:
+        return {"changes": [], "groups": [], "remaining": 0, "text": "Aucun dévoiement nécessaire",
+                "lines": [], "signature": signature}
+    units = search.units
+    tried = []
+    for p in problems:
+        own = {search.unit_of[p[0]], search.unit_of[p[1]]}
+        near = {v for v, unit in enumerate(units)
+                if unit["movable"] and any(_overlaps(unit, units[u]) for u in own)}
+        tried.append({u for u in own if units[u]["movable"]} | near)
+    links = [(x, y) for x in range(len(problems)) for y in range(x + 1, len(problems)) if tried[x] & tried[y]]
+    state, groups = {}, []
+    for indices in _union_groups(len(problems), links):
+        group = {problems[x] for x in indices}
+        start = dict(state)
+        state, status = search.solve(start, group, max_changes)
+        changes = [{"unit": units[u], "from": search.track(start, u), "to": search.track(state, u)}
+                   for u in search.changed(state, start)]
+        changes.sort(key=lambda c: (c["unit"]["real_start"], c["unit"]["train"]))
+        left = sorted(search.conflicts(state) & group)
+        groups.append({"problems": [_problem(bars[i], bars[j]) for i, j in sorted(group)],
+                       "changes": changes, "status": status,
+                       "remaining": [_problem(bars[i], bars[j]) for i, j in left]})
+    changes = [{"unit": units[u], "from": search.base[u], "to": search.track(state, u)} for u in state]
+    changes.sort(key=lambda c: (c["unit"]["real_start"], c["unit"]["train"]))
+    remaining = sum(len(g["remaining"]) for g in groups)
+    lines = [_change_text(c) for c in changes]
+    if remaining == 0:
+        text = " · ".join([_plural(len(changes), "changement")] + lines + ["aucune convergence créée"])
+    elif changes:
+        text = f"Solution partielle : il reste {_plural(remaining, 'problème')}"
+    elif remaining == 1:
+        text = "Aucune voie libre trouvée pour ce problème"
+    else:
+        text = "Aucune voie libre trouvée pour ces problèmes"
+    return {"changes": changes, "groups": groups, "remaining": remaining, "text": text,
+            "lines": lines, "signature": signature}
+
+
+def devoiement_effect(bars, unit_id, to, max_gap):
+    """Effet du déplacement d'un train (unité « unit_id ») sur la voie « to » :
+    problèmes réglés, voies occupées et convergences créées, et la phrase
+    « Voie E : règle 1 problème · ne crée aucune voie occupée · ne crée aucune
+    convergence »."""
+    search = _Devoiement(bars, max_gap)
+    u = next(i for i, unit in enumerate(search.units) if unit["id"] == unit_id)
+    state = {} if to == search.base[u] else {u: to}
+    after, conv = search.conflicts(state), search.convergences(state)
+    solved, new_problems = len(search.B - after), len(after - search.B)
+    new_conv = len(conv - search.C0)
+    parts = [f"règle {_plural(solved, 'problème')}" if solved else "ne règle aucun problème",
+             f"crée {_plural(new_problems, 'voie occupée', 'voies occupées')}" if new_problems
+             else "ne crée aucune voie occupée",
+             f"crée {_plural(new_conv, 'convergence')}" if new_conv else "ne crée aucune convergence"]
+    return {"solved": solved, "new_problems": new_problems, "new_convergences": new_conv,
+            "text": f"Voie {to} : " + " · ".join(parts)}
+
+
+def devoiement_signature(bars):
+    """Empreinte des données d'une proposition : elle change si une voie, un
+    retard ou une annulation change (la proposition est alors périmée)."""
+    return tuple((b["key"], b["track"], b["real_start"], b["real_end"], bool(b.get("cancelled"))) for b in bars)
+
+
+def apply_devoiement(track_changes, changes):
+    """Écrit la nouvelle voie de chaque train déplacé sur toutes ses lignes
+    Excel (comme l'onglet Voies ; la voie du programme efface la saisie)."""
+    for change in changes:
+        for bar in change["unit"]["bars"]:
+            set_track_entry(track_changes, bar, change["to"])
+
+
 def occupation_keys(o):
     """Clés (feuille:ligne:train) des lignes Excel qu'une barre réunit."""
     return [part["key"] for part in o.get("parts") or [{"key": o.get("key")}] if part["key"]]
