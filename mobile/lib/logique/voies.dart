@@ -29,6 +29,9 @@ class Occupation {
   bool conflit = false;
   final List<String> conflitsAvec = [];
 
+  /// Trains à quai auxquels celui-ci se raccorde comme prévu (note « OQP »).
+  final List<String> raccordeA = [];
+
   String get train => ligne.train;
   String get voie => ligne.voie;
   bool get annule => ligne.annule;
@@ -104,6 +107,11 @@ class Occupation {
         d.add('part au garage à ${clockText(fin)}');
       }
     }
+    if (raccordeA.isNotEmpty) {
+      d.add('raccordement prévu (OQP) avec ${raccordeA.join(', ')}');
+    } else if (l.voieOccupee && !l.voieModifiee) {
+      d.add('raccordement prévu (OQP)');
+    }
     if (l.voieReutilisation.isNotEmpty &&
         l.voieReutilisation != l.voieProgramme) {
       d.add('réutilisation sur la voie ${l.voieReutilisation}');
@@ -171,6 +179,29 @@ bool _memeTrain(Occupation a, Occupation b) {
       (gd != null && gd == b.ligne.groupeDepart);
 }
 
+/// Vrai si [x], noté « OQP », se raccorde à [y] comme prévu : même voie au
+/// programme, et [y] y est à quai quand [x] arrive, aux heures du programme.
+/// Aux heures réelles ([reelX], [reelY] : débuts réels), l'ordre doit en plus
+/// être gardé. Un train resté à quai à cause d'un retard, un autre mis là à la
+/// main ou un 3e train qui arrive ensuite ne sont donc pas concernés. Comme
+/// _joins du logiciel Windows.
+bool seRaccorde(Occupation x, Occupation y, {double? reelX, double? reelY}) {
+  if (!x.ligne.voieOccupee || x.ligne.voieProgramme != y.ligne.voieProgramme) {
+    return false;
+  }
+  final g = x.ligne.groupeArrivee;
+  if (g != null && g.isNotEmpty && g == y.ligne.groupeArrivee) {
+    return false; // tête et queue d'un même train
+  }
+  if (y.type == TypeOccupation.depart) {
+    // À quai avant son départ, depuis une heure inconnue.
+    return x.debut <= y.debut && y.debut < x.fin;
+  }
+  return y.debut <= x.debut &&
+      x.debut < y.fin &&
+      (reelY ?? y.debut) <= (reelX ?? x.debut);
+}
+
 /// Lignes du tableau d'occupation : A à G, puis les autres voies trouvées
 /// (ex. « V »), par ordre alphabétique.
 List<String> lignesDuTableau(List<Occupation> occupations) => [
@@ -181,7 +212,8 @@ List<String> lignesDuTableau(List<Occupation> occupations) => [
 
 /// Calcule les occupations, triées par voie puis par heure de début, et
 /// marque les chevauchements sur une même voie (un repère compte s'il tombe
-/// strictement pendant le séjour d'un autre train).
+/// strictement pendant le séjour d'un autre train), sauf un raccordement
+/// prévu (voir [seRaccorde]).
 List<Occupation> occupationsVoies(List<LigneVoie> lignes) {
   final resultat = <Occupation>[];
   for (final l in lignes) {
@@ -216,6 +248,10 @@ List<Occupation> occupationsVoies(List<LigneVoie> lignes) {
       final b = resultat[j];
       if (b.voie != a.voie) break;
       if (a.annule || b.annule) continue; // un train annulé libère la voie
+      final aSurB = seRaccorde(a, b), bSurA = seRaccorde(b, a);
+      if (aSurB) a.raccordeA.add(b.train);
+      if (bSurA) b.raccordeA.add(a.train);
+      if (aSurB || bSurA) continue; // raccordement prévu
       if (_memeTrain(a, b)) continue; // parties d'un même train
       if (a.debut < b.fin && b.debut < a.fin) {
         a.conflit = b.conflit = true;

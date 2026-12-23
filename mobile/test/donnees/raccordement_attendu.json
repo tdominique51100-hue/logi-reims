@@ -1,0 +1,616 @@
+[
+ {
+  "nom": "programme",
+  "retards": {},
+  "voies": {},
+  "occupations": [
+   {
+    "train": "839200 → 839201",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839200 → 839201 · voie A · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839300 → 839301",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839300 → 839301 · voie A · 20:30 → 21:30 (60 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839200 → 839201 · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839400 → 839401",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839200 → 839201",
+     "839300 → 839301"
+    ],
+    "text": "Train 839400 → 839401 · voie A · 20:45 → 21:10 (25 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839200 → 839201, 839300 → 839301"
+   },
+   {
+    "train": "839500 → 839501",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839500 → 839501 · voie B · 20:00 → 20:20 (20 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839600 → 839601",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839600 → 839601 · voie B · 20:30 → 20:50 (20 min à quai) · LAON → REIMS · raccordement prévu (OQP) · matériel 1 · X76500"
+   },
+   {
+    "train": "839610 → 839611",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839612 → 839613"
+    ],
+    "text": "Train 839610 → 839611 · voie C · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839612 → 839613"
+   },
+   {
+    "train": "839612 → 839613",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611"
+    ],
+    "text": "Train 839612 → 839613 · voie C · 20:35 → 20:55 (20 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839610 → 839611"
+   },
+   {
+    "train": "839622 → 839623",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839622 → 839623 · voie D · 20:40 → 21:20 (40 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839620 · matériel 1 · X76500"
+   },
+   {
+    "train": "839620",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839620 · voie D · départ à 21:00 (pas d'arrivée au programme) · REIMS → LAON · matériel 1 · X76500"
+   },
+   {
+    "train": "839762 → 839771",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839762 → 839771 · voie F · 20:00 → 22:00 (120 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839671",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839671 · voie F · arrivée à 21:22 (pas de départ au programme) · LAON → REIMS · raccordement prévu (OQP) avec 839762 → 839771 · matériel 1 · X76500"
+   }
+  ],
+  "problemes": [
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839610 → 839611 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839200 → 839201 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839300 → 839301 est à quai jusqu'à 21:30"
+  ],
+  "proposition": "2 changements · 839610 → 839611 : voie C → E · 839400 → 839401 : voie A → G · aucune convergence créée"
+ },
+ {
+  "nom": "train à quai en retard : il devrait être parti",
+  "retards": {
+   "839500": 20
+  },
+  "voies": {},
+  "occupations": [
+   {
+    "train": "839200 → 839201",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839200 → 839201 · voie A · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839300 → 839301",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839300 → 839301 · voie A · 20:30 → 21:30 (60 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839200 → 839201 · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839400 → 839401",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839200 → 839201",
+     "839300 → 839301"
+    ],
+    "text": "Train 839400 → 839401 · voie A · 20:45 → 21:10 (25 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839200 → 839201, 839300 → 839301"
+   },
+   {
+    "train": "839500 → 839501",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839500 → 839501 · voie B · 20:00 → 20:20 (20 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839600 → 839601",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839600 → 839601 · voie B · 20:30 → 20:50 (20 min à quai) · LAON → REIMS · raccordement prévu (OQP) · matériel 1 · X76500"
+   },
+   {
+    "train": "839610 → 839611",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839612 → 839613"
+    ],
+    "text": "Train 839610 → 839611 · voie C · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839612 → 839613"
+   },
+   {
+    "train": "839612 → 839613",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611"
+    ],
+    "text": "Train 839612 → 839613 · voie C · 20:35 → 20:55 (20 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839610 → 839611"
+   },
+   {
+    "train": "839622 → 839623",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839622 → 839623 · voie D · 20:40 → 21:20 (40 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839620 · matériel 1 · X76500"
+   },
+   {
+    "train": "839620",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839620 · voie D · départ à 21:00 (pas d'arrivée au programme) · REIMS → LAON · matériel 1 · X76500"
+   },
+   {
+    "train": "839762 → 839771",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839762 → 839771 · voie F · 20:00 → 22:00 (120 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839671",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839671 · voie F · arrivée à 21:22 (pas de départ au programme) · LAON → REIMS · raccordement prévu (OQP) avec 839762 → 839771 · matériel 1 · X76500"
+   }
+  ],
+  "problemes": [
+   "20:30 · Voie B occupée · 839600 → 839601 arrive, 839500 → 839501 (+20 min) est à quai jusqu'à 20:40",
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839610 → 839611 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839200 → 839201 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839300 → 839301 est à quai jusqu'à 21:30"
+  ],
+  "proposition": "3 changements · 839610 → 839611 : voie C → E · 839500 → 839501 : voie B → D · 839400 → 839401 : voie A → G · aucune convergence créée"
+ },
+ {
+  "nom": "ordre inversé : le train à quai arrive après",
+  "retards": {
+   "839200": 45
+  },
+  "voies": {},
+  "occupations": [
+   {
+    "train": "839200 → 839201",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839200 → 839201 · voie A · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839300 → 839301",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839300 → 839301 · voie A · 20:30 → 21:30 (60 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839200 → 839201 · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839400 → 839401",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839200 → 839201",
+     "839300 → 839301"
+    ],
+    "text": "Train 839400 → 839401 · voie A · 20:45 → 21:10 (25 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839200 → 839201, 839300 → 839301"
+   },
+   {
+    "train": "839500 → 839501",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839500 → 839501 · voie B · 20:00 → 20:20 (20 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839600 → 839601",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839600 → 839601 · voie B · 20:30 → 20:50 (20 min à quai) · LAON → REIMS · raccordement prévu (OQP) · matériel 1 · X76500"
+   },
+   {
+    "train": "839610 → 839611",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839612 → 839613"
+    ],
+    "text": "Train 839610 → 839611 · voie C · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839612 → 839613"
+   },
+   {
+    "train": "839612 → 839613",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611"
+    ],
+    "text": "Train 839612 → 839613 · voie C · 20:35 → 20:55 (20 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839610 → 839611"
+   },
+   {
+    "train": "839622 → 839623",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839622 → 839623 · voie D · 20:40 → 21:20 (40 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839620 · matériel 1 · X76500"
+   },
+   {
+    "train": "839620",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839620 · voie D · départ à 21:00 (pas d'arrivée au programme) · REIMS → LAON · matériel 1 · X76500"
+   },
+   {
+    "train": "839762 → 839771",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839762 → 839771 · voie F · 20:00 → 22:00 (120 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839671",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839671 · voie F · arrivée à 21:22 (pas de départ au programme) · LAON → REIMS · raccordement prévu (OQP) avec 839762 → 839771 · matériel 1 · X76500"
+   }
+  ],
+  "problemes": [
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839610 → 839611 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839200 → 839201 (+45 min) arrive, 839300 → 839301 est à quai jusqu'à 21:30",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839300 → 839301 est à quai jusqu'à 21:30",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839200 → 839201 (+45 min) est à quai jusqu'à 21:45"
+  ],
+  "proposition": "3 changements · 839610 → 839611 : voie C → E · 839300 → 839301 : voie A → G · 839200 → 839201 : voie A → V · aucune convergence créée"
+ },
+ {
+  "nom": "train noté OQP déplacé à la main",
+  "retards": {},
+  "voies": {
+   "Programme:8:839300": "C"
+  },
+  "occupations": [
+   {
+    "train": "839200 → 839201",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839200 → 839201 · voie A · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839400 → 839401",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839200 → 839201"
+    ],
+    "text": "Train 839400 → 839401 · voie A · 20:45 → 21:10 (25 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839200 → 839201"
+   },
+   {
+    "train": "839500 → 839501",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839500 → 839501 · voie B · 20:00 → 20:20 (20 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839600 → 839601",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839600 → 839601 · voie B · 20:30 → 20:50 (20 min à quai) · LAON → REIMS · raccordement prévu (OQP) · matériel 1 · X76500"
+   },
+   {
+    "train": "839610 → 839611",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839300 → 839301",
+     "839612 → 839613"
+    ],
+    "text": "Train 839610 → 839611 · voie C · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839300 → 839301, 839612 → 839613"
+   },
+   {
+    "train": "839300 → 839301",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611",
+     "839612 → 839613"
+    ],
+    "text": "Train 839300 → 839301 · voie C · 20:30 → 21:30 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · voie modifiée (programme : A) · ⚠ voie occupée en même temps par 839610 → 839611, 839612 → 839613"
+   },
+   {
+    "train": "839612 → 839613",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611",
+     "839300 → 839301"
+    ],
+    "text": "Train 839612 → 839613 · voie C · 20:35 → 20:55 (20 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839610 → 839611, 839300 → 839301"
+   },
+   {
+    "train": "839622 → 839623",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839622 → 839623 · voie D · 20:40 → 21:20 (40 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839620 · matériel 1 · X76500"
+   },
+   {
+    "train": "839620",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839620 · voie D · départ à 21:00 (pas d'arrivée au programme) · REIMS → LAON · matériel 1 · X76500"
+   },
+   {
+    "train": "839762 → 839771",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839762 → 839771 · voie F · 20:00 → 22:00 (120 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839671",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839671 · voie F · arrivée à 21:22 (pas de départ au programme) · LAON → REIMS · raccordement prévu (OQP) avec 839762 → 839771 · matériel 1 · X76500"
+   }
+  ],
+  "problemes": [
+   "20:30 · Voie C occupée · 839300 → 839301 arrive, 839610 → 839611 est à quai jusqu'à 21:00",
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839610 → 839611 est à quai jusqu'à 21:00",
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839300 → 839301 est à quai jusqu'à 21:30",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839200 → 839201 est à quai jusqu'à 21:00"
+  ],
+  "proposition": "3 changements · 839200 → 839201 : voie A → C · 839610 → 839611 : voie C → E · 839612 → 839613 : voie C → G · aucune convergence créée"
+ },
+ {
+  "nom": "les deux trains du raccordement déplacés ensemble",
+  "retards": {},
+  "voies": {
+   "Programme:7:839200": "G",
+   "Programme:8:839300": "G"
+  },
+  "occupations": [
+   {
+    "train": "839400 → 839401",
+    "track": "A",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839400 → 839401 · voie A · 20:45 → 21:10 (25 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839500 → 839501",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839500 → 839501 · voie B · 20:00 → 20:20 (20 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839600 → 839601",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839600 → 839601 · voie B · 20:30 → 20:50 (20 min à quai) · LAON → REIMS · raccordement prévu (OQP) · matériel 1 · X76500"
+   },
+   {
+    "train": "839610 → 839611",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839612 → 839613"
+    ],
+    "text": "Train 839610 → 839611 · voie C · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839612 → 839613"
+   },
+   {
+    "train": "839612 → 839613",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611"
+    ],
+    "text": "Train 839612 → 839613 · voie C · 20:35 → 20:55 (20 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839610 → 839611"
+   },
+   {
+    "train": "839622 → 839623",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839622 → 839623 · voie D · 20:40 → 21:20 (40 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839620 · matériel 1 · X76500"
+   },
+   {
+    "train": "839620",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839620 · voie D · départ à 21:00 (pas d'arrivée au programme) · REIMS → LAON · matériel 1 · X76500"
+   },
+   {
+    "train": "839762 → 839771",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839762 → 839771 · voie F · 20:00 → 22:00 (120 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839671",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839671 · voie F · arrivée à 21:22 (pas de départ au programme) · LAON → REIMS · raccordement prévu (OQP) avec 839762 → 839771 · matériel 1 · X76500"
+   },
+   {
+    "train": "839200 → 839201",
+    "track": "G",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839200 → 839201 · voie G · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · voie modifiée (programme : A)"
+   },
+   {
+    "train": "839300 → 839301",
+    "track": "G",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839300 → 839301 · voie G · 20:30 → 21:30 (60 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839200 → 839201 · matériel 1 · X76500 · voie modifiée (programme : A)"
+   }
+  ],
+  "problemes": [
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839610 → 839611 est à quai jusqu'à 21:00"
+  ],
+  "proposition": "1 changement · 839610 → 839611 : voie C → E · aucune convergence créée"
+ },
+ {
+  "nom": "raccordement en retard, train à quai aussi",
+  "retards": {
+   "839762": 10,
+   "839671": 15
+  },
+  "voies": {},
+  "occupations": [
+   {
+    "train": "839200 → 839201",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839200 → 839201 · voie A · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839300 → 839301",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839400 → 839401"
+    ],
+    "text": "Train 839300 → 839301 · voie A · 20:30 → 21:30 (60 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839200 → 839201 · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839400 → 839401"
+   },
+   {
+    "train": "839400 → 839401",
+    "track": "A",
+    "conflict": true,
+    "conflicts_with": [
+     "839200 → 839201",
+     "839300 → 839301"
+    ],
+    "text": "Train 839400 → 839401 · voie A · 20:45 → 21:10 (25 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839200 → 839201, 839300 → 839301"
+   },
+   {
+    "train": "839500 → 839501",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839500 → 839501 · voie B · 20:00 → 20:20 (20 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839600 → 839601",
+    "track": "B",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839600 → 839601 · voie B · 20:30 → 20:50 (20 min à quai) · LAON → REIMS · raccordement prévu (OQP) · matériel 1 · X76500"
+   },
+   {
+    "train": "839610 → 839611",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839612 → 839613"
+    ],
+    "text": "Train 839610 → 839611 · voie C · 20:00 → 21:00 (60 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839612 → 839613"
+   },
+   {
+    "train": "839612 → 839613",
+    "track": "C",
+    "conflict": true,
+    "conflicts_with": [
+     "839610 → 839611"
+    ],
+    "text": "Train 839612 → 839613 · voie C · 20:35 → 20:55 (20 min à quai) · LAON → REIMS · matériel 1 · X76500 · ⚠ voie occupée en même temps par 839610 → 839611"
+   },
+   {
+    "train": "839622 → 839623",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839622 → 839623 · voie D · 20:40 → 21:20 (40 min à quai) · LAON → REIMS · raccordement prévu (OQP) avec 839620 · matériel 1 · X76500"
+   },
+   {
+    "train": "839620",
+    "track": "D",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839620 · voie D · départ à 21:00 (pas d'arrivée au programme) · REIMS → LAON · matériel 1 · X76500"
+   },
+   {
+    "train": "839762 → 839771",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839762 → 839771 · voie F · 20:00 → 22:00 (120 min à quai) · LAON → REIMS · matériel 1 · X76500"
+   },
+   {
+    "train": "839671",
+    "track": "F",
+    "conflict": false,
+    "conflicts_with": [],
+    "text": "Train 839671 · voie F · arrivée à 21:22 (pas de départ au programme) · LAON → REIMS · raccordement prévu (OQP) avec 839762 → 839771 · matériel 1 · X76500"
+   }
+  ],
+  "problemes": [
+   "20:35 · Voie C occupée · 839612 → 839613 arrive, 839610 → 839611 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839200 → 839201 est à quai jusqu'à 21:00",
+   "20:45 · Voie A occupée · 839400 → 839401 arrive, 839300 → 839301 est à quai jusqu'à 21:30"
+  ],
+  "proposition": "2 changements · 839610 → 839611 : voie C → E · 839400 → 839401 : voie A → G · aucune convergence créée"
+ }
+]

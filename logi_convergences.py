@@ -218,6 +218,12 @@ def parse_any_track(value):
     return match.group(1) if match else None
 
 
+def track_noted_occupied(value):
+    """Vrai si la voie est notée occupée (« FOQP », « F OQP ») : le train arrive
+    sur une voie où un autre est déjà à quai, en général pour s'y raccorder."""
+    return parse_any_track(value) is not None and re.search(r"OQ\s*P", str(value).upper()) is not None
+
+
 def cell_text(value):
     """Texte d'une case Excel sur une seule ligne (« 27689\\n27923 » →
     « 27689 27923 », 1.0 → « 1 »)."""
@@ -348,6 +354,7 @@ def workbook_schedule_full(path, config=None):
                     "reuse_time": parse_clock(cell("reutilisation", 1)),
                     "reuse_track": parse_any_track(cell("reutilisation", 2)) or "",
                     "reuse_columns": reuse_columns,
+                    "occupied": track_noted_occupied(track_raw),
                 }
                 # La tête et la queue d'un même train (T PASS / Q SP) ont les mêmes
                 # heures : la réutilisation les distingue.
@@ -582,8 +589,9 @@ def track_occupations(rows):
     Deux occupations d'une même voie qui se chevauchent sont marquées
     « conflict » (un repère compte s'il tombe strictement pendant un séjour),
     sauf deux parties d'un même train (même « group_in » ou « group_out », voir
-    link_material) ; un train annulé (« cancelled », voir apply_track_entries)
-    libère sa voie.
+    link_material) et un raccordement prévu (_planned_coupling ; le train à quai
+    est alors nommé dans « coupled_with ») ; un train annulé (« cancelled »,
+    voir apply_track_entries) libère sa voie.
     Renvoie une liste triée par voie puis par heure de début.
     """
     result = []
@@ -597,7 +605,7 @@ def track_occupations(rows):
             end += 1440
         kind = "sejour" if arrival is not None and departure is not None else "arrivee" if departure is None else "depart"
         result.append({**row, "start": start, "end": end, "duration": end - start, "kind": kind,
-                       "cancelled": bool(row.get("cancelled")), "conflict": False, "conflicts_with": []})
+                       "cancelled": bool(row.get("cancelled")), "conflict": False, "conflicts_with": [], "coupled_with": []})
     result.sort(key=lambda o: (o["track"], o["start"], o["end"], o["train"]))
     for i, a in enumerate(result):
         for b in result[i + 1:]:
@@ -605,7 +613,10 @@ def track_occupations(rows):
                 break
             if a["cancelled"] or b["cancelled"]:
                 continue
-            if _same_train_parts(a, b):
+            coupled = [(x, y) for x, y in ((a, b), (b, a)) if _joins(x, y)]
+            for x, y in coupled:
+                x["coupled_with"].append(y["train"])
+            if coupled or _same_train_parts(a, b):
                 continue
             if a["start"] < b["end"] and b["start"] < a["end"]:
                 a["conflict"] = b["conflict"] = True
@@ -619,6 +630,27 @@ def _same_train_parts(a, b):
     le même départ (matériels accrochés ensemble) ne sont pas en conflit."""
     return bool((a.get("group_in") and a.get("group_in") == b.get("group_in"))
                 or (a.get("group_out") and a.get("group_out") == b.get("group_out")))
+
+
+def _joins(x, y):
+    """Vrai si « x », noté « OQP », se raccorde à « y » comme prévu : même voie
+    au programme, et « y » y est à quai quand « x » arrive, aux heures du
+    programme. Les barres aux heures réelles (effective_bars) doivent en plus
+    garder cet ordre. Un train resté à quai à cause d'un retard, un autre mis là
+    à la main ou un 3e train qui arrive ensuite ne sont donc pas concernés."""
+    if not x.get("occupied") or x.get("planned_track", x["track"]) != y.get("planned_track", y["track"]):
+        return False
+    if x.get("group_in") and x.get("group_in") == y.get("group_in"):
+        return False  # tête et queue d'un même train
+    if y["kind"] == "depart":  # à quai avant son départ, depuis une heure inconnue
+        return x["start"] <= y["start"] < x["end"]
+    return (y["start"] <= x["start"] < y["end"]
+            and y.get("real_start", y["start"]) <= x.get("real_start", x["start"]))
+
+
+def _planned_coupling(a, b):
+    """L'un des deux trains se raccorde à l'autre comme prévu (voir _joins)."""
+    return _joins(a, b) or _joins(b, a)
 
 
 def _material_details(o):
@@ -640,6 +672,10 @@ def _material_details(o):
             details.append(f"part au garage en {o['reuse_train']} à {clock_text(o['end'])}")
         else:
             details.append(f"part au garage à {clock_text(o['end'])}")
+    if o.get("coupled_with"):
+        details.append(f"raccordement prévu (OQP) avec {', '.join(o['coupled_with'])}")
+    elif o.get("occupied") and not o.get("track_changed"):
+        details.append("raccordement prévu (OQP)")
     reuse_track = o.get("reuse_track")
     if reuse_track and reuse_track != o.get("planned_track", o["track"]):
         details.append(f"réutilisation sur la voie {reuse_track}")
@@ -759,6 +795,7 @@ def link_material(rows):
                 origin=row.get("origin", ""), destination=dep.get("destination", ""),
                 material=_joined(row.get("material"), dep.get("material")),
                 misc=_joined(row.get("misc"), dep.get("misc")),
+                occupied=bool(row.get("occupied") or dep.get("occupied")),
                 group_in=_group(row["train"], arrival), group_out=_group(dep["train"], dep["departure"])))
         elif arrival is not None and departure is not None:
             result.append(bar(row, parts=[part(row, "depart")]))
@@ -841,11 +878,11 @@ def effective_bars(occupations, delay_of, now=None):
 
 def _bars_overlap(a, b):
     """Deux barres réelles d'une même voie en conflit (même règle que
-    track_occupations : annulées, parties d'un même train et paires toutes
-    deux passées ne comptent pas)."""
+    track_occupations : annulées, parties d'un même train, raccordements prévus
+    et paires toutes deux passées ne comptent pas)."""
     if a.get("cancelled") or b.get("cancelled") or (a.get("passed") and b.get("passed")):
         return False
-    if _same_train_parts(a, b):
+    if _same_train_parts(a, b) or _planned_coupling(a, b):
         return False
     return a["real_start"] < b["real_end"] and b["real_start"] < a["real_end"]
 
@@ -1008,6 +1045,12 @@ class _Devoiement:
                 if _bars_overlap(bars[i], bars[j]):
                     self.partners[i].append(j)
                     self.partners[j].append(i)
+        # Raccordements prévus (paires d'unités d'une même voie) : à garder ensemble.
+        self.couplings = {(min(u, v), max(u, v))
+                          for i, a in enumerate(bars) for j, b in enumerate(bars[:i])
+                          for u, v in [(self.unit_of[i], self.unit_of[j])]
+                          if u != v and a["track"] == b["track"] and not a.get("cancelled") and not b.get("cancelled")
+                          and _planned_coupling(a, b)}
         # Arrivées et départs (une fois par unité, train et heure).
         self.arrivals, self.departures = [], []
         seen = set()
@@ -1085,10 +1128,13 @@ class _Devoiement:
     def issues(self, state, group):
         """Ce qui empêche un état d'être une solution pour un groupe de
         problèmes : un problème du groupe encore là, une voie occupée nouvelle,
-        une convergence créée. Triés par heure (puis voie)."""
+        une convergence créée, un raccordement prévu séparé. Triés par heure
+        (puis voie)."""
         found = [(self.conflict_time(p), 0, self.track(state, self.unit_of[p[0]]), p)
                  for p in self.conflicts(state) if p in group or p not in self.B]
         found += [(self.arrivals[p[0]]["minutes"], 1, "", p) for p in self.convergences(state) if p not in self.C0]
+        found += [(max(self.units[u]["real_start"] for u in p), 2, "", p) for p in self.couplings
+                  if self.track(state, p[0]) != self.track(state, p[1])]
         found.sort(key=lambda x: (x[0], x[1], x[2], x[3]))
         return found
 
@@ -1096,6 +1142,8 @@ class _Devoiement:
         _time, kind, _track, p = issue
         if kind == 0:
             units = [self.unit_of[p[0]], self.unit_of[p[1]]]
+        elif kind == 2:
+            units = p
         else:
             units = [self.arrivals[p[0]]["unit"], self.departures[p[1]]["unit"]]
         return sorted(set(units), key=lambda u: (self.units[u]["real_start"], self.units[u]["train"]))

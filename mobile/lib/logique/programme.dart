@@ -164,6 +164,13 @@ String? parseVoieQuelconque(Object? valeur) {
   return m?.group(1);
 }
 
+/// Vrai si la voie est notée occupée (« FOQP », « F OQP ») : le train arrive sur
+/// une voie où un autre est déjà à quai, en général pour s'y raccorder. Comme
+/// track_noted_occupied du PC.
+bool voieNoteeOccupee(Object? valeur) =>
+    parseVoieQuelconque(valeur) != null &&
+    RegExp(r'OQ\s*P').hasMatch(texteCellule(valeur).toUpperCase());
+
 /// Texte d'une case sur une seule ligne (« 27689\n27923 » → « 27689 27923 »).
 String texteUneLigne(Object? valeur) =>
     texteCellule(valeur)
@@ -320,6 +327,7 @@ class LigneVoie {
     this.heureReutilisation,
     this.voieReutilisation = '',
     this.colonnesReutilisation = false,
+    this.voieOccupee = false,
     this.parties = const [],
     this.placement = '',
     this.texteMiseEnPlace = '',
@@ -357,6 +365,9 @@ class LigneVoie {
 
   /// La feuille a les colonnes « Evo Voie » ou « Réutilisation ».
   final bool colonnesReutilisation;
+
+  /// Voie notée occupée (« FOQP ») : raccordement prévu avec le train à quai.
+  final bool voieOccupee;
 
   // Barre calculée par lierMateriel (mêmes champs que link_material du PC).
   /// Lignes Excel réunies, départ d'abord (vide : la ligne elle-même).
@@ -417,6 +428,7 @@ class LigneVoie {
     heureReutilisation: heureReutilisation,
     voieReutilisation: voieReutilisation,
     colonnesReutilisation: colonnesReutilisation,
+    voieOccupee: voieOccupee,
     parties: parties,
     placement: placement,
     texteMiseEnPlace: texteMiseEnPlace,
@@ -571,6 +583,7 @@ Programme lireProgramme(Uint8List octets) {
               voieReutilisation:
                   parseVoieQuelconque(v('reutilisation', 2)) ?? '',
               colonnesReutilisation: colonnesReutilisation,
+              voieOccupee: voieNoteeOccupee(v('voie')),
             ),
           );
         }
