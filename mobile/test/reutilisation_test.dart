@@ -102,6 +102,43 @@ void main() {
     expect(parseVoieQuelconque('voie 12'), isNull);
   });
 
+  test('tête ou queue devant le numéro réutilisé : le train lui-même', () {
+    expect(lireReutilisation('pr T839771'), ('pr', '839771'));
+    expect(lireReutilisation('du Q839758'), ('du', '839758'));
+    expect(lireReutilisation('pr T 839771'), ('pr', '839771'));
+    expect(lireReutilisation('q2738'), ('', '2738'));
+    // Mises en place : la lettre fait partie du nom.
+    expect(lireReutilisation('du CB9715'), ('du', 'CB9715'));
+  });
+
+  test('« FOQP » : voie F, déjà occupée', () {
+    for (final texte in ['FOQP', 'F OQP', 'F\nOQP', 'FOQ P', 'foqp']) {
+      expect(parseTrack(texte), 'F', reason: texte);
+      expect(parseVoieQuelconque(texte), 'F', reason: texte);
+    }
+    expect(parseVoieQuelconque('VOQP'), 'V');
+    expect(parseTrack('VOQP'), isNull);
+    expect(parseTrack('FOO'), isNull);
+  });
+
+  test('train formé de deux rames : aucune voie occupée', () {
+    final p = _lire('programme_deux_rames.xlsx');
+    expect(p.lignesIgnorees, 0);
+    final occ = occupationsVoies(lierMateriel(p.lignesVoies));
+    expect(
+      [
+        for (final o in occ)
+          if (o.voie == 'F') (o.train, o.debut, o.fin),
+      ],
+      [
+        ('839762 → 839771', 1200.0, 1320.0),
+        ('839671 → 839771', 1282.0, 1320.0),
+      ],
+    );
+    expect(occ.any((o) => o.conflit), isFalse);
+    expect(p.arrivees.firstWhere((a) => a.train == '839671').voie, 'F');
+  });
+
   group('barres de matériel identiques au PC', () {
     final attendu = jsonDecode(
       File('test/donnees/occupation_reutilisation_attendue.json')

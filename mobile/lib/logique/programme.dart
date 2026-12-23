@@ -148,16 +148,18 @@ double? parseClock(Object? valeur) {
 String? normalizeTrain(Object? valeur) =>
     parseTrainNumber(valeur)?.$2.toString();
 
+/// Voie A à G en tête de case, y compris notée occupée (« FOQP »).
 String? parseTrack(Object? valeur) {
-  final m = RegExp(r'^([A-G])(?:\s|$)')
+  final m = RegExp(r'^([A-G])(?:\s|$|OQ\s*P)')
       .firstMatch(texteCellule(valeur).toUpperCase());
   return m?.group(1);
 }
 
 /// Voie écrite comme une lettre seule en tête de case, y compris hors A–G
-/// (ex. « V ») ; null sinon (« voie 12 »). Comme parse_any_track du PC.
+/// (ex. « V ») ou notée occupée (« FOQP » : une autre rame est déjà à quai
+/// voie F) ; null sinon (« voie 12 »). Comme parse_any_track du PC.
 String? parseVoieQuelconque(Object? valeur) {
-  final m = RegExp(r'^([A-Z])(?:\s|$)')
+  final m = RegExp(r'^([A-Z])(?:\s|$|OQ\s*P)')
       .firstMatch(texteCellule(valeur).toUpperCase());
   return m?.group(1);
 }
@@ -171,11 +173,19 @@ String texteUneLigne(Object? valeur) =>
 
 /// Case « Réutilisation » : « du GR9855 » → (« du », « GR9855 »),
 /// « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »).
+///
+/// La tête ou la queue d'un train formé de deux rames (« pr T839771 »,
+/// « du Q839758 ») désigne le train lui-même : « 839771 », « 839758 ».
 (String, String) lireReutilisation(Object? valeur) {
   final texte = texteUneLigne(valeur);
   final m = RegExp(r'^(du|pr)\s+(.+)$', caseSensitive: false).firstMatch(texte);
-  if (m != null) return (m.group(1)!.toLowerCase(), m.group(2)!.trim());
-  return ('', texte);
+  final sens = m?.group(1)!.toLowerCase() ?? '';
+  final train = m?.group(2)!.trim() ?? texte;
+  final rame = RegExp(
+    r'^[TQ]\s*(\d+)$',
+    caseSensitive: false,
+  ).firstMatch(train);
+  return (sens, rame?.group(1) ?? train);
 }
 
 String? classifyZone(Object? valeur) {

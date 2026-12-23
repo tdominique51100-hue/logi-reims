@@ -203,16 +203,18 @@ def parse_train_number(value):
 
 
 def parse_track(value):
+    """Voie A à G en tête de case, y compris notée occupée (« FOQP »)."""
     text = str(value or "").strip().upper()
-    match = re.match(r"^([A-G])(?:\s|$)", text)
+    match = re.match(r"^([A-G])(?:\s|$|OQ\s*P)", text)
     return match.group(1) if match else None
 
 
 def parse_any_track(value):
     """Voie écrite comme une lettre seule en tête de case, y compris hors A–G
-    (ex. « V ») ; None sinon (« voie 12 »)."""
+    (ex. « V ») ou notée occupée (« FOQP » : le train arrive sur la voie F où
+    une autre rame est déjà à quai) ; None sinon (« voie 12 »)."""
     text = str(value or "").strip().upper()
-    match = re.match(r"^([A-Z])(?:\s|$)", text)
+    match = re.match(r"^([A-Z])(?:\s|$|OQ\s*P)", text)
     return match.group(1) if match else None
 
 
@@ -228,12 +230,15 @@ def cell_text(value):
 
 def parse_reuse(value):
     """Case « Réutilisation » : « du GR9855 » → (« du », « GR9855 »),
-    « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »)."""
+    « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »).
+
+    La tête ou la queue d'un train formé de deux rames (« pr T839771 »,
+    « du Q839758 ») désigne le train lui-même : « 839771 », « 839758 »."""
     text = cell_text(value)
     match = re.fullmatch(r"(du|pr)\s+(.+)", text, re.I)
-    if match:
-        return match.group(1).lower(), match.group(2).strip()
-    return "", text
+    direction, train = (match.group(1).lower(), match.group(2).strip()) if match else ("", text)
+    part = re.fullmatch(r"[TQ]\s*(\d+)", train, re.I)
+    return direction, part.group(1) if part else train
 
 
 def classify_zone(value):
