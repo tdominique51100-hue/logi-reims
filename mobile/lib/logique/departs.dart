@@ -119,6 +119,7 @@ List<LigneDepart> calculerDeparts({
   final voulues = destinationsParZone[zone];
   final jour = DateTime(maintenant.year, maintenant.month, maintenant.day);
   final lignes = <LigneDepart>[];
+  final affiches = <String>{}; // un train de deux rames : une seule ligne
   for (final d in programme.listeDeparts) {
     final train = parseTrainNumber(d.train)?.$1;
     final terminus = texteCellule(d.terminus);
@@ -131,7 +132,7 @@ List<LigneDepart> calculerDeparts({
     if (minutes == null) continue;
     final cle = d.cle;
     final cles = programme.lignesDuDepart(cle);
-    if (cles.first != cle) continue; // autre rame d'un train déjà affiché
+    if (!affiches.add(cles.first)) continue; // autre rame, déjà affichée
     final saisie = saisiesDuDepart(cles, saisies);
     final prevu = jour.add(Duration(seconds: (minutes * 60).round()));
     final (retard, origine) = retardRetenu(

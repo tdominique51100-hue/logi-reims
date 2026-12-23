@@ -52,6 +52,19 @@ def test_saisies_reunies_d_un_depart():
     assert lc.departure_entries(cles, {}, {}, {CLE_1, CLE_2})[2] is True
 
 
+def test_une_seule_ligne_affichee_meme_si_la_premiere_est_incomplete():
+    """Terminus absent (ou hors de la zone choisie) sur la première ligne : le
+    train reste affiché, avec son alarme, grâce à la seconde."""
+    def lignes(source, zone=None):
+        return [(d["key"], d["keys"], d["dest"]) for d in lc.shown_departures(source, zone)]
+    a, b = ("P", 5, 100, 0.5, "F", "LAON"), ("P", 6, 100, 0.5, "F", "SEDAN")
+    cles = ["P:5:100", "P:6:100"]
+    assert lignes([a, b]) == [("P:5:100", cles, "LAON")]
+    assert lignes([(*a[:5], None), b]) == [("P:6:100", cles, "SEDAN")]
+    assert lignes([a, b], ["Sedan"]) == [("P:6:100", cles, "SEDAN")]
+    assert lignes([a, b], ["Paris"]) == []
+
+
 class _Tableau:
     def selection(self):
         return (CLE_1,)
