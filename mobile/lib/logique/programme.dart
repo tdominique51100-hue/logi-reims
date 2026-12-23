@@ -267,6 +267,28 @@ class Programme {
   final int lignesIgnorees;
   final List<DepartProgramme> listeDeparts;
 
+  /// Lignes Excel d'un même départ : clé → clés du départ, dans l'ordre. Un
+  /// train formé de deux rames est écrit sur deux lignes (« du 839762 » et
+  /// « du 839671 ») : même numéro, même heure, même voie. Il compte pour un
+  /// seul train. Comme departure_twins du logiciel Windows.
+  late final Map<String, List<String>> _departsJumeaux = () {
+    final groupes = <(String, double, String), List<String>>{};
+    final jumeaux = <String, List<String>>{};
+    for (final d in listeDeparts) {
+      final train = parseTrainNumber(d.train)?.$1;
+      final minutes = parseClock(d.heure);
+      if (train == null || minutes == null) continue;
+      final voie = parseVoieQuelconque(d.voie) ?? plain(d.voie);
+      final groupe = groupes.putIfAbsent((train, minutes, voie), () => []);
+      groupe.add(d.cle);
+      jumeaux[d.cle] = groupe;
+    }
+    return jumeaux;
+  }();
+
+  /// Toutes les lignes du départ [cle] ([cle] seule pour une arrivée).
+  List<String> lignesDuDepart(String cle) => _departsJumeaux[cle] ?? [cle];
+
   /// Une ligne par train et par voie (heures d'arrivée et de départ), sans
   /// filtre de zone : sert à l'onglet « Voies ».
   final List<LigneVoie> lignesVoies;

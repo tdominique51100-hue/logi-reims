@@ -1283,6 +1283,46 @@ def toggle_cancelled_entry(cancelled, o):
     return True
 
 
+def same_train_bars(occupations, o):
+    """Barres du même train que « o », elle comprise : tête et queue, rames
+    accrochées au même départ (même règle que l'onglet Dévoiement)."""
+    keys = occupation_keys(o)
+    for indices in _unit_indices(occupations):
+        members = [occupations[i] for i in indices]
+        if any(occupation_keys(b) == keys for b in members):
+            return members
+    return [o]
+
+
+def departure_twins(source):
+    """Lignes Excel d'un même départ : {clé: [clés du départ, dans l'ordre]}.
+
+    « source » : départs lus par _legacy_departures. Un train formé de deux
+    rames est écrit sur deux lignes (« du 839762 » et « du 839671 ») : même
+    numéro, même heure, même voie. Il compte pour un seul train ; les saisies
+    sont écrites sur toutes ses lignes."""
+    groups, twins = {}, {}
+    for sheet, row, train_raw, raw_time, raw_track, _dest in source:
+        train, _value = parse_train_number(train_raw)
+        minutes = parse_clock(raw_time)
+        if not train or minutes is None:
+            continue
+        key = f"{sheet}:{row}:{train}"
+        group = groups.setdefault((train, minutes, parse_any_track(raw_track) or plain(raw_track)), [])
+        group.append(key)
+        twins[key] = group
+    return twins
+
+
+def departure_entries(keys, delays, track_changes, cancelled):
+    """Saisies d'un départ écrit sur les lignes « keys » : (retard, voie saisie
+    ou « », annulé). Annulé seulement si toutes ses lignes le sont : une rame
+    annulée dans l'onglet Voies n'empêche pas le train de partir."""
+    typed = max((int(delays.get(key, 0) or 0) for key in keys), default=0)
+    track = next((track_changes[key] for key in keys if track_changes.get(key)), "")
+    return typed, track, bool(keys) and all(key in cancelled for key in keys)
+
+
 def track_rows(occupations):
     """Lignes du tableau d'occupation : A à G, puis les autres voies trouvées
     (ex. « V »), par ordre alphabétique."""
@@ -1871,11 +1911,16 @@ def comparison_programme(departure_source, rows):
     (« departure_source ») et toutes les arrivées du programme (« rows », lignes
     « occupations » de workbook_schedule_full), quelles que soient la voie (V
     comprise) et la gare d'origine (même hors des zones de convergence).
-    Une seule arrivée par train et par heure (tête et queue d'un même train)."""
+    Une seule arrivée par train et par heure (tête et queue d'un même train) et
+    une seule ligne par départ (train formé de deux rames, voir departure_twins)."""
     programme = []
-    for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in departure_source:
+    twins = departure_twins(departure_source)
+    for sheet, row_num, train_raw, raw_time, raw_track, raw_dest in departure_source:
         minutes = parse_clock(raw_time)
         if minutes is None or not normalize_train(train_raw):
+            continue
+        key = f"{sheet}:{row_num}:{parse_train_number(train_raw)[0]}"
+        if twins.get(key, [key])[0] != key:
             continue
         programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
     seen = set()
@@ -2280,6 +2325,7 @@ class App(tk.Tk):
         self.convergence_error = None
         self.departure_rows = []
         self.departure_source = []
+        self.departure_twins = {}  # clé d'un départ → clés de toutes ses lignes Excel
         self.live_delays = {}
         self.sncf_token = _load_sncf_token()
         self.api_status = tk.StringVar(value="Synchronisation SNCF Live en attente")
@@ -3041,14 +3087,18 @@ class App(tk.Tk):
 
     def _set_train_track(self, o, track):
         """Voie modifiée à la main, partagée avec l'onglet Départs (sur toutes
-        les lignes Excel de la barre)."""
+        les lignes Excel du train, ses deux rames comprises)."""
         if not occupation_keys(o):
             return
-        set_track_entry(self.track_changes, o, track)
+        bars = same_train_bars(self.occupations, o)
+        for bar in bars:
+            set_track_entry(self.track_changes, bar, track)
+        several = len(bars) > 1
+        who = f"Train{'s' if several else ''} " + " et ".join(bar["train"] for bar in bars)
         if track == o["planned_track"]:
-            message = f"Train {o['train']} remis sur sa voie du programme ({track})."
+            message = f"{who} remis sur {'leur' if several else 'sa'} voie du programme ({track})."
         else:
-            message = f"Train {o['train']} déplacé sur la voie {track} (programme : {o['planned_track']})."
+            message = f"{who} déplacé{'s' if several else ''} sur la voie {track} (programme : {o['planned_track']})."
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed(message)
@@ -3201,7 +3251,8 @@ class App(tk.Tk):
         le plus grand entre le retard automatique et la saisie manuelle (règle
         de l'onglet Départs). « extra » : retards d'essai {clé: minutes} de la
         fiche d'un train, à la place des saisies."""
-        manual = {**self.manual_delays, **(extra or {})}
+        trial = {k: minutes for key, minutes in (extra or {}).items() for k in self.departure_twins.get(key, [key])}
+        manual = {**self.manual_delays, **trial}
 
         def delay_of(part):
             try:
@@ -3327,10 +3378,11 @@ class App(tk.Tk):
         notes = [f"{c['unit']['train']} voie {c['to']}" for c in changes]
         if delay:
             key, minutes = delay
-            if minutes:
-                self.manual_delays[key] = minutes
-            else:
-                self.manual_delays.pop(key, None)
+            for k in self.departure_twins.get(key, [key]):
+                if minutes:
+                    self.manual_delays[k] = minutes
+                else:
+                    self.manual_delays.pop(k, None)
         if notes:
             message = "Dévoiement appliqué : " + " · ".join(notes)
         elif delay:
@@ -3878,10 +3930,12 @@ class App(tk.Tk):
         form = ttk.Frame(dlg, padding=px(16))
         form.pack(fill="both", expand=True)
         ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=px(8))
-        delay = tk.StringVar(value=str(self.manual_delays.get(key, 0)))
+        keys = self.departure_twins.get(key, [key])
+        typed_delay, typed_track, _cancelled = departure_entries(keys, self.manual_delays, self.track_changes, self.cancelled)
+        delay = tk.StringVar(value=str(typed_delay))
         ttk.Entry(form, textvariable=delay, width=10).grid(row=0, column=1, sticky="e")
         ttk.Label(form, text="Voie modifiée (facultatif)").grid(row=1, column=0, sticky="w", pady=px(8))
-        track = tk.StringVar(value=self.track_changes.get(key, ""))
+        track = tk.StringVar(value=typed_track)
         ttk.Entry(form, textvariable=track, width=10).grid(row=1, column=1, sticky="e")
         def save():
             try:
@@ -3891,15 +3945,16 @@ class App(tk.Tk):
             except ValueError:
                 messagebox.showerror("Valeur invalide", "Le retard doit être un nombre entier positif.", parent=dlg)
                 return
-            if mins:
-                self.manual_delays[key] = mins
-            else:
-                self.manual_delays.pop(key, None)
             new_track = track.get().strip()
-            if new_track:
-                self.track_changes[key] = new_track
-            else:
-                self.track_changes.pop(key, None)
+            for k in keys:
+                if mins:
+                    self.manual_delays[k] = mins
+                else:
+                    self.manual_delays.pop(k, None)
+                if new_track:
+                    self.track_changes[k] = new_track
+                else:
+                    self.track_changes.pop(k, None)
             self._save_departure_settings()
             dlg.destroy()
             self._refresh_departures()
@@ -3913,11 +3968,12 @@ class App(tk.Tk):
         values = self._selected_departure()
         if not values:
             return
-        key, train = self.departure_tree.selection()[0], values[3]
-        if key in self.cancelled:
-            self.cancelled.remove(key)
+        key = self.departure_tree.selection()[0]
+        keys = self.departure_twins.get(key, [key])
+        if all(k in self.cancelled for k in keys):
+            self.cancelled.difference_update(keys)
         else:
-            self.cancelled.add(key)
+            self.cancelled.update(keys)
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed()
@@ -4063,6 +4119,7 @@ class App(tk.Tk):
             self._set_pill(self.pill_excel, "error", "illisible")
             return
         self.departure_source = source
+        self.departure_twins = departure_twins(source)
         self._set_pill(self.pill_excel, "ok", self.file_path.name if len(self.file_path.name) <= 28 else self.file_path.name[:25] + "…")
         selected_zone = self.departure_zone.get()
         wanted = self.destinations_by_zone.get(selected_zone) if selected_zone in self.destinations_by_zone else None
@@ -4090,12 +4147,15 @@ class App(tk.Tk):
             if minutes is None:
                 continue
             key = f"{sheet}:{rownum}:{train}"
+            keys = self.departure_twins.get(key, [key])
+            if keys[0] != key:
+                continue  # autre rame d'un train déjà affiché
+            typed_delay, typed_track, cancelled = departure_entries(keys, self.manual_delays, self.track_changes, self.cancelled)
             hour = datetime.combine(now.date(), time()) + timedelta(minutes=minutes)
             # Retard retenu = le plus grand entre SNCF Live, Carto Tchoo et la saisie manuelle.
-            delay, origin = self._effective_delay(train, int(self.manual_delays.get(key, 0) or 0))
+            delay, origin = self._effective_delay(train, typed_delay)
             estimated = hour + timedelta(minutes=delay)
-            cancelled = key in self.cancelled
-            track = self.track_changes.get(key, str(raw_track or "—"))
+            track = typed_track or str(raw_track or "—")
             if cancelled:
                 tag, state = "ANNULE", "ANNULÉ"
             else:

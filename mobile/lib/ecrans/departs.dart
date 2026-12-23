@@ -123,10 +123,11 @@ class EcranDeparts extends StatelessWidget {
   /// train de l'onglet Voies. Le retard et la voie choisis ne s'appliquent
   /// qu'à « Enregistrer » ; l'annulation, tout de suite.
   Future<void> _modifier(BuildContext context, LigneDepart d) async {
+    final saisie = etat.saisiesDepart(d.cle);
     final retard = TextEditingController(
-      text: '${etat.saisies.retards[d.cle] ?? ''}',
+      text: saisie.retard > 0 ? '${saisie.retard}' : '',
     );
-    var voie = etat.saisies.voies[d.cle] ?? '';
+    var voie = saisie.voie;
     final annule = d.etat == EtatDepart.annule;
     const intitule = TextStyle(
       fontSize: 12,

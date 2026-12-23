@@ -13,6 +13,7 @@ import 'package:logi_reims/ecrans/devoiement.dart';
 import 'package:logi_reims/ecrans/reglages.dart';
 import 'package:logi_reims/ecrans/voies.dart';
 import 'package:logi_reims/etat.dart';
+import 'package:logi_reims/logique/departs.dart';
 import 'package:logi_reims/logique/devoiement.dart';
 import 'package:logi_reims/logique/gare_en_direct.dart';
 import 'package:logi_reims/logique/mises_a_jour.dart';
@@ -360,6 +361,65 @@ void main() {
     expect(occ('839608 → 839256').annule, isTrue);
     etat.basculerAnnulationTrain(occ('839608 → 839256').ligne);
     expect(etat.saisies.annules, isEmpty);
+  });
+
+  // Train formé de deux rames, écrit sur deux lignes (version 1.5.1) : mêmes
+  // règles que le logiciel Windows (tests/test_deux_rames.py).
+  testWidgets('train formé de deux rames : un seul train partout', (
+    tester,
+  ) async {
+    final (etat, _) = await preparer(
+      tester,
+      fichier: 'programme_deux_rames.xlsx',
+      heure: DateTime(2026, 12, 20, 19, 50),
+    );
+    const cle1 = 'Programme:8:839771', cle2 = 'Programme:9:839771';
+    const voieF = {'Programme:5:839762', 'Programme:7:839671', cle1, cle2};
+    Occupation occ(String train) =>
+        etat.occupations.firstWhere((o) => o.train == train);
+    LigneDepart depart() =>
+        etat.departs.singleWhere((d) => d.train == '839771');
+    expect(etat.occupations.any((o) => o.conflit), isFalse);
+    expect(depart().cle, cle1);
+    expect(
+      programmePourComparaison(etat.programme!)
+          .where((p) => p.train == '839771')
+          .length,
+      1,
+    );
+
+    // Onglet Voies : les deux rames bougent ensemble.
+    etat.changerVoieTrain(occ('839671 → 839771').ligne, 'G');
+    expect(etat.saisies.voies, {for (final c in voieF) c: 'G'});
+    expect(occ('839762 → 839771').voie, 'G');
+    expect(depart().voie, 'G');
+    etat.changerVoieTrain(occ('839762 → 839771').ligne, 'F');
+    expect(etat.saisies.voies, isEmpty);
+
+    // Onglet Départs : retard, voie et annulation sur les deux lignes.
+    etat.modifierDepart(cle1, retard: 10, voie: 'B');
+    expect(etat.saisies.retards, {cle1: 10, cle2: 10});
+    expect(etat.saisies.voies, {cle1: 'B', cle2: 'B'});
+    etat.modifierDepart(cle1, retard: 0, voie: '');
+    expect(etat.saisies.vide, isTrue);
+    etat.basculerAnnulation(cle1);
+    expect(etat.saisies.annules, {cle1, cle2});
+    expect(depart().etat, EtatDepart.annule);
+    etat.basculerAnnulation(cle1);
+    expect(etat.saisies.annules, isEmpty);
+
+    // Une seule rame annulée dans l'onglet Voies : l'autre reste, le train part.
+    etat.basculerAnnulationTrain(occ('839671 → 839771').ligne);
+    expect(occ('839671 → 839771').annule, isTrue);
+    expect(occ('839762 → 839771').annule, isFalse);
+    expect(depart().etat, isNot(EtatDepart.annule));
+
+    // Une saisie d'avant la 1.5.1, sur la seule 2ᵉ ligne, est quand même lue.
+    etat.saisies.annules.clear();
+    etat.saisies.retards[cle2] = 12;
+    etat.modifierDepart('Programme:5:839762'); // recalcule
+    expect(depart().retard, 12);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('onglet Voies : feuille avec réutilisation et voie V', (

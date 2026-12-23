@@ -237,19 +237,34 @@ class EtatAppli extends ChangeNotifier {
   // -------------------------------------------------------------------------
   // Saisies manuelles
   // -------------------------------------------------------------------------
-  void modifierDepart(String cle, {int? retard, String? voie}) {
-    if (retard != null) {
+  /// Lignes Excel du départ [cle] : deux pour un train formé de deux rames.
+  List<String> _lignesDuDepart(String cle) =>
+      programme?.lignesDuDepart(cle) ?? [cle];
+
+  void _saisirRetard(String cle, int retard) {
+    for (final c in _lignesDuDepart(cle)) {
       if (retard > 0) {
-        saisies.retards[cle] = retard;
+        saisies.retards[c] = retard;
       } else {
-        saisies.retards.remove(cle);
+        saisies.retards.remove(c);
       }
     }
+  }
+
+  /// Retard et voie saisis pour un départ (fiche de l'onglet Départs).
+  ({int retard, String voie, bool annule}) saisiesDepart(String cle) =>
+      saisiesDuDepart(_lignesDuDepart(cle), saisies);
+
+  /// Retard ou voie d'un départ, sur toutes ses lignes Excel.
+  void modifierDepart(String cle, {int? retard, String? voie}) {
+    if (retard != null) _saisirRetard(cle, retard);
     if (voie != null) {
-      if (voie.trim().isEmpty) {
-        saisies.voies.remove(cle);
-      } else {
-        saisies.voies[cle] = voie.trim().toUpperCase();
+      for (final c in _lignesDuDepart(cle)) {
+        if (voie.trim().isEmpty) {
+          saisies.voies.remove(c);
+        } else {
+          saisies.voies[c] = voie.trim().toUpperCase();
+        }
       }
     }
     _enregistrerSaisies();
@@ -257,18 +272,29 @@ class EtatAppli extends ChangeNotifier {
   }
 
   /// Change la voie d'un train depuis l'onglet Voies : la saisie vaut pour
-  /// toutes les lignes Excel de la barre (arrivée et départ du même matériel).
-  /// Revenir à la voie du programme efface la saisie.
-  void changerVoieTrain(LigneVoie ligne, String voie) {
-    for (final cle in ligne.cles) {
-      if (voie == ligne.voieProgramme) {
-        saisies.voies.remove(cle);
-      } else {
-        saisies.voies[cle] = voie.trim().toUpperCase();
+  /// toutes les lignes Excel du train (arrivée et départ du même matériel, et
+  /// ses deux rames si elles partent ensemble, comme l'onglet Dévoiement).
+  /// Revenir à la voie du programme efface la saisie. Renvoie les trains
+  /// déplacés (« 839762 → 839771 », « 839671 → 839771 »).
+  List<String> changerVoieTrain(LigneVoie ligne, String voie) {
+    final unite = unitesDeplacables(barres)
+        .where((u) => u.barres.any((b) => listEquals(b.ligne.cles, ligne.cles)))
+        .firstOrNull;
+    final lignes = unite == null
+        ? [ligne]
+        : [for (final b in unite.barres) b.ligne];
+    for (final l in lignes) {
+      for (final cle in l.cles) {
+        if (voie == l.voieProgramme) {
+          saisies.voies.remove(cle);
+        } else {
+          saisies.voies[cle] = voie.trim().toUpperCase();
+        }
       }
     }
     _enregistrerSaisies();
     _recalculer();
+    return [for (final l in lignes) l.train];
   }
 
   // -------------------------------------------------------------------------
@@ -283,7 +309,7 @@ class EtatAppli extends ChangeNotifier {
   /// (règle de l'onglet Départs). [essai] : retard d'essai de la fiche.
   List<BarreReelle> _barres(List<Occupation> occ, (String, int)? essai) =>
       barresReelles(occ, (p) {
-        final saisi = essai != null && essai.$1 == p.cle
+        final saisi = essai != null && _lignesDuDepart(essai.$1).contains(p.cle)
             ? essai.$2
             : saisies.retards[p.cle] ?? 0;
         return retardRetenu(p.train, _retardsSource, saisi).$1;
@@ -328,13 +354,7 @@ class EtatAppli extends ChangeNotifier {
     (String, int)? retard,
   ) {
     devoiement.appliquerDevoiement(saisies, changements);
-    if (retard != null) {
-      if (retard.$2 > 0) {
-        saisies.retards[retard.$1] = retard.$2;
-      } else {
-        saisies.retards.remove(retard.$1);
-      }
-    }
+    if (retard != null) _saisirRetard(retard.$1, retard.$2);
     final String message;
     if (changements.isNotEmpty) {
       message =
@@ -354,8 +374,14 @@ class EtatAppli extends ChangeNotifier {
     return message;
   }
 
+  /// Annule ou rétablit un départ, sur toutes ses lignes Excel.
   void basculerAnnulation(String cle) {
-    if (!saisies.annules.remove(cle)) saisies.annules.add(cle);
+    final cles = _lignesDuDepart(cle);
+    if (cles.every(saisies.annules.contains)) {
+      saisies.annules.removeAll(cles);
+    } else {
+      saisies.annules.addAll(cles);
+    }
     _enregistrerSaisies();
     _recalculer();
   }

@@ -38,6 +38,22 @@ class Saisies {
   );
 }
 
+/// Saisies d'un départ écrit sur les lignes [cles] : retard, voie saisie (ou
+/// « ») et annulation. Annulé seulement si toutes ses lignes le sont : une rame
+/// annulée dans l'onglet Voies n'empêche pas le train de partir.
+({int retard, String voie, bool annule}) saisiesDuDepart(
+  List<String> cles,
+  Saisies saisies,
+) => (
+  retard: cles
+      .map((c) => saisies.retards[c] ?? 0)
+      .fold(0, (a, b) => a > b ? a : b),
+  voie: cles
+      .map((c) => saisies.voies[c] ?? '')
+      .firstWhere((v) => v.isNotEmpty, orElse: () => ''),
+  annule: cles.isNotEmpty && cles.every(saisies.annules.contains),
+);
+
 enum EtatDepart { urgent, approche, retard, normal, annule }
 
 class LigneDepart {
@@ -114,19 +130,22 @@ List<LigneDepart> calculerDeparts({
     final minutes = parseClock(d.heure);
     if (minutes == null) continue;
     final cle = d.cle;
+    final cles = programme.lignesDuDepart(cle);
+    if (cles.first != cle) continue; // autre rame d'un train déjà affiché
+    final saisie = saisiesDuDepart(cles, saisies);
     final prevu = jour.add(Duration(seconds: (minutes * 60).round()));
     final (retard, origine) = retardRetenu(
       train,
       retardsSource,
-      saisies.retards[cle] ?? 0,
+      saisie.retard,
       causes: causesSource,
     );
     final estime = prevu.add(Duration(minutes: retard));
-    final annule = saisies.annules.contains(cle);
+    final annule = saisie.annule;
     final voieProgramme = texteCellule(d.voie).isEmpty
         ? '—'
         : texteCellule(d.voie);
-    final voie = saisies.voies[cle] ?? voieProgramme;
+    final voie = saisie.voie.isEmpty ? voieProgramme : saisie.voie;
     final restant = estime.difference(maintenant).inSeconds / 60;
     EtatDepart etat;
     if (annule) {
