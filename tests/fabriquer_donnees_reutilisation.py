@@ -98,6 +98,39 @@ LIGNES = [
 ]
 
 
+# Raccordements prévus (version 1.5.2) : « FOQP » = le train arrive sur la voie F
+# déjà occupée, pour s'y raccorder. Une situation par voie.
+RACCORDEMENT = RACINE / "mobile" / "test" / "donnees" / "programme_raccordement.xlsx"
+ATTENDU_RACCORDEMENT = RACINE / "mobile" / "test" / "donnees" / "raccordement_attendu.json"
+
+
+def _sp(train, arrivee, voie, vers=None, heure=None):
+    """Arrivée qui reste à quai (SP), réutilisée ou non par le train « vers »."""
+    return (train, h(arrivee), None, voie, "LAON", "REIMS", "SP", 1, "X76500", f"pr {vers}" if vers else None,
+            h(heure) if heure else None, None, None)
+
+
+LIGNES_RACCORDEMENT = [
+    # F : la colonne Réutilisation ne relie pas la rame qui se raccorde.
+    _sp(839762, "20:00", "F", 839771, "22:00"),
+    _sp(839671, "21:22", "FOQP"),
+    # A : raccordement entre deux trains notés pour des départs différents, puis
+    # un 3e train sans note, qui arrive sur la voie occupée : vraie alerte.
+    _sp(839200, "20:00", "A", 839201, "21:00"),
+    _sp(839300, "20:30", "A OQP", 839301, "21:30"),
+    _sp(839400, "20:45", "A", 839401, "21:10"),
+    # B : le train d'avant doit être parti quand le train noté OQP arrive.
+    _sp(839500, "20:00", "B", 839501, "20:20"),
+    _sp(839600, "20:30", "B\nOQP", 839601, "20:50"),
+    # C : deux trains sans note : vraie alerte.
+    _sp(839610, "20:00", "C", 839611, "21:00"),
+    _sp(839612, "20:35", "C", 839613, "20:55"),
+    # D : le train à quai n'a qu'une heure de départ au programme.
+    (839620, None, h("21:00"), "D", "REIMS", "LAON", None, 1, "X76500", None, None, None, None),
+    _sp(839622, "20:40", "DOQP", 839623, "21:20"),
+]
+
+
 def ecrire_feuille(chemin=FEUILLE, lignes=LIGNES, titres=TITRES):
     """Écrit la feuille : titre en ligne 1, commentaires en ligne 2, titres des
     colonnes en ligne 4 (Matériel et Réutilisation fusionnés sur 2 cases)."""
@@ -248,10 +281,48 @@ def ecrire_devoiement():
                                   encoding="utf-8")
 
 
+# Situations rejouées sur PC et sur Android : (nom, retards, voies saisies).
+SITUATIONS_RACCORDEMENT = [
+    ("programme", {}, {}),
+    ("train à quai en retard : il devrait être parti", {"839500": 20}, {}),
+    ("ordre inversé : le train à quai arrive après", {"839200": 45}, {}),
+    ("train noté OQP déplacé à la main", {}, {"839300": "C"}),
+    ("les deux trains du raccordement déplacés ensemble", {}, {"839200": "G", "839300": "G"}),
+    ("raccordement en retard, train à quai aussi", {"839762": 10, "839671": 15}, {}),
+]
+
+
+def calculer_raccordement(chemin=RACCORDEMENT):
+    """Voies occupées calculées par le PC pour chaque situation (écart 5 min)."""
+    if str(RACINE) not in sys.path:
+        sys.path.insert(0, str(RACINE))
+    import logi_convergences as lc
+
+    lignes = lc.link_material(lc.workbook_schedule_full(chemin)["occupations"])
+    resultat = []
+    for nom, retards, voies in SITUATIONS_RACCORDEMENT:
+        saisies = {p["key"]: voies[p["train"]] for r in lignes for p in r["parts"] if p["train"] in voies}
+        occ = lc.track_occupations(lc.apply_track_entries(lignes, saisies, set()))
+        barres = lc.effective_bars(occ, lambda partie: retards.get(partie["train"], 0))
+        resultat.append({
+            "nom": nom, "retards": retards, "voies": saisies,
+            "occupations": [{"train": o["train"], "track": o["track"], "conflict": o["conflict"],
+                             "conflicts_with": o["conflicts_with"], "text": lc.track_occupation_text(o)} for o in occ],
+            "problemes": [lc.problem_text(p) for p in lc.track_problems(barres)],
+            "proposition": lc.propose_devoiement(barres, 5)["text"]})
+    return resultat
+
+
+def ecrire_raccordement():
+    ATTENDU_RACCORDEMENT.write_text(json.dumps(calculer_raccordement(), ensure_ascii=False, indent=1) + "\n",
+                                    encoding="utf-8")
+
+
 def main():
     ecrire_feuille()
     ecrire_feuille(DEUX_VOIES, LIGNES_DEUX_VOIES)
     ecrire_feuille(DEUX_RAMES, LIGNES_DEUX_RAMES)
+    ecrire_feuille(RACCORDEMENT, LIGNES_RACCORDEMENT)
     print(f"Feuille écrite : {FEUILLE.relative_to(RACINE)}")
     ecrire_attendu()
     print(f"Résultat attendu écrit : {ATTENDU.relative_to(RACINE)}")
@@ -261,6 +332,8 @@ def main():
     print(f"Dévoiement attendu écrit : {ATTENDU_DEVOIEMENT.relative_to(RACINE)}")
     ecrire_occupation_saisies()
     print(f"Saisies attendues écrites : {ATTENDU_SAISIES.relative_to(RACINE)}")
+    ecrire_raccordement()
+    print(f"Raccordements attendus écrits : {ATTENDU_RACCORDEMENT.relative_to(RACINE)}")
     return 0
 
 

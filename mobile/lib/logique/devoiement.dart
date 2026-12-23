@@ -126,11 +126,17 @@ bool _memeTrain(LigneVoie a, LigneVoie b) {
       (gd != null && gd.isNotEmpty && gd == b.groupeDepart);
 }
 
+/// L'un des deux trains se raccorde à l'autre comme prévu (note « OQP »).
+bool _raccordementPrevu(BarreReelle a, BarreReelle b) =>
+    seRaccorde(a.occupation, b.occupation, reelX: a.debut, reelY: b.debut) ||
+    seRaccorde(b.occupation, a.occupation, reelX: b.debut, reelY: a.debut);
+
 /// Deux barres réelles en conflit si elles sont sur la même voie (annulées,
-/// parties d'un même train et paires toutes deux passées ne comptent pas).
+/// parties d'un même train, raccordements prévus et paires toutes deux passées
+/// ne comptent pas).
 bool _chevauchent(BarreReelle a, BarreReelle b) {
   if (a.annule || b.annule || (a.passee && b.passee)) return false;
-  if (_memeTrain(a.ligne, b.ligne)) return false;
+  if (_memeTrain(a.ligne, b.ligne) || _raccordementPrevu(a, b)) return false;
   return a.debut < b.fin && b.debut < a.fin;
 }
 
@@ -452,6 +458,19 @@ class _Recherche {
         }
       }
     }
+    // Raccordements prévus (paires d'unités d'une même voie) : à garder ensemble.
+    for (var i = 0; i < barres.length; i++) {
+      for (var j = 0; j < i; j++) {
+        final a = barres[i], b = barres[j], u = uniteDe[i], v = uniteDe[j];
+        if (u != v &&
+            a.voie == b.voie &&
+            !a.annule &&
+            !b.annule &&
+            _raccordementPrevu(a, b)) {
+          raccordements.add(_paire(math.min(u, v), math.max(u, v)));
+        }
+      }
+    }
     // Arrivées et départs (une fois par unité, train et heure).
     final vus = <String>{};
     for (final (i, b) in barres.indexed) {
@@ -527,6 +546,7 @@ class _Recherche {
   late final List<List<int>> departsUnite;
   final b0 = <int>{};
   final c0 = <int>{};
+  final raccordements = <int>{};
 
   String voie(Map<int, String> etat, int u) => etat[u] ?? base[u];
 
@@ -583,7 +603,8 @@ class _Recherche {
       math.max(barres[p ~/ _m].debut, barres[p % _m].debut);
 
   /// Ce qui empêche un état d'être une solution pour un groupe : un problème
-  /// du groupe encore là, une voie occupée nouvelle, une convergence créée.
+  /// du groupe encore là, une voie occupée nouvelle, une convergence créée, un
+  /// raccordement prévu séparé.
   List<_Souci> soucis(Map<int, String> etat, Set<int> groupe) {
     final r = <_Souci>[
       for (final p in conflits(etat))
@@ -591,6 +612,9 @@ class _Recherche {
           (heureConflit(p), 0, voie(etat, uniteDe[p ~/ _m]), p),
       for (final p in convergences(etat))
         if (!c0.contains(p)) (arrivees[p ~/ _m].minutes, 1, '', p),
+      for (final p in raccordements)
+        if (voie(etat, p ~/ _m) != voie(etat, p % _m))
+          (math.max(unites[p ~/ _m].debut, unites[p % _m].debut), 2, '', p),
     ];
     r.sort(_compareSouci);
     return r;
@@ -600,6 +624,8 @@ class _Recherche {
     final p = s.$4;
     final us = s.$2 == 0
         ? {uniteDe[p ~/ _m], uniteDe[p % _m]}
+        : s.$2 == 2
+        ? {p ~/ _m, p % _m}
         : {arrivees[p ~/ _m].unite, departs[p % _m].unite};
     return _trie(us.toList()..sort(), (a, b) {
       final c = unites[a].debut.compareTo(unites[b].debut);

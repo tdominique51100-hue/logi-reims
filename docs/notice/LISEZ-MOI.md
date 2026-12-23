@@ -49,7 +49,7 @@ TZ=Europe/Paris LOCALAPPDATA=/tmp/profil FONTCONFIG_FILE=$PWD/outils/fonts.conf 
   python3 -I outils/captures.py ../.. img donnees/carto_tchoo_reims_2026-12-02.json /tmp/notice_demo.xlsx /tmp/horloge.txt
 python3 -I outils/annoter.py img annot
 node outils/carte.js img/16_carte.png        # page Carto Tchoo (réseau nécessaire)
-node outils/pdf.js "$PWD/notice.html" ../Notice_Logi_Reims.pdf "Logi Reims 1.5.1 — notice d'utilisation du logiciel PC"
+node outils/pdf.js "$PWD/notice.html" ../Notice_Logi_Reims.pdf "Logi Reims 1.5.2 — notice d'utilisation du logiciel PC"
 ```
 
 `captures.py` écrit `img/reperes.json` : les cadres des repères numérotés sont calculés
@@ -74,7 +74,7 @@ EOF
 cd ../docs/notice
 node outils/captures_android.js http://127.0.0.1:8765/ tel/img
 python3 -I outils/annoter.py tel/img tel/annot 2
-node outils/pdf.js "$PWD/android.html" ../Notice_Logi_Reims_Android.pdf "Logi Reims 1.5.1 — notice d'utilisation de l'appli Android"
+node outils/pdf.js "$PWD/android.html" ../Notice_Logi_Reims_Android.pdf "Logi Reims 1.5.2 — notice d'utilisation de l'appli Android"
 kill %1                                       # arrête le petit serveur web
 ```
 
