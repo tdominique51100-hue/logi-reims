@@ -178,13 +178,15 @@ class TrainProgramme {
 /// Trains du programme comparés à Carto Tchoo : tous les départs lus et toutes
 /// les arrivées du programme, quelles que soient la voie (V comprise) et la
 /// gare d'origine (même hors des zones de convergence) ; une seule arrivée par
-/// train et par heure (tête et queue d'un même train). Comme
-/// comparison_programme du logiciel Windows.
+/// train et par heure (tête et queue d'un même train), un seul départ pour un
+/// train formé de deux rames. Comme comparison_programme du logiciel Windows.
 List<TrainProgramme> programmePourComparaison(Programme p) {
   final vues = <String>{};
   return [
     for (final d in p.listeDeparts)
-      if (parseClock(d.heure) != null && normalizeTrain(d.train) != null)
+      if (parseClock(d.heure) != null &&
+          normalizeTrain(d.train) != null &&
+          p.lignesDuDepart(d.cle).first == d.cle)
         TrainProgramme(
           'Départ',
           texteCellule(d.train),

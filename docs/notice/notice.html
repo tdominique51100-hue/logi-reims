@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Logi Reims 1.5.0 — Notice d'utilisation du logiciel PC</title>
+<title>Logi Reims 1.5.1 — Notice d'utilisation du logiciel PC</title>
 <link rel="stylesheet" href="charte.css">
 </head>
 <body>
@@ -16,12 +16,12 @@
       <h1>LOGI REIMS</h1>
       <div class="sous">Départs en direct · alarmes · convergences · occupation des voies · dévoiement · comparaison Carto Tchoo</div>
     </div>
-    <div class="version">VERSION 1.5.0</div>
+    <div class="version">VERSION 1.5.1</div>
   </div>
   <figure><img src="img/02_departs.png" alt="Fenêtre principale de Logi Reims"></figure>
   <p class="chapeau">Cette notice s'adresse à toute personne qui découvre Logi Reims au poste, et peut servir de support pour le présenter. Elle suit l'ordre d'une prise de poste : démarrer le logiciel, charger le programme du jour, surveiller les départs, traiter les alarmes, vérifier les convergences et l'occupation des voies, dévoyer un train en retard, comparer avec Carto Tchoo.</p>
   <div class="encadre info"><b class="titre">Vous utilisez l'appli Android ?</b>Elle a sa propre notice : <b>Notice_Logi_Reims_Android.pdf</b>, jointe à la même page de téléchargement.</div>
-  <div class="pied"><span>Logi Reims 1.5.0 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
+  <div class="pied"><span>Logi Reims 1.5.1 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
 </div>
 
 <!-- ===================== SOMMAIRE ===================== -->
@@ -56,12 +56,11 @@
     <div class="carte violet"><h4>Dévoiement</h4><p>Les voies occupées à venir, retards compris, et la proposition qui les règle avec le moins de changements de voie.</p></div>
     <div class="carte vert"><h4>Comparaison Carto Tchoo</h4><p>Le programme Excel comparé train par train à Carto Tchoo : heure, voie, terminus, retard.</p></div>
   </div>
-  <div class="encadre info"><b class="titre">Nouveau dans la version 1.5.0</b>
+  <div class="encadre info"><b class="titre">Nouveau dans la version 1.5.1</b>
     <ul class="serre">
-      <li>Onglet <b>« Dévoiement »</b> : un train en retard encore à quai quand le suivant arrive, ou qui arrive sur une voie déjà prise, est signalé ; « Proposer » cherche le moins de changements de voie, sans créer de convergence (chapitre 10).</li>
-      <li>Les <b>convergences suivent les voies modifiées</b> (onglets Départs, Occupation des voies et Dévoiement) ; un train annulé n'en donne plus (chapitre 8).</li>
-      <li>Un train passé sur la <b>voie V</b> est dessiné sur la ligne V de l'onglet Occupation des voies (chapitre 9).</li>
-      <li><b>Affichage net</b> sur les écrans agrandis par Windows (125 %, 150 %…), <b>voies en bandes</b> faciles à suivre et <b>onglets</b> mieux délimités.</li>
+      <li><b>Train formé de deux rames</b> : écrit sur deux lignes de départ (« du 839762 » et « du 839671 »), il compte pour <b>un seul train</b> : une ligne et une alarme dans Départs, aucune fausse alerte « voie occupée », et ses deux rames changent de voie ensemble (chapitre 9).</li>
+      <li>Voie notée occupée dans le programme (« <b>FOQP</b> ») : elle est lue comme la voie F.</li>
+      <li>Depuis la 1.5.0 : onglet <b>« Dévoiement »</b> (chapitre 10), <b>convergences qui suivent les voies modifiées</b> (chapitre 8), train passé sur la <b>voie V</b> dessiné sur la ligne V (chapitre 9), <b>affichage net</b> sur les écrans agrandis par Windows.</li>
     </ul>
   </div>
 </section>
@@ -131,7 +130,7 @@
   <div class="deux etroit">
     <figure><img src="annot/09b_menu_aide.png" alt="Menu Aide"><figcaption>Menu Aide <span class="num">1</span> : vérifier à tout moment</figcaption></figure>
     <div>
-      <p>Pour vérifier à tout moment : menu <b>Aide › Rechercher une mise à jour…</b>. La ligne « Version 1.5.0 » du même menu indique la version installée.</p>
+      <p>Pour vérifier à tout moment : menu <b>Aide › Rechercher une mise à jour…</b>. La ligne « Version 1.5.1 » du même menu indique la version installée.</p>
       <p>La vérification au démarrage se coupe dans <b>Options › Vérifier les mises à jour au démarrage</b>.</p>
       <p class="petitgris">Sur un poste d'entreprise, le réseau peut bloquer la vérification : rien ne s'affiche alors au démarrage.</p>
     </div>
@@ -397,7 +396,7 @@
     <tr><td>Arrivée <b>SP</b> « pr 839918 » et départ <b>EP</b> « du 839913 »</td><td>Une seule barre <b>« 839913 → 839918 »</b>, de l'arrivée au départ.</td></tr>
     <tr><td>Départ « <b>de GRIL</b> », « de 27B »… avec l'heure de la manœuvre</td><td>« de GRIL ▸ 839703 » : la voie est occupée dès la manœuvre.</td></tr>
     <tr><td>Arrivée « <b>vers GRIL</b> », « vers 27B »…</td><td>Occupée jusqu'à l'heure écrite ; sans heure, 10 minutes estimées (pointillés).</td></tr>
-    <tr><td>Tête <b>T PASS</b> et queue <b>Q SP</b> du même train</td><td>Pas d'alerte entre elles : c'est le même train.</td></tr>
+    <tr><td><b>T PASS</b> et <b>Q SP</b>, ou <b>deux départs</b> du même train</td><td>Un seul train en <b>deux rames</b> : pas d'alerte entre elles, et elles changent de voie ensemble.</td></tr>
     <tr><td>Matériel, colonne Divers</td><td>Rappelés dans le détail du train.</td></tr>
   </table>
   <h3>Changer la voie d'un train ou l'annuler</h3>

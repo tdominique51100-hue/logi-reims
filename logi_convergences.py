@@ -48,7 +48,7 @@ MATERIAL_DEFAULT_MIN = 10
 
 # Version de Logi Reims (identique à celle de l'appli Android, mobile/pubspec.yaml ;
 # vérifié par les tests). À augmenter avant chaque publication.
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 # Les versions sont publiées sur la page « Releases » du dépôt GitHub (public).
 RELEASES_API = "https://api.github.com/repos/tdominique51100-hue/logi-reims/releases/latest"
 RELEASES_PAGE = "https://github.com/tdominique51100-hue/logi-reims/releases/latest"
@@ -203,16 +203,18 @@ def parse_train_number(value):
 
 
 def parse_track(value):
+    """Voie A à G en tête de case, y compris notée occupée (« FOQP »)."""
     text = str(value or "").strip().upper()
-    match = re.match(r"^([A-G])(?:\s|$)", text)
+    match = re.match(r"^([A-G])(?:\s|$|OQ\s*P)", text)
     return match.group(1) if match else None
 
 
 def parse_any_track(value):
     """Voie écrite comme une lettre seule en tête de case, y compris hors A–G
-    (ex. « V ») ; None sinon (« voie 12 »)."""
+    (ex. « V ») ou notée occupée (« FOQP » : le train arrive sur la voie F où
+    une autre rame est déjà à quai) ; None sinon (« voie 12 »)."""
     text = str(value or "").strip().upper()
-    match = re.match(r"^([A-Z])(?:\s|$)", text)
+    match = re.match(r"^([A-Z])(?:\s|$|OQ\s*P)", text)
     return match.group(1) if match else None
 
 
@@ -228,12 +230,15 @@ def cell_text(value):
 
 def parse_reuse(value):
     """Case « Réutilisation » : « du GR9855 » → (« du », « GR9855 »),
-    « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »)."""
+    « pr 839256 » → (« pr », « 839256 »), « 2721 » → (« », « 2721 »).
+
+    La tête ou la queue d'un train formé de deux rames (« pr T839771 »,
+    « du Q839758 ») désigne le train lui-même : « 839771 », « 839758 »."""
     text = cell_text(value)
     match = re.fullmatch(r"(du|pr)\s+(.+)", text, re.I)
-    if match:
-        return match.group(1).lower(), match.group(2).strip()
-    return "", text
+    direction, train = (match.group(1).lower(), match.group(2).strip()) if match else ("", text)
+    part = re.fullmatch(r"[TQ]\s*(\d+)", train, re.I)
+    return direction, part.group(1) if part else train
 
 
 def classify_zone(value):
@@ -1278,6 +1283,68 @@ def toggle_cancelled_entry(cancelled, o):
     return True
 
 
+def same_train_bars(occupations, o):
+    """Barres du même train que « o », elle comprise : tête et queue, rames
+    accrochées au même départ (même règle que l'onglet Dévoiement)."""
+    keys = occupation_keys(o)
+    for indices in _unit_indices(occupations):
+        members = [occupations[i] for i in indices]
+        if any(occupation_keys(b) == keys for b in members):
+            return members
+    return [o]
+
+
+def departure_twins(source):
+    """Lignes Excel d'un même départ : {clé: [clés du départ, dans l'ordre]}.
+
+    « source » : départs lus par _legacy_departures. Un train formé de deux
+    rames est écrit sur deux lignes (« du 839762 » et « du 839671 ») : même
+    numéro, même heure, même voie. Il compte pour un seul train ; les saisies
+    sont écrites sur toutes ses lignes."""
+    groups, twins = {}, {}
+    for sheet, row, train_raw, raw_time, raw_track, _dest in source:
+        train, _value = parse_train_number(train_raw)
+        minutes = parse_clock(raw_time)
+        if not train or minutes is None:
+            continue
+        key = f"{sheet}:{row}:{train}"
+        group = groups.setdefault((train, minutes, parse_any_track(raw_track) or plain(raw_track)), [])
+        group.append(key)
+        twins[key] = group
+    return twins
+
+
+def shown_departures(source, wanted=None):
+    """Départs affichés et surveillés, une seule ligne par train : la première
+    de ses lignes Excel qui a une heure et un terminus (dans « wanted »,
+    terminus de la zone choisie, si une zone est choisie)."""
+    twins, shown, departures = departure_twins(source), set(), []
+    for sheet, row, train_raw, raw_time, raw_track, raw_dest in source:
+        train, _value = parse_train_number(train_raw)
+        dest = str(raw_dest or "").strip()
+        minutes = parse_clock(raw_time) if raw_time else None
+        if not train or not dest or minutes is None:
+            continue
+        if wanted and not any(plain(term) in plain(dest) for term in wanted):
+            continue
+        key = f"{sheet}:{row}:{train}"
+        keys = twins.get(key, [key])
+        if keys[0] in shown:
+            continue  # autre rame d'un train déjà affiché
+        shown.add(keys[0])
+        departures.append({"key": key, "keys": keys, "train": train, "minutes": minutes, "track": raw_track, "dest": dest})
+    return departures
+
+
+def departure_entries(keys, delays, track_changes, cancelled):
+    """Saisies d'un départ écrit sur les lignes « keys » : (retard, voie saisie
+    ou « », annulé). Annulé seulement si toutes ses lignes le sont : une rame
+    annulée dans l'onglet Voies n'empêche pas le train de partir."""
+    typed = max((int(delays.get(key, 0) or 0) for key in keys), default=0)
+    track = next((track_changes[key] for key in keys if track_changes.get(key)), "")
+    return typed, track, bool(keys) and all(key in cancelled for key in keys)
+
+
 def track_rows(occupations):
     """Lignes du tableau d'occupation : A à G, puis les autres voies trouvées
     (ex. « V »), par ordre alphabétique."""
@@ -1866,11 +1933,16 @@ def comparison_programme(departure_source, rows):
     (« departure_source ») et toutes les arrivées du programme (« rows », lignes
     « occupations » de workbook_schedule_full), quelles que soient la voie (V
     comprise) et la gare d'origine (même hors des zones de convergence).
-    Une seule arrivée par train et par heure (tête et queue d'un même train)."""
+    Une seule arrivée par train et par heure (tête et queue d'un même train) et
+    une seule ligne par départ (train formé de deux rames, voir departure_twins)."""
     programme = []
-    for _sheet, _row, train_raw, raw_time, raw_track, raw_dest in departure_source:
+    twins = departure_twins(departure_source)
+    for sheet, row_num, train_raw, raw_time, raw_track, raw_dest in departure_source:
         minutes = parse_clock(raw_time)
         if minutes is None or not normalize_train(train_raw):
+            continue
+        key = f"{sheet}:{row_num}:{parse_train_number(train_raw)[0]}"
+        if twins.get(key, [key])[0] != key:
             continue
         programme.append({"kind": "Départ", "train": train_raw, "minutes": minutes, "track": str(raw_track or "").strip(), "endpoint": str(raw_dest or "").strip()})
     seen = set()
@@ -2275,6 +2347,7 @@ class App(tk.Tk):
         self.convergence_error = None
         self.departure_rows = []
         self.departure_source = []
+        self.departure_twins = {}  # clé d'un départ → clés de toutes ses lignes Excel
         self.live_delays = {}
         self.sncf_token = _load_sncf_token()
         self.api_status = tk.StringVar(value="Synchronisation SNCF Live en attente")
@@ -3036,14 +3109,18 @@ class App(tk.Tk):
 
     def _set_train_track(self, o, track):
         """Voie modifiée à la main, partagée avec l'onglet Départs (sur toutes
-        les lignes Excel de la barre)."""
+        les lignes Excel du train, ses deux rames comprises)."""
         if not occupation_keys(o):
             return
-        set_track_entry(self.track_changes, o, track)
+        bars = same_train_bars(self.occupations, o)
+        for bar in bars:
+            set_track_entry(self.track_changes, bar, track)
+        several = len(bars) > 1
+        who = f"Train{'s' if several else ''} " + " et ".join(bar["train"] for bar in bars)
         if track == o["planned_track"]:
-            message = f"Train {o['train']} remis sur sa voie du programme ({track})."
+            message = f"{who} remis sur {'leur' if several else 'sa'} voie du programme ({track})."
         else:
-            message = f"Train {o['train']} déplacé sur la voie {track} (programme : {o['planned_track']})."
+            message = f"{who} déplacé{'s' if several else ''} sur la voie {track} (programme : {o['planned_track']})."
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed(message)
@@ -3196,7 +3273,8 @@ class App(tk.Tk):
         le plus grand entre le retard automatique et la saisie manuelle (règle
         de l'onglet Départs). « extra » : retards d'essai {clé: minutes} de la
         fiche d'un train, à la place des saisies."""
-        manual = {**self.manual_delays, **(extra or {})}
+        trial = {k: minutes for key, minutes in (extra or {}).items() for k in self.departure_twins.get(key, [key])}
+        manual = {**self.manual_delays, **trial}
 
         def delay_of(part):
             try:
@@ -3322,10 +3400,11 @@ class App(tk.Tk):
         notes = [f"{c['unit']['train']} voie {c['to']}" for c in changes]
         if delay:
             key, minutes = delay
-            if minutes:
-                self.manual_delays[key] = minutes
-            else:
-                self.manual_delays.pop(key, None)
+            for k in self.departure_twins.get(key, [key]):
+                if minutes:
+                    self.manual_delays[k] = minutes
+                else:
+                    self.manual_delays.pop(k, None)
         if notes:
             message = "Dévoiement appliqué : " + " · ".join(notes)
         elif delay:
@@ -3492,7 +3571,7 @@ class App(tk.Tk):
             ("1. Charger le programme", "Cliquez sur « Ouvrir le programme Excel » et choisissez le classeur du jour. Le même fichier alimente les onglets Départs en direct, Convergences et Occupation des voies. Le programme de départs est relu automatiquement toutes les 10 secondes."),
             ("2. Départs en direct", "Choisissez « Toutes les zones », « Zone 1 » ou « Zone 2 ». Le suivi SNCF Live est actualisé environ toutes les 30 secondes lorsque le réseau et le service sont accessibles. Double-cliquez sur un train, ou faites un clic droit, pour saisir un retard, modifier la voie ou annuler/rétablir le train. Ces saisies sont gardées pour la journée du programme, puis effacées automatiquement à l’ouverture du programme d’un autre jour."),
             ("3. Convergences", "La liste signale les paires qui correspondent à la matrice A–G, aux sens pair/impair et aux destinations de zones opposées. L’écart maximal arrivée/départ se règle en haut de la fenêtre (5 minutes par défaut). Les alertes sont prévues cinq minutes avant l’arrivée planifiée. Les voies modifiées (onglets Départs, Voies et Dévoiement) et les trains annulés sont pris en compte ; les heures restent celles du programme. Une voie modifiée est marquée « ⇄ »."),
-            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait bleu nuit, heure en jaune). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G ou V), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique. Une voie sur deux est sur fond gris et la lettre de la voie est rappelée à chaque heure pleine : on garde sa voie des yeux jusqu’au bout de la frise."),
+            ("4. Occupation des voies", "L’onglet « Occupation des voies » dessine une ligne par voie (A à G, plus les autres voies du programme) avec l’heure en abscisse. Chaque train qui a une arrivée et un départ au programme occupe sa voie de l’une à l’autre (barre bleue) : c’est la durée d’occupation théorique. Un train qui n’a qu’une arrivée (terminus) ou qu’un départ (origine Reims) est repéré par un trait à son heure, sans durée. Si le programme a les colonnes « Evo Voie » et « Réutilisation », le matériel est suivi : une arrivée SP et le départ EP du même matériel forment une seule barre (ex. « 839608 → 839256 », de l’arrivée au départ) ; une mise en place depuis un garage (« de GRIL », « de 27B »…) occupe la voie depuis l’heure de la manœuvre (« de GRIL ▸ 839855 ») ; une arrivée qui part au garage occupe la voie jusqu’à l’heure écrite, sinon 10 minutes (estimation, contour en pointillés) ; la tête (T PASS) et la queue (Q SP) d’un même train ne déclenchent pas d’alerte entre elles ; un train formé de deux rames (deux lignes de départ, « du 839762 » et « du 839671 ») compte pour un seul train, et changer sa voie déplace ses deux rames ; le matériel et la colonne Divers sont rappelés dans le détail ; les voies hors A à G (ex. V) sont ajoutées en bas du tableau. Une barre ou un repère en rouge signale deux trains prévus sur la même voie en même temps. Survolez ou cliquez un train pour lire son détail sous le graphique. Boutons « − » et « + » (ou Ctrl + molette) pour zoomer, « Maintenant » pour revenir à l’heure actuelle (trait bleu nuit, heure en jaune). Changement de voie ou suppression : faites un clic droit (ou un double-clic) sur un train, puis « Déplacer sur la voie » (A à G ou V), « Revenir à la voie du programme » ou « Annuler le train ». Le changement vaut pour tout le train (arrivée et départ) : le train est redessiné sur sa nouvelle voie, marqué « ⇄ », et les chevauchements sont recalculés. Un train annulé reste visible, barré et en gris, mais libère la voie. Ces saisies sont les mêmes que dans l’onglet Départs en direct (une voie modifiée ou un train annulé là-bas apparaît ici, et inversement) et s’effacent au changement de jour. Les retards ne sont pas pris en compte : c’est le programme théorique. Une voie sur deux est sur fond gris et la lettre de la voie est rappelée à chaque heure pleine : on garde sa voie des yeux jusqu’au bout de la frise."),
             ("5. Dévoiement", f"L’onglet « Dévoiement » liste les voies qui seront occupées par deux trains en même temps, retards compris (le plus grand entre SNCF Live, {SRC_NAME} et votre saisie) : un train en retard qui bloque le suivant, ou qui arrive sur une voie déjà prise. « Proposer » cherche les changements de voie qui règlent ces problèmes en déplaçant le moins de trains possible (trois au plus par groupe de problèmes), sans créer d’autre voie occupée ni de convergence, en évitant la voie V et en préférant déplacer les trains en retard ; un train déjà à quai n’est jamais déplacé. Un clic sur un train ou un problème ouvre sa fiche : essayez une voie ou un retard, la ligne du bas dit ce que cela règle ou crée (en rouge si une voie occupée ou une convergence est créée). Rien n’est changé avant « Appliquer » : la voie est alors modifiée comme dans les onglets Départs et Voies (marquée « ⇄ »), et la proposition devient périmée si les retards ou les voies changent entre-temps."),
             ("6. Alarmes et acquittement", "Les alertes Départ sont placées en haut de chaque écran détecté, les alertes Voie V (itinéraire à ouvrir à la main, 5 minutes avant chaque arrivée prévue sur la voie V, voie saisie à la main comprise) au milieu, les alertes Convergence en bas, avec des couleurs et titres différents. Chaque écran dispose de son bouton d’acquittement. Acquitter une catégorie ferme ses copies sur les écrans sans fermer une alerte de l’autre catégorie. La touche d’acquittement et le son se règlent dans Options. Même si vous travaillez dans une autre application, la touche Espace (ou la touche d’acquittement choisie) acquitte toutes les alarmes affichées : pendant l’alarme, ces touches sont réservées à Logi Reims, puis rendues dès l’acquittement. Option « Acquitter avec Espace même hors de la fenêtre » dans le menu Options."),
             ("7. Destinations et colonnes Excel", "Ouvrez « Options > Destinations et colonnes Excel… » ou utilisez le bouton « Destinations & colonnes ». Les destinations par zone sont modifiables. Les colonnes servent de secours si le format du classeur change et que les en-têtes ne sont plus reconnus."),
@@ -3873,10 +3952,12 @@ class App(tk.Tk):
         form = ttk.Frame(dlg, padding=px(16))
         form.pack(fill="both", expand=True)
         ttk.Label(form, text="Retard manuel (minutes)").grid(row=0, column=0, sticky="w", pady=px(8))
-        delay = tk.StringVar(value=str(self.manual_delays.get(key, 0)))
+        keys = self.departure_twins.get(key, [key])
+        typed_delay, typed_track, _cancelled = departure_entries(keys, self.manual_delays, self.track_changes, self.cancelled)
+        delay = tk.StringVar(value=str(typed_delay))
         ttk.Entry(form, textvariable=delay, width=10).grid(row=0, column=1, sticky="e")
         ttk.Label(form, text="Voie modifiée (facultatif)").grid(row=1, column=0, sticky="w", pady=px(8))
-        track = tk.StringVar(value=self.track_changes.get(key, ""))
+        track = tk.StringVar(value=typed_track)
         ttk.Entry(form, textvariable=track, width=10).grid(row=1, column=1, sticky="e")
         def save():
             try:
@@ -3886,15 +3967,16 @@ class App(tk.Tk):
             except ValueError:
                 messagebox.showerror("Valeur invalide", "Le retard doit être un nombre entier positif.", parent=dlg)
                 return
-            if mins:
-                self.manual_delays[key] = mins
-            else:
-                self.manual_delays.pop(key, None)
             new_track = track.get().strip()
-            if new_track:
-                self.track_changes[key] = new_track
-            else:
-                self.track_changes.pop(key, None)
+            for k in keys:
+                if mins:
+                    self.manual_delays[k] = mins
+                else:
+                    self.manual_delays.pop(k, None)
+                if new_track:
+                    self.track_changes[k] = new_track
+                else:
+                    self.track_changes.pop(k, None)
             self._save_departure_settings()
             dlg.destroy()
             self._refresh_departures()
@@ -3908,11 +3990,12 @@ class App(tk.Tk):
         values = self._selected_departure()
         if not values:
             return
-        key, train = self.departure_tree.selection()[0], values[3]
-        if key in self.cancelled:
-            self.cancelled.remove(key)
+        key = self.departure_tree.selection()[0]
+        keys = self.departure_twins.get(key, [key])
+        if all(k in self.cancelled for k in keys):
+            self.cancelled.difference_update(keys)
         else:
-            self.cancelled.add(key)
+            self.cancelled.update(keys)
         self._save_departure_settings()
         self._refresh_departures()
         self._tracks_changed()
@@ -4058,6 +4141,7 @@ class App(tk.Tk):
             self._set_pill(self.pill_excel, "error", "illisible")
             return
         self.departure_source = source
+        self.departure_twins = departure_twins(source)
         self._set_pill(self.pill_excel, "ok", self.file_path.name if len(self.file_path.name) <= 28 else self.file_path.name[:25] + "…")
         selected_zone = self.departure_zone.get()
         wanted = self.destinations_by_zone.get(selected_zone) if selected_zone in self.destinations_by_zone else None
@@ -4073,24 +4157,14 @@ class App(tk.Tk):
             )
             return
         parsed = []
-        for sheet, rownum, train_raw, raw_time, raw_track, raw_dest in source:
-            train, _n = parse_train_number(train_raw)
-            dest = str(raw_dest or "").strip()
-            dest_plain = plain(dest)
-            if not train or not dest or not raw_time:
-                continue
-            if wanted and not any(plain(term) in dest_plain for term in wanted):
-                continue
-            minutes = parse_clock(raw_time)
-            if minutes is None:
-                continue
-            key = f"{sheet}:{rownum}:{train}"
+        for departure in shown_departures(source, wanted):
+            key, train, dest, minutes, raw_track = (departure[k] for k in ("key", "train", "dest", "minutes", "track"))
+            typed_delay, typed_track, cancelled = departure_entries(departure["keys"], self.manual_delays, self.track_changes, self.cancelled)
             hour = datetime.combine(now.date(), time()) + timedelta(minutes=minutes)
             # Retard retenu = le plus grand entre SNCF Live, Carto Tchoo et la saisie manuelle.
-            delay, origin = self._effective_delay(train, int(self.manual_delays.get(key, 0) or 0))
+            delay, origin = self._effective_delay(train, typed_delay)
             estimated = hour + timedelta(minutes=delay)
-            cancelled = key in self.cancelled
-            track = self.track_changes.get(key, str(raw_track or "—"))
+            track = typed_track or str(raw_track or "—")
             if cancelled:
                 tag, state = "ANNULE", "ANNULÉ"
             else:

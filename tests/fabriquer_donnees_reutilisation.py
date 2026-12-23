@@ -37,6 +37,17 @@ LIGNES_DEUX_VOIES = [
     (839001, time(10, 0), None, "B", "LAON", "REIMS", "SP", 1, "X76500", "pr 839002", time(10, 30), "C", None),
     (839002, None, time(10, 30), "B", "REIMS", "LAON", "EP", 1, "X76500", "du 839001", time(10, 0), "C", None),
 ]
+# Train formé de deux rames (captures du 23/12/2026) : le 839771 part avec la
+# rame du 839762 (sa tête, notée « T839771 ») et celle du 839671, reçue sur la
+# voie F déjà occupée (« FOQP »). Le 839277 est un autre train, sur la voie A.
+DEUX_RAMES = RACINE / "mobile" / "test" / "donnees" / "programme_deux_rames.xlsx"
+LIGNES_DEUX_RAMES = [
+    (839762, time(20, 0), None, "F", "CHARLEVILLE", "REIMS", "SP", 1, "Z27500", "pr T839771", time(22, 0), "F", None),
+    (839277, time(21, 19), None, "A", "LAON", "REIMS", "SP", 1, "B82500", "pr 770636", time(21, 29), "A", None),
+    (839671, time(21, 22), None, "FOQP", "CHAMP. TGV", "REIMS", "SP", 1, "Z27500", "pr 839771", time(22, 0), "F", None),
+    (839771, None, time(22, 0), "F", "REIMS", "CHARLEVILLE", "EP", 2, "Z27500", "du 839762", time(20, 0), "F", None),
+    (839771, None, time(22, 0), "F", "REIMS", "CHARLEVILLE", "EP", 2, "Z27500", "du 839671", time(21, 22), "F", None),
+]
 
 TITRES = ["Marche", "Arrivée", "Départ", "Voie", "Origine", "Terminus", "Evo Voie",
           "Matériel", None, "Réutilisation", None, "Voie", "Divers"]
@@ -240,6 +251,7 @@ def ecrire_devoiement():
 def main():
     ecrire_feuille()
     ecrire_feuille(DEUX_VOIES, LIGNES_DEUX_VOIES)
+    ecrire_feuille(DEUX_RAMES, LIGNES_DEUX_RAMES)
     print(f"Feuille écrite : {FEUILLE.relative_to(RACINE)}")
     ecrire_attendu()
     print(f"Résultat attendu écrit : {ATTENDU.relative_to(RACINE)}")

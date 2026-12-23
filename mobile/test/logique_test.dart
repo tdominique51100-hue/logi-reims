@@ -315,6 +315,35 @@ void main() {
     expect(relu.voies, {'b': 'C'});
     expect(relu.annules, {'c'});
   });
+
+  // Comme test_une_seule_ligne_affichee_meme_si_la_premiere_est_incomplete (PC).
+  test('train de deux rames : affiché même si la 1re ligne est incomplète', () {
+    DepartProgramme ligne(int n, String? terminus) =>
+        DepartProgramme('P', n, 100, 0.5, 'F', terminus);
+    List<(String, String)> lignes(
+      List<DepartProgramme> liste, [
+      String zone = 'Toutes les zones',
+    ]) => [
+      for (final d in calculerDeparts(
+        programme: Programme(
+          date: null,
+          arrivees: const [],
+          departs: const [],
+          lignesIgnorees: 0,
+          listeDeparts: liste,
+        ),
+        zone: zone,
+        retardsSource: const {},
+        saisies: Saisies(),
+        maintenant: DateTime(2026, 12, 23, 11),
+      ))
+        (d.cle, d.terminus),
+    ];
+    final (a, b) = (ligne(5, 'EPERNAY'), ligne(6, 'SEDAN'));
+    expect(lignes([a, b]), [('P:5:100', 'EPERNAY')]);
+    expect(lignes([ligne(5, null), b]), [('P:6:100', 'SEDAN')]);
+    expect(lignes([a, b], 'Zone 1'), [('P:6:100', 'SEDAN')]);
+  });
 }
 
 /// Faux client HTTP : renvoie le texte donné pour chaque adresse.

@@ -213,6 +213,8 @@ class _Aide extends StatelessWidget {
           'un garage (« de GRIL », « de 27B »…) occupe la voie depuis l\'heure de la manœuvre (« de GRIL ▸ 839855 ») ; une '
           'arrivée qui part au garage occupe la voie jusqu\'à l\'heure écrite, sinon 10 minutes (estimation, contour en '
           'pointillés) ; la tête (T PASS) et la queue (Q SP) d\'un même train ne déclenchent pas d\'alerte entre elles ; '
+          'un train formé de deux rames (deux lignes de départ, « du 839762 » et « du 839671 ») compte pour un seul '
+          'train, et changer sa voie déplace ses deux rames ; '
           'le matériel et la colonne Divers sont rappelés dans la fiche. En rouge : deux trains sur la même '
           'voie en même temps. Touchez un train pour son détail ; loupes pour zoomer, « Maintenant » pour l\'heure actuelle. '
           'Depuis la fiche d\'un train, choisissez une autre voie (A à G ou V) ou annulez le train : le changement vaut pour '

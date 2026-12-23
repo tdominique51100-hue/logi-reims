@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Logi Reims 1.5.0 — Notice de l'appli Android</title>
+<title>Logi Reims 1.5.1 — Notice de l'appli Android</title>
 <link rel="stylesheet" href="charte.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       <h1>LOGI REIMS</h1>
       <div class="sous">Les départs, les alarmes et les voies de la gare de Reims dans la poche</div>
     </div>
-    <div class="version">VERSION 1.5.0</div>
+    <div class="version">VERSION 1.5.1</div>
   </div>
   <div class="ecrans">
     <figure><img src="tel/img/t01_departs.png" alt="Départs"></figure>
@@ -25,7 +25,7 @@
   </div>
   <p class="chapeau">L'appli Logi Reims pour Android reprend l'essentiel du logiciel PC : elle lit le même programme Excel du jour, suit les retards publiés par Carto Tchoo et <b>fait sonner le téléphone 5 minutes avant chaque départ, chaque convergence et chaque arrivée sur la voie V</b>, même appli fermée et écran verrouillé.</p>
   <div class="encadre info"><b class="titre">Vous utilisez le logiciel sur PC ?</b>Il a sa propre notice : <b>Notice_Logi_Reims.pdf</b>, jointe à la même page de téléchargement.</div>
-  <div class="pied"><span>Logi Reims 1.5.0 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
+  <div class="pied"><span>Logi Reims 1.5.1 — décembre 2026</span><span>Captures réalisées avec un programme de démonstration du 2 décembre 2026</span></div>
 </div>
 
 <!-- ===================== SOMMAIRE ===================== -->
@@ -56,11 +56,11 @@
     <div class="carte vert"><h4>Comparaison</h4><p>Le programme face à Carto Tchoo : heure, voie, terminus, retard.</p></div>
   </div>
   <p>Le petit chiffre rouge sur chaque onglet compte ce qui demande votre attention : départs à venir, paires à examiner, chevauchements, voies occupées à venir, écarts avec Carto Tchoo.</p>
-  <div class="encadre info"><b class="titre">Nouveau dans la version 1.5.0</b>
+  <div class="encadre info"><b class="titre">Nouveau dans la version 1.5.1</b>
     <ul class="serre">
-      <li>Onglet <b>Dévoiement</b> : un train en retard qui bloque une voie est signalé ; « Proposer » cherche le moins de changements de voie, sans créer de convergence (chapitre 7).</li>
-      <li>Les <b>convergences suivent les voies modifiées</b> ; un train annulé n'en donne plus (chapitre 5).</li>
-      <li>Bouton <b>V</b> dans les fiches de voie ; un train passé sur V est dessiné sur la ligne V (chapitre 6).</li>
+      <li><b>Train formé de deux rames</b> : écrit sur deux lignes de départ, il compte pour <b>un seul train</b> : une ligne et une alarme, aucune fausse alerte « voie occupée », et ses deux rames changent de voie ensemble (chapitre 6).</li>
+      <li>Voie notée occupée dans le programme (« <b>FOQP</b> ») : elle est lue comme la voie F.</li>
+      <li>Depuis la 1.5.0 : onglet <b>Dévoiement</b> (chapitre 7), <b>convergences qui suivent les voies modifiées</b> (chapitre 5), bouton <b>V</b> dans les fiches de voie (chapitre 6).</li>
     </ul>
   </div>
 </section>
@@ -227,6 +227,7 @@
         <tr><td>« <b>de GRIL</b> », « de 27B »…</td><td>Voie occupée dès l'heure de la manœuvre.</td></tr>
         <tr><td>« <b>vers GRIL</b> » sans heure</td><td>10 minutes estimées (pointillés).</td></tr>
         <tr><td><b>T PASS</b> / <b>Q SP</b></td><td>Pas d'alerte entre la tête et la queue d'un même train.</td></tr>
+        <tr><td>Deux départs du même train</td><td>Train formé de <b>deux rames</b> : elles changent de voie ensemble.</td></tr>
         <tr><td>Arrivée seule / départ seul</td><td>Un trait vert / violet à son heure.</td></tr>
       </table>
     </div>
@@ -403,7 +404,7 @@
       <h3 class="premier">Dans les réglages</h3>
       <div class="legende une">
         <div><span class="num">1</span><span><b>Vérifier les mises à jour au démarrage</b> : peut être désactivé.</span></div>
-        <div><span class="num">2</span><span><b>Rechercher une mise à jour</b> : vérifier à tout moment ; la version installée est écrite dessous (1.5.0).</span></div>
+        <div><span class="num">2</span><span><b>Rechercher une mise à jour</b> : vérifier à tout moment ; la version installée est écrite dessous (1.5.1).</span></div>
         <div><span class="num">3</span><span><b>Voir toutes les versions publiées</b> : ouvre la page de téléchargement, avec les notices.</span></div>
         <div><span class="num">4</span><span><b>Mode d'emploi</b> intégré : le résumé de cette notice, toujours dans la poche.</span></div>
       </div>

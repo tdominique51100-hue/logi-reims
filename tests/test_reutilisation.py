@@ -58,6 +58,56 @@ def test_parse_reuse_et_voie():
     assert lc.parse_reuse(2721) == ("", "2721")
     assert lc.parse_reuse(None) == ("", "")
     assert lc.parse_any_track("V") == "V" and lc.parse_any_track("voie 12") is None
+
+
+def test_tete_ou_queue_devant_le_numero_reutilise():
+    """« T839771 » (tête) et « Q839758 » (queue) désignent le train lui-même."""
+    assert lc.parse_reuse("pr T839771") == ("pr", "839771")
+    assert lc.parse_reuse("du Q839758") == ("du", "839758")
+    assert lc.parse_reuse("pr T 839771") == ("pr", "839771")
+    assert lc.parse_reuse("q2738") == ("", "2738")
+    # Mises en place : la lettre fait partie du nom.
+    assert lc.parse_reuse("du CB9715") == ("du", "CB9715") and lc.parse_reuse("du GR9855") == ("du", "GR9855")
+
+
+def test_voie_notee_occupee():
+    """« FOQP » : voie F, déjà occupée par la rame à laquelle le train s'accroche."""
+    for texte in ("FOQP", "F OQP", "F\nOQP", "FOQ P", "foqp"):
+        assert lc.parse_track(texte) == "F" and lc.parse_any_track(texte) == "F", texte
+    assert lc.parse_any_track("VOQP") == "V" and lc.parse_track("VOQP") is None
+    assert lc.parse_track("FOO") is None and lc.parse_any_track("voie 12") is None
+
+
+# --- Train formé de deux rames (839762 + 839671 = 839771) ---
+
+def _deux_rames(tmp_path, lignes=None):
+    chemin = tmp_path / "deux_rames.xlsx"
+    fabrique.ecrire_feuille(chemin, lignes or fabrique.LIGNES_DEUX_RAMES)
+    return lc.workbook_schedule_full(chemin)
+
+
+def test_train_forme_de_deux_rames_sans_voie_occupee(tmp_path):
+    data = _deux_rames(tmp_path)
+    assert data["skipped"] == 0
+    occ = lc.track_occupations(lc.link_material(data["occupations"]))
+    assert [(o["train"], o["start"], o["end"]) for o in occ if o["track"] == "F"] == [
+        ("839762 → 839771", 1200, 1320), ("839671 → 839771", 1282, 1320)]
+    assert not any(o["conflict"] for o in occ)
+    barres = lc.effective_bars(occ, lambda part: 0)
+    assert lc.track_problems(barres) == []
+    # Les deux rames bougent ensemble dans l'onglet Dévoiement.
+    assert [len(u["bars"]) for u in lc.devoiement_units(barres) if u["track"] == "F"] == [2]
+
+
+def test_arrivee_sur_voie_occupee_comptee_dans_les_convergences(tmp_path):
+    arrivees = {a["train"]: a["track"] for a in _deux_rames(tmp_path)["arrivals"]}
+    assert arrivees["839671"] == "F"
+
+
+def test_troisieme_train_sur_la_voie_des_deux_rames_reste_signale(tmp_path):
+    intrus = (839999, fabrique.time(21, 40), None, "F", "LAON", "REIMS", "SP", 1, "X76500", "pr 839998", fabrique.time(21, 50), "F", None)
+    occ = lc.track_occupations(lc.link_material(_deux_rames(tmp_path, fabrique.LIGNES_DEUX_RAMES + [intrus])["occupations"]))
+    assert next(o for o in occ if o["train"].startswith("839999"))["conflicts_with"] == ["839762 → 839771", "839671 → 839771"]
     assert lc.parse_any_track("A ") == "A"
 
 

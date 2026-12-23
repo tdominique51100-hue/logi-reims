@@ -549,6 +549,16 @@ class _PanneauLigne extends StatelessWidget {
   }
 }
 
+/// « Train X déplacé sur la voie G », ou « Trains X et Y déplacés… » quand deux
+/// rames partent ensemble (mêmes textes que le logiciel Windows).
+String _texteDeplacement(List<String> trains, LigneVoie ligne, String voie) {
+  final s = trains.length > 1 ? 's' : '';
+  final qui = 'Train$s ${trains.join(' et ')}';
+  return voie == ligne.voieProgramme
+      ? '$qui remis sur ${s.isEmpty ? 'sa' : 'leur'} voie du programme ($voie)'
+      : '$qui déplacé$s sur la voie $voie';
+}
+
 /// Fiche d'un train (bas d'écran) : panneau de voie, numéros, arrivée /
 /// départ / durée à quai, trajet et mentions, changement de voie et
 /// annulation. Le changement vaut pour tout le train (arrivée et départ) et
@@ -662,11 +672,8 @@ class FicheTrain extends StatelessWidget {
                       actuelle: v == o.voie,
                       onPressed: () {
                         if (v == o.voie) return; // voie actuelle
-                        etat.changerVoieTrain(l, v);
                         fait(
-                          v == l.voieProgramme
-                              ? 'Train ${o.train} remis sur sa voie du programme ($v)'
-                              : 'Train ${o.train} déplacé sur la voie $v',
+                          _texteDeplacement(etat.changerVoieTrain(l, v), l, v),
                         );
                       },
                     ),
@@ -678,9 +685,9 @@ class FicheTrain extends StatelessWidget {
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () {
-                etat.changerVoieTrain(l, l.voieProgramme);
+                final voie = l.voieProgramme;
                 fait(
-                  'Train ${o.train} remis sur sa voie du programme (${l.voieProgramme})',
+                  _texteDeplacement(etat.changerVoieTrain(l, voie), l, voie),
                 );
               },
               icon: const Icon(Icons.undo),
